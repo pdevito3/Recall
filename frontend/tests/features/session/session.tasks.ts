@@ -4,7 +4,7 @@ import { session } from './session.locators'
 
 export const blankPage = 'data:text/html,blank'
 
-// A page open loads about 350 modules from the Vite dev server. On a busy machine that took up to 20 s, more than the 5 s of an assertion.
+// On a busy machine, a page open can take more than the 5 s of an assertion.
 const firstPaintMs = 30_000
 
 export function sessionPage(page: Page) {

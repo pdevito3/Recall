@@ -26,7 +26,7 @@ export default async function warmDevServer(config: FullConfig) {
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage()
-    await openTheHtmlButNotTheApp(page, config.projects[0].use.baseURL!)
+    await openTheHtmlButNotTheApp(page, config.projects.find(({ name }) => name === 'dev-server')!.use.baseURL!)
     const compiled = page.evaluate(async (routeTreeModule) => {
       const { routeTree } = (await import(routeTreeModule)) as { routeTree: RouteNode }
       const routes: RouteNode[] = []

@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'path'
 import { defineConfig, type Plugin, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -93,16 +94,22 @@ const serverPaths = ['/auth/', '/api', '/backwave', '/mcp']
 
 const failServerRequestsWithNoServer: Plugin = {
   name: 'fail-server-requests-with-no-server',
+  // `vite preview` resolves the config with the command `serve` too
   apply: (_, { command }) => command === 'serve' && !serverTarget,
   configureServer(server) {
-    server.middlewares.use((req, res, next) => {
-      if (!serverPaths.some((path) => req.url?.startsWith(path))) return next()
-      res.writeHead(502, { 'Content-Type': 'text/plain' }).end(
-        `The dev server has no Server, so nothing answers ${req.method} ${req.url}. ` +
-          'Start the app with Aspire, or set SERVER_HTTP. In a test, answer the request.',
-      )
-    })
+    server.middlewares.use(failServerRequest)
   },
+  configurePreviewServer(server) {
+    server.middlewares.use(failServerRequest)
+  },
+}
+
+function failServerRequest(req: IncomingMessage, res: ServerResponse, next: () => void) {
+  if (!serverPaths.some((path) => req.url?.startsWith(path))) return next()
+  res.writeHead(502, { 'Content-Type': 'text/plain' }).end(
+    `The Vite server has no Server, so nothing answers ${req.method} ${req.url}. ` +
+      'Start the app with Aspire, or set SERVER_HTTP. In a test, answer the request.',
+  )
 }
 
 // https://vite.dev/config/

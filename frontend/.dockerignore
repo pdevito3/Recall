@@ -2,6 +2,7 @@
 # The Dockerfiles that build from the repo root use the .dockerignore at the root.
 node_modules/
 dist/
+dist-functional/
 obj/
 obj\\*
 test-results/

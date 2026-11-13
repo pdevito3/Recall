@@ -22,7 +22,7 @@ await commands.answerRequests([
 ])
 ```
 
-A request to `/api/*` or `/auth/*` with no answer fails the test, and the error names the request. The check runs after the test. A request that starts as the test ends can count for the next test, or for no test. With no Server, the dev server answers such a request with status 502. This is also true for `pnpm dev` when Aspire does not start the Server.
+A request to `/api/*` or `/auth/*` with no answer fails the test, and the error names the request. The check runs after the test. A request that starts as the test ends can count for the next test, or for no test. The Vite server of the suite has no Server, so it answers such a request with status 502. This is also true for `pnpm dev` and `pnpm preview` when Aspire does not start the Server.
 
 A component that takes a save function as a prop does not need answers. Give it a `vi.fn()` that resolves, or that rejects with a `ProblemDetailsError`.
 
@@ -38,7 +38,13 @@ A test of an animation turns motion on in its file with `beforeAll(() => command
 
 ## The functional suite
 
-`pnpm test:e2e` starts the Vite dev server on a free port. Then it runs the specs in Chromium. No Server or IdP runs. The suite mocks each request to `/api/*` and `/auth/*` in the browser with `page.route`. The hooks, the components, the generated clients, and `apiClient` all run.
+`pnpm test:e2e` builds the SPA with `vite.functional.config.ts` into `dist-functional`, serves it with `vite preview` on a free port, and runs the specs in Chromium. No Server or IdP runs. The build takes about 10 s. The dev server serves each module as its own file, so the suite ran about 2.5 times slower on it. The build does not reload when a source file changes, so run `pnpm test:e2e` again after a change.
+
+A test of what only a development build has, such as the router devtools or a console warning of the router, has the tag `@dev-server`. It runs in the `dev-server` project, on the Vite dev server, which the suite starts on a second free port. Each other test runs on the build.
+
+A test that waits for the code of a page, or that stops it, matches the chunk of its route, such as `/\/assets\/routes\/people\/index-/`. The build names each route chunk after its route file. A path under `/src` matches nothing on the build, so a test that blocks one passes and proves nothing.
+
+The suite mocks each request to `/api/*` and `/auth/*` in the browser with `page.route`. The hooks, the components, the generated clients, and `apiClient` all run.
 
 ```
 frontend/
@@ -62,7 +68,7 @@ frontend/
       fixtures.ts                # `test` with the `actor` and `api` fixtures
 ```
 
-A test of a shared component, such as the date picker, the overlays, or the toasts, opens `src/test/fixtures/shared-components.html`. This page shows the components in the layout of the app. Only the Vite dev server serves the page, so it is not in the production build.
+A test of a shared component, such as the date picker, the overlays, or the toasts, opens `src/test/fixtures/shared-components.html`. This page shows the components in the layout of the app. `vite.functional.config.ts` builds the page at the same path, and `pnpm build` leaves it out, so it is not in the build that ships.
 
 ### Mocks
 
@@ -149,9 +155,8 @@ A page that shows a time in the zone of the browser, not of its place, shows ano
 
 Each functional test runs in the `pago-pago` project. A test tagged `@zone` also runs in the `kiritimati` project. To run one project, add `--project=kiritimati`.
 
-- Tag a test `@zone` when it shows or sends a date or a time: `test('...', { tag: '@zone' }, async ...)`. A page that takes the date from the wrong zone shows another day in one of the two zones, and only in one. For example, a `DateOnly` that the page formats as midnight UTC shows the day before in `pago-pago`, and a time that the page shows in UTC, not in the zone of the browser, shows the next day in `kiritimati`. UTC shows neither, so no project runs in UTC.
-- A test with no date or time runs in one zone, because its result is the same in each zone.
-
+- Tag a test `@zone` when it checks a date or a time that the page shows or sends: `test('...', { tag: '@zone' }, async ...)`. One such test for each date or time of a page is enough. A test that only finds a row by its time, and checks something else, needs no tag. A page that takes the date from the wrong zone shows another day in one of the two zones, and only in one. For example, a `DateOnly` that the page formats as midnight UTC shows the day before in `pago-pago`, and a time that the page shows in UTC, not in the zone of the browser, shows the next day in `kiritimati`. UTC shows neither, so no project runs in UTC.
+- Each other test runs in one zone. With each time shown in UTC, or each time shown in the zone of the browser, 19 of 513 tests failed, and `pago-pago` found each fault.
 - A test of a page with no place sets its clock in the zone of the browser. Use `instantIn(wallClock, browserZone())` from `@tests/support/clock`. Then today is the same date in each project.
 - A test of a time of a place gives the place a zone far from the browser, and sets the clock to an instant at which the date of the place is not the date of the browser or the UTC date. For example, at 07:00 UTC on August 16, it is August 15 in `Pacific/Pago_Pago` and August 16 in UTC and in `Pacific/Kiritimati`. Write the instant in UTC, such as `new Date('2026-08-16T07:00:00Z')`, so that it is the same instant in each project.
 - A test of a zone with a daylight saving time change, such as a time in a spring gap, sets the zone in its describe with `test.use({ timezoneId: 'America/New_York' })`, and has no `@zone` tag, because the zone of each project is then the same. `browserZone()` gives the zone of the project, not the zone of `test.use`.

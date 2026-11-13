@@ -105,16 +105,15 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The suite runs each test in three zones. In one job of 4 cores, it ran out of 20 minutes with 667 of 1128 tests done.
-  # Playwright splits the tests over the shards, so each shard runs about a quarter of them.
+  # On 4 cores, the suite takes about 6 minutes. Playwright splits the tests over the shards, so each shard runs about half of them.
   functional:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-    name: functional (${{ matrix.shard }}/4)
+        shard: [1, 2]
+    name: functional (${{ matrix.shard }}/2)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -138,7 +137,7 @@ jobs:
 
       - name: Run the functional tests
         working-directory: frontend
-        run: pnpm test:e2e --shard=${{ matrix.shard }}/4
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/2
 
       - name: Upload the test reports
         if: failure()

@@ -21,7 +21,7 @@ export function themePage(page: Page) {
     },
 
     async reloadWithoutTheApp() {
-      await page.route('**/src/main.tsx', (route) => route.abort())
+      await page.route('**/assets/*.js', (route) => route.abort())
       await page.reload()
     },
 

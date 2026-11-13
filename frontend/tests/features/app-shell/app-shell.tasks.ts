@@ -2,9 +2,9 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { theCodeOfAPageLoads } from '@tests/support/page-code'
 import { appShell } from './app-shell.locators'
 
-export const sheetChunk = /(ui|assets)\/sheet/
-const peopleChunk = /routes\/people\/index\.tsx\?tsr-split|assets\/index-.*people/
-const settingsChunk = /routes\/settings\/index\.tsx\?tsr-split|assets\/index-.*settings/
+export const sheetChunk = /\/assets\/sheet/
+const peopleChunk = /\/assets\/routes\/people\/index-/
+const settingsChunk = /\/assets\/routes\/settings\/index-/
 
 export function appShellPage(page: Page) {
   const at = appShell(page)
