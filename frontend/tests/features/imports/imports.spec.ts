@@ -308,7 +308,7 @@ test.describe('the review of a batch', () => {
     await expect(imports.at.day(friday)).toHaveCount(0)
   })
 
-  test('the entries show by day, each with its time in its zone, its words, Moods, and Topics', { tag: ['@IMP-35', '@IMP-36'] }, async ({ page, api }) => {
+  test('the entries show by day, each with its time in its zone, its words, Moods, and Topics', { tag: ['@IMP-35', '@IMP-36', '@zone'] }, async ({ page, api }) => {
     reviewOf(api)
     const imports = importsPage(page)
 
@@ -347,7 +347,7 @@ test.describe('the review of a batch', () => {
     await expect(imports.at.entry('12:01 PM')).not.toContainText('The import changed')
   })
 
-  test('an edit of the time sends the whole review, and the entry shows the time of the reply', { tag: '@IMP-38' }, async ({ page, api }) => {
+  test('an edit of the time sends the whole review, and the entry shows the time of the reply', { tag: ['@IMP-38', '@zone'] }, async ({ page, api }) => {
     reviewOf(api)
     const reply = { ...coffee, review: { rejected: false, words: null, time: '09:15' }, startsAt: '2024-03-01T14:15:00Z' }
     api.mock(importsApi.reviewsEntry(diary.id, reply))

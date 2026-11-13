@@ -17,7 +17,7 @@ const endOfDayIn = (date: string) => new Date(instantIn(`${date}T00:00:00`, brow
 test.describe('the personal access tokens of a person', () => {
   test.use({ actor: as.user('Ana Admin') })
 
-  test('shows the value once with Copy, and a reload shows the token with no value', { tag: ['@PAT-1', '@PAT-20'] }, async ({ page, context, api }) => {
+  test('shows the value once with Copy, and a reload shows the token with no value', { tag: ['@PAT-1', '@PAT-20', '@zone'] }, async ({ page, context, api }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     const laptop = aToken().named('Laptop')
     api.mock(personalAccessTokensApi.mineAre([]), personalAccessTokensApi.creates(laptop.created(value)))
@@ -340,7 +340,7 @@ test.describe('the personal access tokens of a person', () => {
     await expect(tokens.at.dialog).toContainText('It works until you revoke it.')
   })
 
-  test('a picked date sends the end of that day in the zone of the browser', { tag: '@PAT-8' }, async ({ page, api }) => {
+  test('a picked date sends the end of that day in the zone of the browser', { tag: ['@PAT-8', '@zone'] }, async ({ page, api }) => {
     api.mock(personalAccessTokensApi.mineAre([]), personalAccessTokensApi.creates(aToken().named('Trip').created(value)))
     const tokens = personalAccessTokensPage(page)
     await tokens.openAt(instantIn('2026-11-16T10:00:00', browserZone()))

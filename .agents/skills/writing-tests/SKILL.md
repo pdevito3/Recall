@@ -75,6 +75,7 @@ Read `docs/frontend/testing.md` before you write one. Then do these steps:
 
 Obey these rules:
 
+- Each functional test runs in `Pacific/Pago_Pago` (UTC-11). A test tagged `@zone` also runs in `Pacific/Kiritimati` (UTC+14). Tag a test `@zone` when it shows or sends a date or a time. A test of a page with no place sets its clock with `instantIn(wallClock, browserZone())` from `@tests/support/clock`.
 - A time of a place shows and reads in the zone of the place (`docs/frontend/code-style.md`, section "Dates and times"). Test it with a place in a zone far from the browser, at an instant at which the date of the place is not the browser date or the UTC date. See "Time zones" in `docs/frontend/testing.md`. `date-filter.test.tsx` and `calendar.test.tsx` check this rule for the controls.
 - To prove that only N of an element show, read `count()` once. `toHaveCount` retries, and it can pass when an element closes.
 

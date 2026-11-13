@@ -167,7 +167,7 @@ test.describe('the life details page', () => {
     expect(api.all('post', lifeDetailsPaths.accept(proposal.id))).toEqual([])
   })
 
-  test('a proposal of Cleanup links to its entry with its day, and a proposal of an update says so', { tag: '@LD-19' }, async ({ page, api }) => {
+  test('a proposal of Cleanup links to its entry with its day, and a proposal of an update says so', { tag: ['@LD-19', '@zone'] }, async ({ page, api }) => {
     api.mock(
       lifeDetailsApi.are(
         [nurse, flat],
