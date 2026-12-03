@@ -8,7 +8,6 @@ using ModelContextProtocol;
 using Serilog.Events;
 using Shouldly;
 using TestUtilities;
-using Telemetry = Recall.Server.Resources.Telemetry;
 
 /// <summary>
 /// A tool call that fails before its feature runs has no feature span, so the span of its HTTP request must name the
@@ -42,19 +41,17 @@ public class McpTelemetryTests : TestBase
         // Arrange
         var agent = await SignInThroughDelegatedAgentAsync();
         await using var client = await CreateMcpClientAsync();
-        using var parent = Telemetry.Source.StartActivity("test.parent").ShouldNotBeNull();
 
         // Act
         var call = () => client.CallToolAsync("no_such_tool", new Dictionary<string, object?>()).AsTask();
 
         // Assert
         (await call.ShouldThrowAsync<McpProtocolException>()).ErrorCode.ShouldBe(McpErrorCode.InvalidParams);
-        parent.Stop();
         var span = await McpSpanOfAsync(agent);
         span.GetTagItem("gen_ai.tool.name").ShouldBe("no_such_tool");
         span.GetTagItem("app.caller.kind").ShouldBe("delegated_agent");
         span.GetTagItem("error.type").ShouldBe(typeof(McpProtocolException).FullName);
-        ShouldHaveNoWarningOrErrorLog(parent.TraceId);
+        await ShouldHaveNoWarningOrErrorLogAsync(span.TraceId);
     }
 
     [Test]
@@ -81,19 +78,17 @@ public class McpTelemetryTests : TestBase
         // Arrange
         SignInAsTelemetryClient();
         await using var client = await CreateMcpClientAsync();
-        using var parent = Telemetry.Source.StartActivity("test.parent").ShouldNotBeNull();
 
         // Act
         var result = await client.CallToolAsync("add_tenant", new Dictionary<string, object?> { ["name"] = 5 });
 
         // Assert
-        parent.Stop();
         result.ShouldBeToolError("invalid_argument");
         var span = await McpSpanOfTelemetryClientAsync();
         span.GetTagItem("gen_ai.tool.name").ShouldBe("add_tenant");
         span.GetTagItem("app.caller.client_id").ShouldBe(TestingWebApplicationFactory.TelemetryMachineClientId);
         span.GetTagItem("error.type").ShouldBe("invalid_argument");
-        ShouldHaveNoWarningOrErrorLog(parent.TraceId);
+        await ShouldHaveNoWarningOrErrorLogAsync(span.TraceId);
     }
 
     [Test]
@@ -122,17 +117,14 @@ public class McpTelemetryTests : TestBase
         // Arrange
         SignInAsTelemetryClient();
         await using var client = await CreateMcpClientAsync();
-        using var parent = Telemetry.Source.StartActivity("test.parent").ShouldNotBeNull();
 
         // Act
         var result = await client.CallToolAsync("add_tenant", new Dictionary<string, object?> { ["name"] = $"Tenant {Guid.NewGuid()}" });
 
         // Assert
         result.IsError.ShouldNotBe(true);
-        parent.Stop();
-        await McpSpanOfTelemetryClientAsync();
-        var logs = TestingWebApplicationFactory.Instance.CapturedLogs.InTrace(parent.TraceId);
-        logs.ShouldContain(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal));
+        var span = await McpSpanOfTelemetryClientAsync();
+        var logs = await LogsWithTheRequestLogAsync(span.TraceId);
         logs.Where(e => e.Properties.TryGetValue("SourceContext", out var source) && source.ToString().Contains("ModelContextProtocol", StringComparison.Ordinal))
             .Select(e => e.MessageTemplate.Text)
             .ShouldBeEmpty();
@@ -182,15 +174,30 @@ public class McpTelemetryTests : TestBase
         }
     }
 
-    // The test server runs the MCP handler in the context of the test, so the logs of the call are in the trace of the
-    // parent.
-    private static void ShouldHaveNoWarningOrErrorLog(ActivityTraceId traceId)
+    private static async Task ShouldHaveNoWarningOrErrorLogAsync(ActivityTraceId traceId)
     {
-        var logs = TestingWebApplicationFactory.Instance.CapturedLogs.InTrace(traceId);
-        logs.ShouldContain(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal),
-            "The trace has no request log, so the check for warnings proves nothing.");
-        logs.Where(e => e.Level >= LogEventLevel.Warning)
+        var logs = await LogsWithTheRequestLogAsync(traceId);
+        logs.Where(e => e.Level >= LogEventLevel.Warning && e.MessageTemplate.Text != TestServerHasNoBodyLimit)
             .Select(e => $"{e.Level}: {e.MessageTemplate.Text}")
             .ShouldBeEmpty();
+    }
+
+    // Kestrel has the feature, so only the test server warns.
+    private const string TestServerHasNoBodyLimit =
+        "A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.";
+
+    // The request log is written when the request ends, which can be after the client has read the response.
+    private static async Task<IReadOnlyList<LogEvent>> LogsWithTheRequestLogAsync(ActivityTraceId traceId)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (true)
+        {
+            var logs = TestingWebApplicationFactory.Instance.CapturedLogs.InTrace(traceId);
+            if (logs.Any(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal)))
+                return logs;
+            if (DateTime.UtcNow > deadline)
+                throw new ShouldAssertException("The trace has no request log, so the check of its logs proves nothing.");
+            await Task.Delay(50);
+        }
     }
 }
