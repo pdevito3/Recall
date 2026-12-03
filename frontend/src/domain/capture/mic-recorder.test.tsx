@@ -154,7 +154,6 @@ test('a call-off while the recorder starts turns the mic off and keeps no audio'
   expect((await capturesOf(owner))[0]).toMatchObject({ isEnded: true, storedSlices: 0 })
 })
 
-/** The browser of a phone: it grants the Screen Wake Lock and reports whether the screen is kept on. */
 function screenCanStayOn() {
   const sentinels: WakeLockSentinel[] = []
   vi.spyOn(navigator.wakeLock, 'request').mockImplementation(async () => {

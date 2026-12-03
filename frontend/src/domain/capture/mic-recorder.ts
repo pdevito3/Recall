@@ -79,10 +79,6 @@ async function holdRecordingLock(clientRecordingId: string): Promise<() => void>
   return release
 }
 
-/**
- * Keeps the screen on until the returned function runs, so a phone in a pocket does not sleep and stop the mic. A browser with no Wake Lock API,
- * or one that refuses the lock, records with no lock.
- */
 function keepScreenOn(): () => void {
   if (!('wakeLock' in navigator)) return () => undefined
   let sentinel: WakeLockSentinel | null = null
@@ -100,7 +96,7 @@ function keepScreenOn(): () => void {
     } catch {
       return on('refused')
     }
-    sentinel.addEventListener('release', () => on('lost'), { once: true })
+    sentinel.addEventListener('release', () => on('released'), { once: true })
     on('granted')
   }
   const onVisibility = () => on(document.visibilityState === 'visible' ? 'shown' : 'hidden')

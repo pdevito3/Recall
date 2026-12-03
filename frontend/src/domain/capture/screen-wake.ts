@@ -1,7 +1,6 @@
 /**
- * Decides when a recording holds the Screen Wake Lock. A phone whose screen sleeps stops the mic, so the lock is held for
- * the life of the recording. The browser takes the lock away when the page is hidden, so the recording asks again when the
- * page shows. A refusal is final until the page shows again, so a browser that refuses is not asked in a loop.
+ * A phone whose screen sleeps stops the mic, so the lock is held for the life of the recording. The browser takes the lock
+ * away when the page is hidden, so the recording asks again when the page shows.
  */
 
 export type ScreenLock = 'none' | 'asking' | 'held' | 'refused'
@@ -12,10 +11,8 @@ export interface ScreenWake {
   lock: ScreenLock
 }
 
-/** `lost` is the release of the lock by the browser or by this tab. `ended` is the end of the recording by any path. */
-export type ScreenWakeEvent = 'shown' | 'hidden' | 'granted' | 'refused' | 'lost' | 'ended'
+export type ScreenWakeEvent = 'shown' | 'hidden' | 'granted' | 'refused' | 'released' | 'ended'
 
-/** What the shell does after a step: ask the browser for the lock, or release the lock that it holds. */
 export type ScreenWakeEffect = 'ask' | 'release' | null
 
 export interface ScreenWakeStep {
@@ -39,7 +36,7 @@ function apply(state: ScreenWake, event: ScreenWakeEvent): ScreenWake {
       return { ...state, lock: 'held' }
     case 'refused':
       return { ...state, lock: 'refused' }
-    case 'lost':
+    case 'released':
       return { ...state, lock: state.lock === 'held' ? 'none' : state.lock }
     case 'ended':
       return { ...state, isRecording: false }

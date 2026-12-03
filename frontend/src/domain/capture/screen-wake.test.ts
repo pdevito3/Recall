@@ -19,15 +19,15 @@ describe('@REC-33 the screen of a phone that records', () => {
   })
 
   it('stays on again when the page shows after the browser took the lock from the hidden page', () => {
-    expect(effectsOf(true, ['granted', 'hidden', 'lost', 'shown'])).toEqual(['ask', null, null, null, 'ask'])
+    expect(effectsOf(true, ['granted', 'hidden', 'released', 'shown'])).toEqual(['ask', null, null, null, 'ask'])
   })
 
   it('stays on again when the browser takes the lock away only after the page shows', () => {
-    expect(effectsOf(true, ['granted', 'hidden', 'shown', 'lost'])).toEqual(['ask', null, null, null, 'ask'])
+    expect(effectsOf(true, ['granted', 'hidden', 'shown', 'released'])).toEqual(['ask', null, null, null, 'ask'])
   })
 
   it('is not asked for again while the page stays hidden', () => {
-    expect(effectsOf(true, ['granted', 'hidden', 'lost', 'hidden'])).toEqual(['ask', null, null, null, null])
+    expect(effectsOf(true, ['granted', 'hidden', 'released', 'hidden'])).toEqual(['ask', null, null, null, null])
   })
 
   it('is asked for once the page shows, when the recording starts in a hidden page', () => {
@@ -47,6 +47,6 @@ describe('@REC-33 the screen of a phone that records', () => {
   })
 
   it('is not asked for after the recording ends, also when the page shows again', () => {
-    expect(effectsOf(true, ['granted', 'ended', 'lost', 'hidden', 'shown'])).toEqual(['ask', null, 'release', null, null, null])
+    expect(effectsOf(true, ['granted', 'ended', 'released', 'hidden', 'shown'])).toEqual(['ask', null, 'release', null, null, null])
   })
 })
