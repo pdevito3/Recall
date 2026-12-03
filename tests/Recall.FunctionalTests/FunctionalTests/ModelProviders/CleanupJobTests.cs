@@ -18,6 +18,7 @@ using Recall.Server.Domain.Sessions.Dtos;
 using Recall.Server.Domain.Sessions.Jobs;
 using Recall.Server.Domain.Tenants;
 using Recall.Server.Resources.Jobs;
+using Serilog.Events;
 using Shouldly;
 using TestUtilities;
 
@@ -213,6 +214,68 @@ public class CleanupJobTests : TestBase
         // Assert
         session.CleanupStatus.ShouldBe(nameof(CleanupStatus.Failed));
         session.CleanupFailure.ShouldBe(nameof(CleanupFailure.ProviderUnavailable));
+    }
+
+    [Test]
+    public async Task a_failed_attempt_and_a_failed_run_each_log_one_warning_with_the_kind_and_the_status_and_count_the_outcome()
+    {
+        // Arrange
+        await using var scenario = await CleanupScenario.StartAsync(FactoryClient);
+        scenario.Fake.Behavior.Mode = FakeMode.Status;
+        scenario.Fake.Behavior.Status = 503;
+        var started = await scenario.SessionWithRunningCleanupAsync(Words);
+        var runId = await CleanupScenario.RunIdOfAsync(started.Id);
+        using var trace = new OneTrace();
+
+        // Act
+        await scenario.RunJobAsync(started.Id, attempt: CleanupAttempt.MaxProviderCalls);
+
+        // Assert
+        var warnings = trace.LogsAt(LogEventLevel.Warning);
+        warnings.Count.ShouldBe(2);
+        var attempt = warnings[0];
+        attempt.Properties["CleanupRunId"].ToString().ShouldBe($"\"{runId}\"");
+        attempt.Properties["ProviderFailureKind"].ToString().ShouldBe(nameof(ProviderFailureKind.Unavailable));
+        attempt.Properties["ProviderStatusCode"].ToString().ShouldBe("503");
+        warnings[1].Properties["CleanupFailure"].ToString().ShouldBe(nameof(CleanupFailure.ProviderUnavailable));
+        trace.PointsOf("app.cleanups.ended").ShouldHaveSingleItem().Tags["app.cleanup.outcome"].ShouldBe(nameof(CleanupFailure.ProviderUnavailable));
+    }
+
+    [Test]
+    public async Task the_start_names_its_run_and_its_job_and_the_job_names_its_session_and_run()
+    {
+        // Arrange
+        await using var scenario = await CleanupScenario.StartAsync(FactoryClient);
+
+        // Act
+        var started = await scenario.SessionWithRunningCleanupAsync(Words);
+        var runId = await CleanupScenario.RunIdOfAsync(started.Id);
+        using var trace = new OneTrace();
+        await scenario.RunJobAsync(started.Id);
+
+        // Assert
+        var start = ExportedSpans().Where(span => span.DisplayName == "StartCleanup.Command" && span.GetTagItem("app.session_id") as string == started.Id).ShouldHaveSingleItem();
+        start.GetTagItem("app.cleanup_run_id").ShouldBe(runId);
+        start.GetTagItem("app.job_id").ShouldBe((await JobsOfAsync(started.Id)).ShouldHaveSingleItem().JobId);
+        trace.Root.GetTagItem("app.session_id").ShouldBe(started.Id);
+        trace.Root.GetTagItem("app.cleanup_run_id").ShouldBe(runId);
+    }
+
+    [Test]
+    public async Task a_good_run_logs_no_warning_and_counts_a_completed_outcome()
+    {
+        // Arrange
+        await using var scenario = await CleanupScenario.StartAsync(FactoryClient);
+        var started = await scenario.SessionWithRunningCleanupAsync(Words);
+        using var trace = new OneTrace();
+
+        // Act
+        await scenario.RunJobAsync(started.Id);
+
+        // Assert
+        trace.LogsAt(LogEventLevel.Warning).ShouldBeEmpty();
+        trace.LogsAt(LogEventLevel.Information).ShouldContain(e => e.MessageTemplate.Text.Contains("the provider answered", StringComparison.Ordinal));
+        trace.PointsOf("app.cleanups.ended").ShouldHaveSingleItem().Tags["app.cleanup.outcome"].ShouldBe(CleanupMetrics.Completed);
     }
 
     private static IJobStore StoreWithFirstClaimAt(DateTimeOffset firstClaim)

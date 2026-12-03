@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Recall.FakeModelProvider;
 using Recall.FunctionalTests.Auth;
 using Recall.Server.Domain.ModelProviders;
+using Recall.Server.Domain.ModelProviders.Clients;
 using Recall.Server.Domain.ModelProviders.Dtos;
 using Recall.Server.Domain.Sessions.Jobs;
 using Recall.Server.Resources.Jobs;
@@ -112,11 +113,19 @@ public partial class SupportBundleTests
 
         // Assert
         fake.CompletionCalls.ShouldBeGreaterThanOrEqualTo(9);
-        var (logs, _) = FilesOfHost();
+        var (logs, telemetry) = FilesOfHost();
         foreach (var run in runs)
         {
             logs.Values.Any(content => content.Contains(run, StringComparison.Ordinal)).ShouldBeTrue("The job line of each run reaches the search, or the search proves nothing.");
             AuthHosts.BundleExport.LogsHold(run).ShouldBeTrue();
+        }
+
+        // The span of each call to the provider is in each place that the search covers, so the search covers its tags.
+        var modelSpan = $"chat {FakeModelProvider.ModelId}";
+        foreach (var text in new[] { modelSpan, "gen_ai.provider.name", nameof(ProviderFailureKind.Unavailable), nameof(ProviderFailureKind.BadOutput) })
+        {
+            telemetry.Values.Any(content => content.Contains(text, StringComparison.Ordinal)).ShouldBeTrue($"The trace files hold {text}.");
+            AuthHosts.BundleExport.TracesHold(text).ShouldBeTrue($"The OTLP traces hold {text}.");
         }
 
         ShouldHoldNoMarker(marker, entries);

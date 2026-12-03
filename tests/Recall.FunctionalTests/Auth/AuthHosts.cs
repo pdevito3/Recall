@@ -191,13 +191,6 @@ public static class AuthHosts
         {
             TranscriptionEngine = HeldTranscription,
         });
-        FailingJobs = Start(new Dictionary<string, string?>
-        {
-            ["Auth:OpenSignup"] = "true",
-            ["Auth:StartPermitsPerWindow"] = ManyStarts,
-            ["Jobs:RunWorkers"] = "true",
-            ["Jobs:HealthJob:FailOnPurpose"] = "true",
-        });
         HaltedJobs = StartWithWorker();
         DemotedLiveStream = StartWithWorker();
         OwnerDemotion = Start(new Dictionary<string, string?> { ["Auth:OpenSignup"] = "true", ["Auth:StartPermitsPerWindow"] = ManyStarts });
@@ -265,17 +258,25 @@ public static class AuthHosts
             .Filter.ByIncludingOnly(_ => Bundle.IsInRequest)
             .WriteTo.Logger(bundleLogger)
             .CreateLogger();
+        // Its health job fails on purpose and writes Error lines through the static logger. A host that boots holds that logger,
+        // so this host boots last, and no other host takes those lines.
+        FailingJobs = Start(new Dictionary<string, string?>
+        {
+            ["Auth:OpenSignup"] = "true",
+            ["Auth:StartPermitsPerWindow"] = ManyStarts,
+            ["Jobs:RunWorkers"] = "true",
+            ["Jobs:HealthJob:FailOnPurpose"] = "true",
+        });
         Log.Logger = new TeeLogger(new TeeLogger(new TeeLogger(new TeeLogger(main, bundleRequests), passwordRequests), setupRequests), sweepLogger);
     }
 
+    /// <summary>Each host of the run. RowAtBoot runs on the database of RowAtBootDatabase, so it comes first.</summary>
+    public static IEnumerable<AuthFlowFactory> All => new[] { Password, LoginProviders, Links, PasswordsOff, NoLoginMethod, NoPromptLogin, LoginProvidersNoEnvironment, RowAtBoot, RowAtBootDatabase, SetupLogs, Setup, SetupWithProvider, Mixed, PasswordClaim, LostJobTable, FrozenClock, WriterLine, FileStoreRestart, KeepAlive, Open, Closed, Limited, Failing, SecretInFormProvider, RollingKeyProvider, TwoProviders, TwoTenants, FirstPartyClient, Bundle, OwnerDemotion, JobToolsDemotion, Sweep, Jobs, Cleanups, FailingJobs, HaltedJobs, DemotedLiveStream, NoProviderLogout, DownAtLogout }.Where(host => host is not null);
+
     public static async Task StopAsync()
     {
-        // RowAtBoot runs on the database of RowAtBootDatabase, so it stops first.
-        foreach (var host in new[] { Password, LoginProviders, Links, PasswordsOff, NoLoginMethod, NoPromptLogin, LoginProvidersNoEnvironment, RowAtBoot, RowAtBootDatabase, SetupLogs, Setup, SetupWithProvider, Mixed, PasswordClaim, LostJobTable, FrozenClock, WriterLine, FileStoreRestart, KeepAlive, Open, Closed, Limited, Failing, SecretInFormProvider, RollingKeyProvider, TwoProviders, TwoTenants, FirstPartyClient, Bundle, OwnerDemotion, JobToolsDemotion, Sweep, Jobs, Cleanups, FailingJobs, HaltedJobs, DemotedLiveStream, NoProviderLogout, DownAtLogout })
-        {
-            if (host is not null)
-                await host.DisposeAsync();
-        }
+        foreach (var host in All)
+            await host.DisposeAsync();
 
         if (BundleExport is not null)
             await BundleExport.DisposeAsync();

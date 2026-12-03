@@ -150,25 +150,29 @@ public sealed class FileStore(IOptions<FileStoreOptions> options)
     }
 
     /// <summary>Deletes the file of the key. A second delete is a no-op.</summary>
-    public void Delete(FileKey key)
+    /// <returns>True when a file was there.</returns>
+    public bool Delete(FileKey key)
     {
         var path = ResolveWithNoSymlink(key);
         if (!File.Exists(path))
-            return;
+            return false;
 
         File.Delete(path);
         FlushFolder(Path.GetDirectoryName(path)!);
+        return true;
     }
 
     /// <summary>Deletes the folder of the prefix and all that is in it. A second delete is a no-op.</summary>
-    public void DeleteUnder(FileKey prefix)
+    /// <returns>True when a folder was there.</returns>
+    public bool DeleteUnder(FileKey prefix)
     {
         var path = ResolveWithNoSymlink(prefix);
         if (!Directory.Exists(path))
-            return;
+            return false;
 
         var moved = RemoveAllKeysAtOneTime(path);
         Directory.Delete(moved, recursive: true);
+        return true;
     }
 
     private (int Removed, Exception? Failure) TryRemoveLeftovers()

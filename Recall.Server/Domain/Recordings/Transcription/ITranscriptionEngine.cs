@@ -45,4 +45,7 @@ public sealed class TranscriptionEngineException(RecordingProblem problem, bool 
     public RecordingProblem Problem { get; } = problem;
 
     public bool TryAgain { get; } = tryAgain;
+
+    /// <summary>The failure of the provider, for its kind and its status. Its display text is never logged.</summary>
+    public ProviderFailure? ProviderFailure { get; init; }
 }

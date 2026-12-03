@@ -69,8 +69,8 @@ public sealed class CloudTranscriptionEngine(WorkAudio workAudio, OpenAiCompatib
 
     private static TranscriptionEngineException FailureOf(ProviderFailure failure) => failure.Kind switch
     {
-        ProviderFailureKind.Refused => new TranscriptionEngineException(RecordingProblem.ProviderRefused),
-        ProviderFailureKind.BadOutput => new TranscriptionEngineException(RecordingProblem.ProviderBadAnswer),
-        _ => new TranscriptionEngineException(RecordingProblem.ProviderUnavailable, tryAgain: true),
+        ProviderFailureKind.Refused => new TranscriptionEngineException(RecordingProblem.ProviderRefused) { ProviderFailure = failure },
+        ProviderFailureKind.BadOutput => new TranscriptionEngineException(RecordingProblem.ProviderBadAnswer) { ProviderFailure = failure },
+        _ => new TranscriptionEngineException(RecordingProblem.ProviderUnavailable, tryAgain: true) { ProviderFailure = failure },
     };
 }

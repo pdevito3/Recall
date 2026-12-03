@@ -1,5 +1,6 @@
 namespace Recall.Server.Domain.Summaries.Jobs;
 
+using System.Diagnostics;
 using BackWave.Jobs;
 using Databases;
 using Features;
@@ -46,6 +47,8 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
     [Job(RunWireName, Queue = SummaryQueues.First)]
     public async Task RunSummaryAsync(string summaryId, string userId, string tenantId, string runId, JobContext context, CancellationToken cancellationToken)
     {
+        Activity.Current?.SetTag("app.summary_id", summaryId);
+        Activity.Current?.SetTag("app.summary_run_id", runId);
         var owner = new JournalOwner(userId, tenantId);
         await RunRequestedAsync(owner, summaryId, runId, context, cancellationToken);
         await SendAsync(owner, new EndSummaryRunsOfJob.Command(context.JobId), cancellationToken);
@@ -59,6 +62,7 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
     [Job(RefreshWireName, Queue = SummaryQueues.First)]
     public async Task RefreshSummariesAsync(string userId, string tenantId, JobContext context, CancellationToken cancellationToken)
     {
+        Activity.Current?.SetTag("app.user_id", userId);
         var owner = new JournalOwner(userId, tenantId);
         await RefreshAsync(owner, context, cancellationToken);
         await SendAsync(owner, new EndSummaryRunsOfJob.Command(context.JobId), cancellationToken);
@@ -290,7 +294,10 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
 
             ProviderCalls++;
             var reply = await jobs.CompleteAsync(endpoint, Model!, SummaryPrompt.Instructions, SummaryPrompt.TextOf(key, texts), cancellationToken);
-            jobs._logger.Here().Information("Summary run {SummaryRunId} of summary {SummaryId}: attempt {Attempt}, reply {ModelProviderReply}", run.RunId, run.SummaryId, context.Attempt, reply);
+            if (reply is ProviderReply<string>.Failed { Failure: var replyFailure })
+                jobs._logger.Here().Warning("Summary run {SummaryRunId} of summary {SummaryId}: attempt {Attempt} failed, {ProviderFailureKind} with status {ProviderStatusCode}", run.RunId, run.SummaryId, context.Attempt, replyFailure.Kind, replyFailure.StatusCode);
+            else
+                jobs._logger.Here().Information("Summary run {SummaryRunId} of summary {SummaryId}: attempt {Attempt}, the provider answered", run.RunId, run.SummaryId, context.Attempt);
 
             var failure = reply switch
             {

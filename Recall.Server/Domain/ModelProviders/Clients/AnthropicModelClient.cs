@@ -1,6 +1,7 @@
 namespace Recall.Server.Domain.ModelProviders.Clients;
 
 using System.Text;
+using System.Text.Json;
 using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
@@ -20,7 +21,7 @@ public sealed class AnthropicModelClient(IHttpClientFactory httpClientFactory, P
     private const int CharactersPerTokenAtMost = 3;
 
     public async Task<ProviderReply<IReadOnlyList<ProviderModel>>> ListModelsAsync(ModelEndpoint endpoint, CancellationToken cancellationToken)
-        => await GuardedAsync<IReadOnlyList<ProviderModel>>(endpoint, limits.Listing, async (client, limit) =>
+        => await GuardedAsync<IReadOnlyList<ProviderModel>>(ModelCall.Of(ModelCall.ListModels, endpoint, model: null), endpoint, limits.Listing, async (client, limit) =>
         {
             // "has_more" comes from the provider, so a page limit ends a list that never ends.
             var models = new List<ProviderModel>();
@@ -34,11 +35,11 @@ public sealed class AnthropicModelClient(IHttpClientFactory httpClientFactory, P
                 after = part.Items[^1].ID;
             }
 
-            return models;
+            return new ProviderReply<IReadOnlyList<ProviderModel>>.Answered(models);
         }, cancellationToken);
 
     public async Task<ProviderReply<string>> CompleteAsync(ModelEndpoint endpoint, string model, string instructions, string text, CancellationToken cancellationToken)
-        => await GuardedAsync<string>(endpoint, limits.Call, async (client, limit) =>
+        => await GuardedAsync<string>(ModelCall.Of(ModelCall.Chat, endpoint, model), endpoint, limits.Call, async (client, limit) =>
         {
             var info = await client.Models.Retrieve(new ModelRetrieveParams { ModelID = model }, limit);
             var parameters = new MessageCreateParams
@@ -62,15 +63,21 @@ public sealed class AnthropicModelClient(IHttpClientFactory httpClientFactory, P
     // The aggregator of the SDK holds each event in memory, so this keeps only the words. A cut answer ("max_tokens") or a
     // refusal ("refusal") comes with a 200, so the stop reason decides. A stream that ends with no stop reason was cut on the
     // way, and a later try can work. A 200 with no event at all is some other service, and the same bytes come again.
-    private async Task<string?> TextOfStreamAsync(IAsyncEnumerable<RawMessageStreamEvent> stream, WordWatch watch)
+    private async Task<ProviderReply<string>.Answered?> TextOfStreamAsync(IAsyncEnumerable<RawMessageStreamEvent> stream, WordWatch watch)
     {
         var words = new StringBuilder();
         var hasEvent = false;
         StopReason? stopReason = null;
+        long? inputTokens = null;
+        long? outputTokens = null;
         await foreach (var part in stream.WithCancellation(watch.Token))
         {
             hasEvent = true;
-            if (part.TryPickContentBlockDelta(out var block))
+            if (part.TryPickStart(out var start))
+            {
+                inputTokens = TokensOf(start.Message.RawData, "input_tokens");
+            }
+            else if (part.TryPickContentBlockDelta(out var block))
             {
                 if (block.Delta.TryPickThinking(out var thought))
                     watch.Saw(thought.Thinking);
@@ -84,27 +91,38 @@ public sealed class AnthropicModelClient(IHttpClientFactory httpClientFactory, P
                         throw new ProviderAnswerTooLargeException();
                 }
             }
-            else if (part.TryPickDelta(out var end) && end.Delta.StopReason is { } reason)
+            else if (part.TryPickDelta(out var end))
             {
-                stopReason = reason.Value();
+                // The output_tokens of "message_delta" is a running total, so the last one wins.
+                outputTokens = TokensOf(end.RawData, "output_tokens") ?? outputTokens;
+                if (end.Delta.StopReason is { } reason)
+                    stopReason = reason.Value();
             }
         }
 
         if (stopReason is null && hasEvent)
             throw new ProviderSilentException();
 
-        return stopReason == StopReason.EndTurn && words.Length > 0 ? words.ToString() : null;
+        return stopReason == StopReason.EndTurn && words.Length > 0
+            ? new ProviderReply<string>.Answered(words.ToString()) { Usage = new TokenUsage(inputTokens, outputTokens) }
+            : null;
     }
 
-    private async Task<ProviderReply<T>> GuardedAsync<T>(ModelEndpoint endpoint, TimeSpan callLimit, Func<AnthropicClient, CancellationToken, Task<T?>> call, CancellationToken cancellationToken)
-        where T : class
-        => await ProviderCall.RunAsync<T>(callLimit, async limit =>
+    /// <summary>A compatible server can send no usage, and the SDK throws on a read of a missing field, so this reads the JSON.</summary>
+    private static long? TokensOf(IReadOnlyDictionary<string, JsonElement> raw, string name)
+        => raw.TryGetValue("usage", out var usage) && usage.ValueKind == JsonValueKind.Object
+            && usage.TryGetProperty(name, out var count) && count.ValueKind == JsonValueKind.Number && count.TryGetInt64(out var tokens)
+            ? tokens
+            : null;
+
+    private async Task<ProviderReply<T>> GuardedAsync<T>(ModelCall modelCall, ModelEndpoint endpoint, TimeSpan callLimit, Func<AnthropicClient, CancellationToken, Task<ProviderReply<T>.Answered?>> call, CancellationToken cancellationToken)
+        => await ProviderCall.RunAsync<T>(modelCall, callLimit, async limit =>
         {
             using var client = ClientFor(endpoint, callLimit);
             try
             {
-                return await call(client, limit) is { } value
-                    ? new ProviderReply<T>.Answered(value)
+                return await call(client, limit) is { } answered
+                    ? answered
                     : new ProviderReply<T>.Failed(ProviderFailureText.Unusable());
             }
             catch (AnthropicApiException fault) when (!limit.IsCancellationRequested)

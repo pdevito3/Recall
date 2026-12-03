@@ -214,9 +214,13 @@ public class ImportBatchMcpTests : TestBase
         var (_, member) = await PatPeople.AddTenantAsync(host);
         var token = await PatPeople.StartTokenAsync(host, member, new TokenGrant([], JournalAccess.ReadWrite));
         var address = host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
-        using var client = new HttpClient { BaseAddress = new Uri(address) };
+        // Kestrel refuses the body before it reads it, so a client that does not wait for 100 Continue sees a broken pipe.
+        // The default wait is 1 s, which a loaded test run can pass before the 413 comes.
+        using var client = new HttpClient(new SocketsHttpHandler { Expect100ContinueTimeout = TimeSpan.FromSeconds(30) })
+        {
+            BaseAddress = new Uri(address),
+        };
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
-        // Kestrel refuses the body before it reads it, so a client that does not wait for 100 Continue sees a broken pipe
         client.DefaultRequestHeaders.ExpectContinue = true;
         await using var mcp = await PatPeople.McpAsync(client);
         var batchId = (await CallAsync(mcp, "open_import_batch", new() { ["name"] = "Large", ["timeZone"] = "UTC" }))

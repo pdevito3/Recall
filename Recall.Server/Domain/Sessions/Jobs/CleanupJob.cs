@@ -1,5 +1,6 @@
 namespace Recall.Server.Domain.Sessions.Jobs;
 
+using System.Diagnostics;
 using BackWave.Jobs;
 using BackWave.Storage;
 using Cleanup;
@@ -37,6 +38,8 @@ public sealed class CleanupJob(
     [Job(WireName, Queue = CleanupQueues.First)]
     public async Task CleanupSessionAsync(string sessionId, string userId, string tenantId, string runId, JobContext context, CancellationToken cancellationToken)
     {
+        Activity.Current?.SetTag("app.session_id", sessionId);
+        Activity.Current?.SetTag("app.cleanup_run_id", runId);
         using var run = running.Watch(runId, timeProvider, cancellationToken);
         var work = await ReadWorkAsync(sessionId, userId, tenantId, runId, context.Attempt, cancellationToken);
         var step = work.Step;
@@ -71,7 +74,10 @@ public sealed class CleanupJob(
                 ProviderReply<string>.Failed failed => CleanupAttempt.AfterFailure(failed.Failure, context.Attempt),
                 _ => throw new InvalidOperationException(),
             };
-            _logger.Here().Information("Cleanup {CleanupRunId} of session {SessionId}: attempt {Attempt}, reply {ModelProviderReply}", runId, sessionId, context.Attempt, reply);
+            if (reply is ProviderReply<string>.Failed { Failure: var failure })
+                _logger.Here().Warning("Cleanup {CleanupRunId} of session {SessionId}: attempt {Attempt} failed, {ProviderFailureKind} with status {ProviderStatusCode}", runId, sessionId, context.Attempt, failure.Kind, failure.StatusCode);
+            else
+                _logger.Here().Information("Cleanup {CleanupRunId} of session {SessionId}: attempt {Attempt}, the provider answered", runId, sessionId, context.Attempt);
         }
 
         switch (step)

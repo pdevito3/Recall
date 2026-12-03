@@ -76,6 +76,10 @@ The server keeps its logs and its telemetry to about 460 MiB, and a full disk do
 
 The Session shows a closed reason, and the words of the model provider are not stored. Open the model providers page and press **Test**. It shows the message of the model provider, with the key removed. An Anthropic key that has no workspace needs a workspace ID, and Recall does not send one yet, so use a key of a workspace.
 
+To find the run in the telemetry, search the logs for `Warning` lines with the ID of the Session in `SessionId`. The line names the kind of the failure and the HTTP status of the provider, and never the words of the provider. The span of `StartCleanup` has the job ID in `app.job_id`. The span of the job has the same ID in `messaging.message.id`, and its child span `chat <model>` has the failure kind in `error.type`.
+
+A job that failed with an exception that the server did not plan for logs one line at the level `Error` that names the job ID, the job name, and the attempt. Send a support bundle with this line.
+
 ## The background jobs stopped
 
 A store fault that is not transient, such as a full disk, stops the background jobs and leaves the journal up. `/health` answers 503, and its body starts with `Unhealthy` and says `The background jobs stopped`. The log has one line at the level `Fatal` with the same text. The job pages at `/backwave` can show `The job pages cannot open`. A person can still read and write in the journal. Text that waits for a job, such as a transcript, waits until the jobs run again.

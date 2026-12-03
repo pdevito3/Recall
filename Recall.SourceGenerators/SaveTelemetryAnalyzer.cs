@@ -119,8 +119,9 @@ public sealed class SaveTelemetryAnalyzer : DiagnosticAnalyzer
 			return false;
 		}
 
+		// A save that ends work as a failure is a state change on a degraded path, so its log is a Warning.
 		public bool IsStateChangeLog(IInvocationOperation call)
-			=> call.TargetMethod is { Name: "Information" } method
+			=> call.TargetMethod is { Name: "Information" or "Warning" } method
 				&& SymbolEqualityComparer.Default.Equals(method.ContainingType, logger)
 				&& call.Instance is IInvocationOperation { TargetMethod: { Name: "Here" } here }
 				&& SymbolEqualityComparer.Default.Equals(here.ContainingType, loggerExtensions)

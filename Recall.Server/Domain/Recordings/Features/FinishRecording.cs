@@ -258,28 +258,39 @@ public static class RecordingWork
     }
 
     /// <summary>The decoded copy of the audio that the row names. A copy of an older audio file went with that file.</summary>
-    public static void TryDeleteWorkAudio(FileStore fileStore, Recording recording, ILogger logger)
+    public static FileRemoval TryDeleteWorkAudio(FileStore fileStore, Recording recording, ILogger logger)
     {
         try
         {
-            fileStore.Delete(RecordingFiles.WorkAudio(recording));
-            fileStore.Delete(RecordingFiles.PartialWorkAudio(recording));
+            var work = fileStore.Delete(RecordingFiles.WorkAudio(recording));
+            var partial = fileStore.Delete(RecordingFiles.PartialWorkAudio(recording));
+            return work || partial ? FileRemoval.Removed : FileRemoval.NothingThere;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             logger.Here().Warning("Could not delete the decoded audio of recording {RecordingId}, because of {FaultType}. The next start tries again", recording.Id, exception.GetType().Name);
+            return FileRemoval.Failed;
         }
     }
 
-    public static void TryDeleteFolder(FileStore fileStore, FileKey folder, string ownerOfFolder, ILogger logger)
+    public static FileRemoval TryDeleteFolder(FileStore fileStore, FileKey folder, string ownerOfFolder, ILogger logger)
     {
         try
         {
-            fileStore.DeleteUnder(folder);
+            return fileStore.DeleteUnder(folder) ? FileRemoval.Removed : FileRemoval.NothingThere;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             logger.Here().Warning("Could not delete the audio folder of {FolderOwnerId}, because of {FaultType}. The next start tries again", ownerOfFolder, exception.GetType().Name);
+            return FileRemoval.Failed;
         }
     }
+}
+
+/// <summary>What a delete that does not throw found.</summary>
+public enum FileRemoval
+{
+    NothingThere,
+    Removed,
+    Failed,
 }

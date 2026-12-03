@@ -51,7 +51,9 @@ public sealed class TelemetryNameAnalyzer : DiagnosticAnalyzer
 		"app.[entities].[name] in lower case parts in snake_case",
 		"app.users.role_changed");
 
-	private static readonly ImmutableHashSet<string> PlatformMetrics = ["app.errors", "app.request.duration"];
+	// The platform metrics of Telemetry, and the client metrics of the gen_ai semantic conventions, whose names the conventions fix.
+	private static readonly ImmutableHashSet<string> PlatformMetrics =
+		["app.errors", "app.request.duration", "gen_ai.client.operation.duration", "gen_ai.client.token.usage"];
 
 	private static readonly NameRule LogProperty = new(
 		"log property",

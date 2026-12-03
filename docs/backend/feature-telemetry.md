@@ -20,6 +20,8 @@ The pipeline gives each feature these signals:
 | `domain_event.handle` span | `DomainEventDispatcher` | One span for each domain event handler |
 | Request log | `UseSerilogRequestLogging` | One log for each request, at `Error` for a status of 500 or more |
 | SQL span | `SqlSpanInterceptor` | One span for each query |
+| Model call span, for example `chat claude-sonnet-4-5` | `ProviderCall.RunAsync` | One client span for each call to a model provider, to the end of its stream. See [model-providers.md](model-providers.md#telemetry-of-a-call) |
+| `gen_ai.client.operation.duration`, `gen_ai.client.token.usage` | `ProviderCall.RunAsync` | The two client histograms of the gen_ai conventions |
 
 These signals tell that a request was slow or failed, and who sent it. They do not tell which entity the request changed, which query was slow, or what the handler decided. The rules below add that data.
 
@@ -80,7 +82,7 @@ Write telemetry to answer a question that a person asks during an incident. If n
    - Put the ids in named properties: `_logger.Here().Information("Removed the role {Role} from user {UserId}", role.Value, user.Id)`.
    - Use a message template. Do not use string interpolation.
    - Do not write a log that only repeats a span, such as "Handling UpdateUser" or "Query done".
-   - The build refuses a request handler that calls `SaveChangesAsync` or `SaveChanges` and has no `_logger.Here().Information` call with a constant message template (FSTTEL002). The build checks only that the handler has the log, not that each outcome has one. The build does not see a save in another service that the handler calls.
+   - The build refuses a request handler that calls `SaveChangesAsync` or `SaveChanges` and has no `_logger.Here().Information` or `_logger.Here().Warning` call with a constant message template (FSTTEL002). A save that ends work as a failure, such as a run that failed, logs at `Warning`, because it is a state change on a degraded path. The build checks only that the handler has the log, not that each outcome has one. The build does not see a save in another service that the handler calls.
 4. Write a `Warning` log for each degraded path. Examples are a fallback, a skipped item, a partial result, and a retry that gave up.
    - For a normal branch inside a span, such as a cache miss or a lock that was acquired, add a span event with `Telemetry.AddEvent`. Do not write a log.
 5. Do not log a client error. A client error is a domain exception for which `DomainError.IsClientError` is true, such as `NotFoundException` or `ValidationException`. The feature slice span already tags `error.type`, and the request log has the status code.
@@ -108,7 +110,7 @@ Write telemetry to answer a question that a person asks during an incident. If n
 
 A span tag or a log property can hold an id. A metric tag must never hold an id. Each new value of a metric tag starts a new time series, and the metrics backend stores each time series. A tag with 100,000 user ids makes 100,000 time series.
 
-The same rule applies to the names of spans, events, and queries. Each new name is a new group in the trace backend. For this reason, a name is constant and the id goes in a tag.
+The same rule applies to the names of spans, events, and queries. Each new name is a new group in the trace backend. For this reason, a name is constant and the id goes in a tag. The one exception is the span of a model provider call, `chat <model>` or `transcription <model>`: the OpenTelemetry gen_ai conventions name it so, and the models are a small set that an Admin picks.
 
 | Item | Ids | Example |
 |---|---|---|
@@ -133,7 +135,7 @@ The build refuses a constant name that breaks this table (FSTTEL004) in these ca
 - The span name of `Telemetry.Trace` and `Telemetry.TraceRoot`, and the event name of `Telemetry.AddEvent` and `new ActivityEvent(...)`.
 - The tag keys in a `tags` array that a `Telemetry` call writes inline, as a collection expression or an array creation, and the key of `Activity.SetTag`.
 - The query name of `TagWithOperationCallSite`.
-- The metric name of a `Meter.Create...` method, except the platform metrics `app.errors` and `app.request.duration` of `Telemetry`.
+- The metric name of a `Meter.Create...` method, except the platform metrics `app.errors` and `app.request.duration` of `Telemetry`, and the two gen_ai client metrics of `ModelProviderMetrics`, whose names the conventions fix.
 - The property names of a Serilog message template.
 
 A tag key can also start with a namespace in `SemanticConventionNamespaces` of `Recall.SourceGenerators/TelemetryNameAnalyzer.cs`, such as `error.type` or `server.address`. The list is a selection: the OpenTelemetry semantic-convention namespaces and the .NET and MCP namespaces that the packages of the Server emit. A key in another namespace gets FSTTEL004. The list leaves out `user`, `enduser`, and `session`, because this app names those tags `app.user_id` and `app.user.role`.

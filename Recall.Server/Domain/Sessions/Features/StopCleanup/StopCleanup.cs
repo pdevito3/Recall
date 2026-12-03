@@ -34,6 +34,7 @@ public static class StopCleanup
                 var runId = session.CleanupRunId!;
                 session.FailCleanup(CleanupFailure.Stopped);
                 await dbContext.SaveChangesAsync(cancellationToken);
+                CleanupMetrics.CountEnd(session);
                 running.Stop(runId);
                 _logger.Here().Information("Stopped Cleanup {CleanupRunId} of session {SessionId}", runId, session.Id);
             }

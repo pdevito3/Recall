@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Metrics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using OpenTelemetry;
 using Recall.Server.Resources.Jobs;
 
 /// <summary>
@@ -56,13 +57,27 @@ public static class Telemetry
         tags: null,
         advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = RequestDurationBuckets });
 
+    // The exceptions that app.errors counted, so a span around the one that counted an exception does not count it again.
+    private static readonly ConditionalWeakTable<Exception, object> Counted = [];
+
     /// <summary>
-    /// Record an error on the current activity.
+    /// Record an error on the current activity. Inside a <see cref="SuppressInstrumentationScope"/> it counts nothing, as the
+    /// SDK then starts no span.
     /// </summary>
     public static void RecordError(Activity? activity, Exception ex)
     {
         MarkFailed(activity, ex);
-        Errors.Add(1, new KeyValuePair<string, object?>("exception.type", ex.GetType().Name));
+        if (Sdk.SuppressInstrumentation)
+            return;
+
+        CountError(ex);
+    }
+
+    /// <summary>Counts the exception in <see cref="Errors"/> once, however many spans record it.</summary>
+    public static void CountError(Exception ex)
+    {
+        if (Counted.TryAdd(ex, ex))
+            Errors.Add(1, new KeyValuePair<string, object?>("exception.type", ex.GetType().Name));
     }
 
     /// <summary>

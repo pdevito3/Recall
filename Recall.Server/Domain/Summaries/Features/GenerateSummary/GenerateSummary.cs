@@ -65,6 +65,7 @@ public static class GenerateSummary
             }
 
             Activity.Current?.SetTag("app.summary_id", summary.Id);
+            Activity.Current?.SetTag("app.summary_run_id", runId);
             await dbContext.SaveAndEnqueueAsync(
                 async (jobs, ct) => await jobs.EnqueueOnAsync(new RunSummary(summary.Id, owner.UserId, owner.TenantId, runId), timeProvider.GetUtcNow(), SummaryQueues.Of(owner.TenantId), ct),
                 cancellationToken);

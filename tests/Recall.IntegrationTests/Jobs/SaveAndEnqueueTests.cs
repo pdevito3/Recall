@@ -55,6 +55,29 @@ public class SaveAndEnqueueTests : TestBase
     }
 
     [Test]
+    public async Task a_span_that_enqueues_two_jobs_names_each_job_in_an_event()
+    {
+        // Arrange
+        await using var scope = TestFixture.BaseScopeFactory.CreateSystemScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Tenants.Add(NewTenant());
+        var jobIds = new List<Guid>();
+        using var span = new Activity("test.enqueue").Start();
+
+        // Act
+        await db.SaveAndEnqueueAsync(async (jobs, ct) =>
+        {
+            jobIds.Add(await jobs.EnqueueAsync(new SystemHealth(), DateTimeOffset.UtcNow.AddDays(1), ct));
+            jobIds.Add(await jobs.EnqueueAsync(new SystemHealth(), DateTimeOffset.UtcNow.AddDays(1), ct));
+        });
+
+        // Assert
+        span.Events.Where(item => item.Name == "job.enqueued")
+            .Select(item => item.Tags.Single(tag => tag.Key == "app.job_id").Value)
+            .ShouldBe(jobIds.Cast<object?>());
+    }
+
+    [Test]
     public async Task the_first_save_with_a_job_on_a_new_store_does_not_wait_for_its_own_write_lock()
     {
         // Arrange

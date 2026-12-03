@@ -70,6 +70,16 @@ public class SaveTelemetryAnalyzerTests
     }
 
     [Test]
+    public async Task a_warning_after_the_save_counts_as_the_state_change_log_of_a_failure()
+    {
+        // Act
+        var diagnostics = await RunInCommandHandler(Tag, Load, Save, """_logger.Here().Warning("Run {RunId} of tenant {TenantId} failed", request.Id, tenant.Id);""");
+
+        // Assert
+        diagnostics.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task a_command_handler_with_no_log_gets_fsttel002_for_the_log()
     {
         // Act
@@ -136,7 +146,7 @@ public class SaveTelemetryAnalyzerTests
     [Test]
     [Arguments("""_logger.Information("Updated tenant {TenantId}", tenant.Id);""")]
     [Arguments("""_logger.Here().Information($"Updated tenant {tenant.Id}");""")]
-    [Arguments("""_logger.Here().Warning("Updated tenant {TenantId}", tenant.Id);""")]
+    [Arguments("""_logger.Here().Error("Updated tenant {TenantId}", tenant.Id);""")]
     public async Task a_log_that_is_not_the_state_change_log_of_the_doc_gets_fsttel002(string log)
     {
         // Act

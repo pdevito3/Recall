@@ -5,6 +5,7 @@ using BackWave.Storage;
 using Databases;
 using Features;
 using MediatR;
+using OpenTelemetry;
 using Resources;
 using Serilog;
 using Tenants;
@@ -25,8 +26,11 @@ public sealed class CleanupJobWatch(IJobStore store, IServiceScopeFactory scopeF
     /// <summary>The largest page that the store gives. A shorter page is the last one.</summary>
     private const int PageSize = 200;
 
+    private bool _inFaultStreak;
     private readonly ILogger _logger = Log.ForContext<CleanupJobWatch>();
     private readonly HashSet<Guid> _ended = [];
+    // The type of the fault of each job whose run did not end. A pass keeps only the jobs that the store still lists.
+    private Dictionary<Guid, Type> _faultsInStreak = [];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -37,10 +41,22 @@ public sealed class CleanupJobWatch(IJobStore store, IServiceScopeFactory scopeF
             try
             {
                 await EndRunsOfEndedJobsAsync(stoppingToken);
+                if (_inFaultStreak)
+                {
+                    _inFaultStreak = false;
+                    _logger.Here().Information("The watch of the Cleanup jobs works again");
+                }
             }
             catch (Exception fault) when (!stoppingToken.IsCancellationRequested)
             {
-                _logger.Here().Warning("The watch of the Cleanup jobs failed ({FaultType}), and it tries again.", fault.GetType().FullName);
+                if (!_inFaultStreak)
+                {
+                    using var trace = Telemetry.TraceRoot([], "sessions.cleanup_watch.failed");
+                    Telemetry.RecordError(trace.Activity, fault);
+                    _logger.Here().Warning(fault, "The watch of the Cleanup jobs failed ({FaultType}), and it tries again each {Seconds} s", fault.GetType().FullName, CheckInterval.TotalSeconds);
+                }
+
+                _inFaultStreak = true;
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
@@ -48,6 +64,7 @@ public sealed class CleanupJobWatch(IJobStore store, IServiceScopeFactory scopeF
 
     public async Task EndRunsOfEndedJobsAsync(CancellationToken cancellationToken)
     {
+        var faults = new Dictionary<Guid, Type>();
         foreach (var state in EndedWithNoResult)
         {
             long? after = null;
@@ -56,21 +73,50 @@ public sealed class CleanupJobWatch(IJobStore store, IServiceScopeFactory scopeF
                 var jobs = await store.ListJobsAsync(new JobQuery { State = state, WireName = CleanupJob.WireName, AfterSequence = after, MaxResults = PageSize }, cancellationToken);
                 foreach (var job in jobs.Where(job => !_ended.Contains(job.JobId)))
                 {
-                    try
-                    {
-                        await EndRunAsync(job, cancellationToken);
+                    if (await TryEndRunAsync(job, _faultsInStreak.GetValueOrDefault(job.JobId), cancellationToken) is { } fault)
+                        faults[job.JobId] = fault;
+                    else
                         _ended.Add(job.JobId);
-                    }
-                    catch (Exception fault) when (!cancellationToken.IsCancellationRequested)
-                    {
-                        _logger.Here().Warning("The watch could not end the run of Cleanup job {JobId} ({FaultType}), and it tries again.", job.JobId, fault.GetType().FullName);
-                    }
                 }
 
                 if (jobs.Count < PageSize)
                     break;
                 after = jobs[^1].Sequence;
             }
+        }
+
+        _faultsInStreak = faults;
+    }
+
+    /// <summary>
+    /// Returns the type of the fault, or null when the run ended. A try again after a fault of the same type sends no telemetry,
+    /// so a fault that stays gives one trace, one warning, and one count. A fault of a new type gives them again.
+    /// </summary>
+    private async Task<Type?> TryEndRunAsync(JobRecord job, Type? faultInStreak, CancellationToken cancellationToken)
+    {
+        ActivityScope EndRunTrace() => Telemetry.TraceRoot([("app.job_id", job.JobId)], "sessions.cleanup_watch.end_run");
+
+        var trace = faultInStreak is null ? EndRunTrace() : null;
+        try
+        {
+            using (faultInStreak is null ? null : SuppressInstrumentationScope.Begin())
+                await EndRunAsync(job, cancellationToken);
+            return null;
+        }
+        catch (Exception fault) when (!cancellationToken.IsCancellationRequested)
+        {
+            if (fault.GetType() != faultInStreak)
+            {
+                trace ??= EndRunTrace();
+                Telemetry.RecordError(trace.Activity, fault);
+                _logger.Here().Warning(fault, "The watch could not end the run of Cleanup job {JobId} ({FaultType}), and it tries again each {Seconds} s", job.JobId, fault.GetType().FullName, CheckInterval.TotalSeconds);
+            }
+
+            return fault.GetType();
+        }
+        finally
+        {
+            trace?.Dispose();
         }
     }
 

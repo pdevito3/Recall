@@ -14,6 +14,7 @@ using Serilog.Core;
 using Serilog.Events;
 using Shouldly;
 
+[NotInParallel("static-logger")]
 public class JobHostWatchTests
 {
     private const string Marker = "text of a person";
@@ -91,7 +92,7 @@ public class JobHostWatchTests
         // Assert
         EnqueuesOf(store).ShouldBeGreaterThanOrEqualTo(3);
         var warning = lines.All
-            .Where(line => line.Level == LogEventLevel.Warning && line.Properties["SourceContext"].ToString().Contains(nameof(JobHostWatch)))
+            .Where(line => line.Level == LogEventLevel.Warning && line.Properties.TryGetValue("SourceContext", out var source) && source.ToString().Contains(nameof(JobHostWatch)))
             .ShouldHaveSingleItem()
             .RenderMessage(CultureInfo.InvariantCulture);
         warning.ShouldContain(typeof(TimeoutException).FullName!);

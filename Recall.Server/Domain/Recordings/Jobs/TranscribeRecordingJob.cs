@@ -119,7 +119,8 @@ public sealed class TranscribeRecordingJob(
         catch (TranscriptionEngineException exception) when (exception.TryAgain)
         {
             await SendAsync(owner, new WaitForTranscriptionProvider.Command(recordingId, engine.Kind), cancellationToken);
-            _logger.Here().Information("Recording {RecordingId} waits for its provider, problem {Problem}", recordingId, exception.Problem);
+            _logger.Here().Warning("Recording {RecordingId} waits for its provider, problem {Problem}, {ProviderFailureKind} with status {ProviderStatusCode}",
+                recordingId, exception.Problem, exception.ProviderFailure?.Kind, exception.ProviderFailure?.StatusCode);
             throw new JobSafeTextException(TryAgainText);
         }
         catch (TranscriptionEngineException exception)

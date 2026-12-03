@@ -1,9 +1,13 @@
 namespace Recall.Server.Domain.ModelProviders.Clients;
 
+using System.Diagnostics;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Anthropic.Exceptions;
+using Resources;
+using Resources.Jobs;
+using Serilog;
 
 /// <summary>The provider sent no byte in the idle limit, or its stream ended before its end.</summary>
 public sealed class ProviderSilentException : Exception;
@@ -57,7 +61,39 @@ public sealed class WordWatch : IDisposable
 /// <summary>The one way that an adapter runs a call: each fault of the provider becomes a failure, and no exception leaves.</summary>
 public static class ProviderCall
 {
-    public static async Task<ProviderReply<T>> RunAsync<T>(TimeSpan limit, Func<CancellationToken, Task<ProviderReply<T>>> call, CancellationToken cancellationToken)
+    /// <summary>
+    /// Runs the call in its own client span, which ends after the last byte of a stream. A provider can repeat the words of a
+    /// request in any text, so the span keeps the closed kind of a failure, its status code, and the token counts, and no text.
+    /// </summary>
+    public static async Task<ProviderReply<T>> RunAsync<T>(ModelCall call, TimeSpan limit, Func<CancellationToken, Task<ProviderReply<T>>> work, CancellationToken cancellationToken)
+    {
+        using var span = Telemetry.Trace([("gen_ai.operation.name", call.Operation), ("gen_ai.provider.name", call.ProviderName)], call.SpanName, ActivityKind.Client);
+        span?.SetTag("gen_ai.request.model", call.Model);
+        span?.SetTag("server.address", call.ServerAddress);
+        span?.SetTag("server.port", call.ServerPort);
+        var started = Stopwatch.GetTimestamp();
+        string? errorType = null;
+        try
+        {
+            var reply = await GuardedAsync(span, limit, work, cancellationToken);
+            errorType = (reply as ProviderReply<T>.Failed)?.Failure.Kind.ToString();
+            Record(span, call, reply);
+            return reply;
+        }
+        catch (OperationCanceledException)
+        {
+            // A stop of the run or of the host is no outcome of the provider, so the span keeps no error status.
+            errorType = typeof(OperationCanceledException).FullName;
+            span?.SetTag("error.type", errorType);
+            throw;
+        }
+        finally
+        {
+            ModelProviderMetrics.OperationDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, MetricTags(call, errorType));
+        }
+    }
+
+    private static async Task<ProviderReply<T>> GuardedAsync<T>(Activity? span, TimeSpan limit, Func<CancellationToken, Task<ProviderReply<T>>> call, CancellationToken cancellationToken)
     {
         using var whole = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         whole.CancelAfter(limit);
@@ -72,8 +108,57 @@ public static class ProviderCall
         }
         catch (Exception fault)
         {
-            return new ProviderReply<T>.Failed(whole.IsCancellationRequested ? ProviderFailureText.NoAnswer() : FailureFor(fault));
+            if (whole.IsCancellationRequested)
+                return new ProviderReply<T>.Failed(ProviderFailureText.NoAnswer());
+
+            var (failure, known) = Classify(fault);
+            if (!known)
+                RecordUnknown(span, fault);
+            return new ProviderReply<T>.Failed(failure);
         }
+    }
+
+    private static void Record<T>(Activity? span, ModelCall call, ProviderReply<T> reply)
+    {
+        switch (reply)
+        {
+            case ProviderReply<T>.Answered { Usage: { } usage }:
+                span?.SetTag("gen_ai.usage.input_tokens", usage.InputTokens);
+                span?.SetTag("gen_ai.usage.output_tokens", usage.OutputTokens);
+                if (usage.InputTokens is { } input)
+                    ModelProviderMetrics.TokenUsage.Record(input, [.. MetricTags(call, errorType: null), new("gen_ai.token.type", "input")]);
+                if (usage.OutputTokens is { } output)
+                    ModelProviderMetrics.TokenUsage.Record(output, [.. MetricTags(call, errorType: null), new("gen_ai.token.type", "output")]);
+                break;
+            case ProviderReply<T>.Failed { Failure: var failure }:
+                span?.SetTag("error.type", failure.Kind.ToString());
+                span?.SetTag("http.response.status_code", failure.StatusCode);
+                span?.SetStatus(ActivityStatusCode.Error, failure.Kind.ToString());
+                break;
+        }
+    }
+
+    private static KeyValuePair<string, object?>[] MetricTags(ModelCall call, string? errorType)
+    {
+        List<KeyValuePair<string, object?>> tags = [new("gen_ai.operation.name", call.Operation), new("gen_ai.provider.name", call.ProviderName)];
+        if (call.Model is not null)
+            tags.Add(new("gen_ai.request.model", call.Model));
+        if (errorType is not null)
+            tags.Add(new("error.type", errorType));
+        return [.. tags];
+    }
+
+    /// <summary>
+    /// A fault that no rule of <see cref="FailureFor"/> knows is a fault of the adapter, not of the provider. It still ends as a
+    /// failure, and it counts as a server error. The span and the log keep its type and its frames: its message can hold the
+    /// words of the provider.
+    /// </summary>
+    private static void RecordUnknown(Activity? span, Exception fault)
+    {
+        var recorded = new JobFailureException(fault);
+        span?.AddException(recorded);
+        Telemetry.Errors.Add(1, new KeyValuePair<string, object?>("exception.type", fault.GetType().Name));
+        Log.ForContext(typeof(ProviderCall)).Here().Error(recorded, "A call to a model provider failed with {ExceptionType}, which no rule of the failures knows", fault.GetType().FullName);
     }
 
     /// <summary>
@@ -81,18 +166,20 @@ public static class ProviderCall
     /// answer are not ones that the app can read, and the same bytes come again. The first known type in the chain decides,
     /// because the HTTP stack and an SDK wrap what they catch.
     /// </summary>
-    public static ProviderFailure FailureFor(Exception fault)
+    public static ProviderFailure FailureFor(Exception fault) => Classify(fault).Failure;
+
+    private static (ProviderFailure Failure, bool Known) Classify(Exception fault)
     {
         var chain = ChainOf(fault).ToList();
         if (chain.Any(link => link is ProviderAddressRefusedException))
-            return ProviderFailureText.AddressRefused();
+            return (ProviderFailureText.AddressRefused(), true);
         if (chain.Any(link => link is ProviderNoWordsException))
-            return ProviderFailureText.NoWords();
+            return (ProviderFailureText.NoWords(), true);
         if (chain.Any(link => link is ProviderAnswerTooLargeException or JsonException or AnthropicInvalidDataException or DecoderFallbackException))
-            return ProviderFailureText.Unusable();
+            return (ProviderFailureText.Unusable(), true);
         if (chain.Any(link => link is HttpRequestException { HttpRequestError: HttpRequestError.InvalidResponse }))
-            return ProviderFailureText.Unusable();
-        return chain.Any(IsTransport) ? ProviderFailureText.NoAnswer() : ProviderFailureText.Unusable();
+            return (ProviderFailureText.Unusable(), true);
+        return chain.Any(IsTransport) ? (ProviderFailureText.NoAnswer(), true) : (ProviderFailureText.Unusable(), false);
     }
 
     private static bool IsTransport(Exception link)

@@ -43,6 +43,7 @@ public sealed class MigrationHostedServiceTests : IAsyncDisposable
     }
 
     [Test]
+    [NotInParallel("static-logger")]
     public async Task startup_on_a_database_that_a_newer_version_migrated_refuses_and_names_the_migration()
     {
         // Arrange
@@ -63,7 +64,7 @@ public sealed class MigrationHostedServiceTests : IAsyncDisposable
 
     [Test]
     [Property("Rule", "SES-27")]
-    [NotInParallel(nameof(MigrationHostedServiceTests))]
+    [NotInParallel([nameof(MigrationHostedServiceTests), "static-logger"])]
     public async Task a_startup_scrub_that_a_reader_blocks_warns_and_names_no_word()
     {
         // Arrange
@@ -90,7 +91,7 @@ public sealed class MigrationHostedServiceTests : IAsyncDisposable
 
     [Test]
     [Property("Rule", "SES-27")]
-    [NotInParallel(nameof(MigrationHostedServiceTests))]
+    [NotInParallel([nameof(MigrationHostedServiceTests), "static-logger"])]
     public async Task a_startup_scrub_with_no_reader_gives_no_warning()
     {
         // Arrange

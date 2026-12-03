@@ -45,6 +45,7 @@ public static class StartCleanup
                 ValidationException.Must(hasModel, CleanupField, "An Admin must connect a model provider, pick a model, and make it active first.");
 
                 var runId = session.BeginCleanup();
+                Activity.Current?.SetTag("app.cleanup_run_id", runId);
                 await dbContext.SaveAndEnqueueAsync(
                     async (jobs, ct) =>
                     {

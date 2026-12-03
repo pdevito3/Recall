@@ -31,8 +31,12 @@ public static class CompleteCleanupRun
             else
                 session.FailCleanup(CleanupFailure.BadModelOutput);
             await dbContext.SaveChangesAsync(cancellationToken);
+            CleanupMetrics.CountEnd(session);
 
-            _logger.Here().Information("Ended Cleanup {CleanupRunId} of session {SessionId}, state {CleanupRun}", request.RunId, session.Id, session.CleanupRun);
+            if (session.CleanupRun == CleanupRunState.Clean)
+                _logger.Here().Information("Ended Cleanup {CleanupRunId} of session {SessionId}, state {CleanupRun}", request.RunId, session.Id, session.CleanupRun);
+            else
+                _logger.Here().Warning("Cleanup {CleanupRunId} of session {SessionId} failed, reason {CleanupFailure}", request.RunId, session.Id, session.CleanupFailure);
         }
     }
 }
