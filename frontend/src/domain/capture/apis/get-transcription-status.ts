@@ -10,6 +10,8 @@ export const useTranscriptionStatus = () =>
   useQuery({
     queryKey: CaptureKeys.status(),
     queryFn: ({ signal }) => getTranscriptionStatus({ signal, options: { suppressErrorToast: true } }),
+    // The journal asks when it opens, and a visit to the journal within a minute does not ask again.
+    staleTime: statusCheckMs,
     refetchInterval: statusCheckMs,
     refetchOnWindowFocus: true,
     retry: false,
