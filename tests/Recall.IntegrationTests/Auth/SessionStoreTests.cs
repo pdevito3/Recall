@@ -1,10 +1,13 @@
 namespace Recall.IntegrationTests.Auth;
 
+using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using OpenTelemetry;
 using Recall.Server.Auth;
 using Recall.Server.Auth.Entities;
 using Recall.Server.Databases;
@@ -12,6 +15,7 @@ using Recall.Server.Domain.AuditEntries;
 using Recall.Server.Domain.PersonalAccessTokens;
 using Recall.Server.Domain.Tenants;
 using Recall.Server.Domain.Users;
+using Recall.Server.Resources;
 using Recall.SharedTestHelpers.Utilities;
 using Shouldly;
 
@@ -755,5 +759,104 @@ public sealed class SessionStoreTests : TestBase
         (await db.Set<AppCode>().CountAsync(c => c.CodeHash == liveCodeHash)).ShouldBe(1);
         (await db.Set<AuthSession>().CountAsync(s => s.Id == revoked.SessionId)).ShouldBe(0);
         (await host.RowAsync(native)).ShouldNotBeNull();
+    }
+
+    /// <summary>Records the spans that this async flow starts, as the SDK does, so it samples no span inside a suppression.</summary>
+    private sealed class SweepSpans : IDisposable
+    {
+        private static readonly AsyncLocal<SweepSpans?> Owner = new();
+        private readonly ActivityListener _listener;
+        private readonly ConcurrentQueue<Activity> _spans = new();
+
+        public SweepSpans()
+        {
+            Activity.Current = null;
+            Owner.Value = this;
+            _listener = new ActivityListener
+            {
+                ShouldListenTo = source => source.Name == Telemetry.ServiceName,
+                Sample = (ref ActivityCreationOptions<ActivityContext> _) => Owner.Value == this && !Sdk.SuppressInstrumentation
+                    ? ActivitySamplingResult.AllDataAndRecorded
+                    : ActivitySamplingResult.None,
+                ActivityStopped = span =>
+                {
+                    if (Owner.Value == this)
+                        _spans.Enqueue(span);
+                },
+            };
+            ActivitySource.AddActivityListener(_listener);
+        }
+
+        public IReadOnlyList<Activity> All => [.. _spans];
+
+        public void Dispose() => _listener.Dispose();
+    }
+
+    private sealed class FailingCommands : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("The database is down.");
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("The database is down.");
+    }
+
+    private static AuthSweepService SweepOf(Host host)
+        => new(host.Services.GetRequiredService<IServiceScopeFactory>(), host.Clock);
+
+    [Test]
+    public async Task a_sweep_with_nothing_to_delete_writes_no_span()
+    {
+        // Arrange
+        await using var database = await AuthTestDatabase.CreateAsync();
+        await using var host = new Host(database);
+        using var spans = new SweepSpans();
+
+        // Act
+        await SweepOf(host).SweepAsync(CancellationToken.None);
+
+        // Assert
+        spans.All.Select(s => s.OperationName).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task a_sweep_that_deletes_rows_traces_the_run_with_its_commands()
+    {
+        // Arrange
+        await using var database = await AuthTestDatabase.CreateAsync();
+        await using var host = new Host(database);
+        await host.WithStoreAsync(async store =>
+        {
+            await store.AddAttemptAsync(Attempt(Secrets.New(), Start.AddMinutes(10)), CancellationToken.None);
+            return true;
+        });
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        using var spans = new SweepSpans();
+
+        // Act
+        await SweepOf(host).SweepAsync(CancellationToken.None);
+
+        // Assert
+        var root = spans.All.Where(s => s.OperationName == "auth.sweep").ShouldHaveSingleItem();
+        root.Parent.ShouldBeNull();
+        spans.All.Where(s => s.OperationName == "sqlite.command").ShouldAllBe(s => s.TraceId == root.TraceId);
+        spans.All.ShouldContain(s => s.OperationName == "sqlite.command" && s.ParentSpanId == root.SpanId);
+    }
+
+    [Test]
+    public async Task a_sweep_that_fails_traces_the_fault()
+    {
+        // Arrange
+        await using var host = new Host(new FailingCommands());
+        using var spans = new SweepSpans();
+
+        // Act
+        await Should.ThrowAsync<InvalidOperationException>(() => SweepOf(host).SweepAsync(CancellationToken.None));
+
+        // Assert
+        var root = spans.All.Where(s => s.OperationName == "auth.sweep").ShouldHaveSingleItem();
+        root.Status.ShouldBe(ActivityStatusCode.Error);
     }
 }

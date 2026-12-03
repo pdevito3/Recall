@@ -2,6 +2,7 @@ namespace Recall.Server.Auth;
 
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq.Expressions;
 using Databases;
 using Domain;
 using Domain.AuditEntries;
@@ -503,31 +504,48 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
         return deleted == 1 ? found : null;
     }
 
+    public async Task<bool> HasRowsToSweepAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        return await dbContext.Set<LoginAttempt>().TagWithOperationCallSite("auth.sweep.has_attempts").AnyAsync(AttemptEnded(now), cancellationToken)
+            || await dbContext.Set<AppCode>().TagWithOperationCallSite("auth.sweep.has_app_codes").AnyAsync(AppCodeEnded(now), cancellationToken)
+            || await dbContext.Set<AuthSession>().TagWithOperationCallSite("auth.sweep.has_sessions").AnyAsync(SessionEnded(now), cancellationToken);
+    }
+
     public async Task SweepAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        var endedBefore = now - SessionPolicy.KeepEndedSession;
         await DeleteBatchesAsync(
             () => dbContext.Set<LoginAttempt>()
                 .TagWithOperationCallSite("auth.sweep.attempts")
-                .Where(a => a.ExpiresAt <= now)
+                .Where(AttemptEnded(now))
                 .OrderBy(a => a.ExpiresAt)
                 .Take(SweepBatchSize)
                 .ExecuteDeleteAsync(cancellationToken));
         await DeleteBatchesAsync(
             () => dbContext.Set<AppCode>()
                 .TagWithOperationCallSite("auth.sweep.app_codes")
-                .Where(c => c.ExpiresAt <= now)
+                .Where(AppCodeEnded(now))
                 .OrderBy(c => c.ExpiresAt)
                 .Take(SweepBatchSize)
                 .ExecuteDeleteAsync(cancellationToken));
         await DeleteBatchesAsync(
             () => dbContext.Set<AuthSession>()
                 .TagWithOperationCallSite("auth.sweep.sessions")
-                .Where(s => s.ExpiresAt <= endedBefore || s.RevokedAt <= endedBefore)
+                .Where(SessionEnded(now))
                 .OrderBy(s => s.ExpiresAt)
                 .Take(SweepBatchSize)
                 .ExecuteDeleteAsync(cancellationToken));
+    }
+
+    private static Expression<Func<LoginAttempt, bool>> AttemptEnded(DateTimeOffset now) => a => a.ExpiresAt <= now;
+
+    private static Expression<Func<AppCode, bool>> AppCodeEnded(DateTimeOffset now) => c => c.ExpiresAt <= now;
+
+    private static Expression<Func<AuthSession, bool>> SessionEnded(DateTimeOffset now)
+    {
+        var endedBefore = now - SessionPolicy.KeepEndedSession;
+        return s => s.ExpiresAt <= endedBefore || s.RevokedAt <= endedBefore;
     }
 
     private static async Task DeleteBatchesAsync(Func<Task<int>> deleteBatch)

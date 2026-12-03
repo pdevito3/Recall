@@ -1,5 +1,6 @@
 namespace Recall.Server.Auth;
 
+using OpenTelemetry;
 using Resources;
 using Serilog;
 
@@ -31,18 +32,32 @@ public sealed class AuthSweepService(IServiceScopeFactory scopeFactory, TimeProv
         }
     }
 
+    /// <summary>A sweep with no row to delete writes no span. A sweep that deletes or fails starts the root trace.</summary>
     public async Task SweepAsync(CancellationToken cancellationToken)
     {
-        using var trace = Telemetry.TraceRoot([], "auth.sweep");
+        ActivityScope? trace = null;
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<SessionStore>().SweepAsync(cancellationToken);
+            var store = scope.ServiceProvider.GetRequiredService<SessionStore>();
+            using (SuppressInstrumentationScope.Begin())
+            {
+                if (!await store.HasRowsToSweepAsync(cancellationToken))
+                    return;
+            }
+
+            trace = Telemetry.TraceRoot([], "auth.sweep");
+            await store.SweepAsync(cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            trace ??= Telemetry.TraceRoot([], "auth.sweep");
             Telemetry.RecordError(trace.Activity, exception);
             throw;
+        }
+        finally
+        {
+            trace?.Dispose();
         }
     }
 }
