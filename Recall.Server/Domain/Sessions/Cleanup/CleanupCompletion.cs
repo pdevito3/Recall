@@ -1,15 +1,18 @@
 namespace Recall.Server.Domain.Sessions.Cleanup;
 
+using System.Diagnostics;
 using Content;
 using Corrections;
 using Databases;
+using LifeDetails;
 using Microsoft.EntityFrameworkCore;
 using People;
 using System.Text;
 
 /// <summary>
 /// Turns an output into what a Session stores, the same way for a model on the server and a model on a device. It reads the
-/// rows of the owner. With approval off, it adds a Person for a new name to a result that fits, and the caller saves the Person.
+/// rows of the owner. With approval off, it adds a Person for a new name to a result that fits. A result that fits also replaces
+/// the open Life detail proposals of the Session (LD-10) with the changes of the output that are new (LD-9). The caller saves.
 /// </summary>
 public sealed class CleanupCompletion(AppDbContext dbContext)
 {
@@ -81,6 +84,8 @@ public sealed class CleanupCompletion(AppDbContext dbContext)
             return null;
 
         await dbContext.People.AddRangeAsync(added, cancellationToken);
+        var lifeDetailProposals = await LifeDetailProposals.StoreAsync(dbContext, new JournalOwner(session.UserId, session.TenantId), session.Id, output.LifeDetailChanges, cancellationToken);
+        Activity.Current?.SetTag("app.cleanup.life_detail_proposals", lifeDetailProposals.Count);
         return new CleanupOutcome(cleaned, output.Synopsis, output.TopicSuggestions, output.MoodSuggestions, proposals);
     }
 

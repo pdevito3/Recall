@@ -23,7 +23,7 @@ public class CleanupOutputTests
         });
 
         // Act
-        var output = CleanupOutput.Parse(json).ShouldNotBeNull();
+        var output = CleanupOutput.Parse(json, []).ShouldNotBeNull();
 
         // Assert
         output.Synopsis.ShouldBe("Recap");
@@ -49,7 +49,7 @@ public class CleanupOutputTests
     public void words_around_the_object_do_not_matter()
     {
         // Act
-        var output = CleanupOutput.Parse("Here it is:\n{\"cleanedMarkdown\":\"Clean\",\"synopsis\":\" Recap \",\"topicSuggestions\":[\"work\"],\"peopleProposal\":[\"Sam\"],\"moodSuggestions\":[\"calm\"]}\nDone.");
+        var output = CleanupOutput.Parse("Here it is:\n{\"cleanedMarkdown\":\"Clean\",\"synopsis\":\" Recap \",\"topicSuggestions\":[\"work\"],\"peopleProposal\":[\"Sam\"],\"moodSuggestions\":[\"calm\"]}\nDone.", []);
 
         // Assert
         output.ShouldNotBeNull();
@@ -70,35 +70,35 @@ public class CleanupOutputTests
     public void an_answer_with_no_cleaned_words_is_no_output(string answer)
     {
         // Arrange & Act & Assert
-        CleanupOutput.Parse(answer).ShouldBeNull();
+        CleanupOutput.Parse(answer, []).ShouldBeNull();
     }
 
     [Test]
     public void a_word_with_a_null_character_is_no_output_so_it_cannot_vanish_in_the_database()
     {
         // Arrange & Act & Assert
-        CleanupOutput.Checked("clean\0words", "recap", [], [], []).ShouldBeNull();
+        CleanupOutput.Checked("clean\0words", "recap", [], [], [], []).ShouldBeNull();
     }
 
     [Test]
     public void cleaned_words_above_the_limit_are_no_output()
     {
         // Arrange & Act & Assert
-        CleanupOutput.Checked(new string('x', Session.DraftMaxLength + 1), "recap", [], [], []).ShouldBeNull();
+        CleanupOutput.Checked(new string('x', Session.DraftMaxLength + 1), "recap", [], [], [], []).ShouldBeNull();
     }
 
     [Test]
     public void a_synopsis_above_the_limit_is_no_output()
     {
         // Arrange & Act & Assert
-        CleanupOutput.Checked("clean", new string('x', Session.SynopsisMaxLength + 1), [], [], []).ShouldBeNull();
+        CleanupOutput.Checked("clean", new string('x', Session.SynopsisMaxLength + 1), [], [], [], []).ShouldBeNull();
     }
 
     [Test]
     public void each_list_drops_a_value_that_it_cannot_store()
     {
         // Act
-        var output = CleanupOutput.Checked("clean", "recap", ["  ", null, "work", new string('x', Session.MetadataValueMaxLength + 1)], ["bad\0name", "Sam"], ["calm", "Calm"]);
+        var output = CleanupOutput.Checked("clean", "recap", ["  ", null, "work", new string('x', Session.MetadataValueMaxLength + 1)], ["bad\0name", "Sam"], ["calm", "Calm"], []);
 
         // Assert
         output.ShouldNotBeNull();

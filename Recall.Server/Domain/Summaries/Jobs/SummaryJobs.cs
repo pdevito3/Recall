@@ -4,6 +4,7 @@ using System.Diagnostics;
 using BackWave.Jobs;
 using Databases;
 using Features;
+using LifeDetails;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using ModelProviders;
@@ -213,6 +214,8 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
         // sources does not wait on each call in turn or send the words of each source to a provider that refuses them all.
         private SummaryFailure? _providerFailure;
 
+        private IReadOnlyList<LifeDetail>? _lifeDetails;
+
         public ModelEndpoint? Endpoint { get; private set; }
 
         public string? Model { get; private set; }
@@ -293,7 +296,7 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
             }
 
             ProviderCalls++;
-            var reply = await jobs.CompleteAsync(endpoint, Model!, SummaryPrompt.Instructions, SummaryPrompt.TextOf(key, texts), cancellationToken);
+            var reply = await jobs.CompleteAsync(endpoint, Model!, SummaryPrompt.InstructionsWith(await LifeDetailsAsync(cancellationToken)), SummaryPrompt.TextOf(key, texts), cancellationToken);
             if (reply is ProviderReply<string>.Failed { Failure: var replyFailure })
                 jobs._logger.Here().Warning("Summary run {SummaryRunId} of summary {SummaryId}: attempt {Attempt} failed, {ProviderFailureKind} with status {ProviderStatusCode}", run.RunId, run.SummaryId, context.Attempt, replyFailure.Kind, replyFailure.StatusCode);
             else
@@ -349,6 +352,18 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
         }
 
         /// <summary>Each Session reads Cleaned when it has words, and Raw when it has not.</summary>
+        /// <summary>The Life details at the first call of the claim. Each call of a roll-up reads the same context.</summary>
+        private async Task<IReadOnlyList<LifeDetail>> LifeDetailsAsync(CancellationToken cancellationToken)
+        {
+            if (_lifeDetails is null)
+            {
+                await using var scope = jobs.JournalScope(owner);
+                _lifeDetails = await LifeDetailReads.DetailsAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), "summaries.job.life_details", cancellationToken);
+            }
+
+            return _lifeDetails;
+        }
+
         private async Task<IReadOnlyList<SummarySourceText>> ReadSessionTextsAsync(PeriodKey key, CancellationToken cancellationToken)
         {
             var stubs = sources.SessionsIn(key);

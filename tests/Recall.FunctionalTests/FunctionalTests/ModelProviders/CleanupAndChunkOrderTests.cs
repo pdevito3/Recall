@@ -189,7 +189,7 @@ public class CleanupAndChunkOrderTests : TestBase
             owner ??= new JournalOwner(scenario.Member.Id, tenantId);
             var runId = await CleanupScenario.RunIdOfAsync(session.Id);
             var read = await scenario.ReadAsync(session.Id);
-            var output = CleanupOutput.Checked("The clean words.", "A synopsis.", [], [], []).ShouldNotBeNull();
+            var output = CleanupOutput.Checked("The clean words.", "A synopsis.", [], [], [], []).ShouldNotBeNull();
 
             // Act
             await Task.WhenAll(
