@@ -17,7 +17,7 @@ If you do not see `open_import_batch` or `put_import_entries`, your token cannot
 
 ## Steps
 
-1. Get samples of the source. Read some days of each year, from the start to the end. The format can change from year to year.
+1. Get samples of the source. Read some days of each year, from the start to the end. The format can change from year to year. Also read the place property of each page, because step 4 needs all of them.
 2. Find the source word of the IDs. Call `list_import_batches`.
    - If an open batch has the name "Rules check, discard me", call `discard_import_batch` on it. It is a check batch of an earlier run.
    - If an open batch imported this same source, read its word from its IDs. To get them, call `list_import_entries` with `from` and `to` set to one date of the source. If the date gives no entry, try another date.
@@ -32,12 +32,10 @@ If you do not see `open_import_batch` or `put_import_entries`, your token cannot
    - The source word.
    - Three entries as you will put them, with their date, position, time, Moods, and Topics.
    - That an entry with no time starts at 12:00 plus one minute for each position, so it can show before an entry of the same day that has a time.
-4. Ask the person about each date or time that you cannot read for certain.
+4. Ask the person about each date, time, or zone that you cannot read for certain.
    - If the source has no dates, ask for the dates.
    - If the source gives no place or zone, ask for the zone of the batch.
-   - If the source gives more than one place, ask for the zone of the batch. Give each entry of another place the `timeZone` of that place.
-   - If a page has a property that no field takes, such as "Weather:" or "Gratitude:", ask whether to keep it in `raw`.
-   - If the tags of an entry and its page are more than five, ask which tags to keep.
+   - If the places of the source are in more than one zone, ask for the zone of the batch. Give `timeZone` only to an entry whose place is in another zone than the batch.
    - Use the time of a file only when the person says so.
    - If the text gives an hour with no am or pm, such as "at 6", ask. Use the answer for each such time.
 
@@ -52,7 +50,7 @@ If you do not see `open_import_batch` or `put_import_entries`, your token cannot
 6. If an accepted batch of this source exists, check the rules before you get the batch. The IDs of the accepted batch are in the journal. Another word or other rules give other IDs, so the same text can go into the journal two times.
    - Pick a day of step 5 whose count of Sessions is your count of entries. Else pick the day with the most Sessions.
    - Pick such a day also after a no in step 5, because the check batch puts nothing into the journal.
-   - Open a check batch with the name "Rules check, discard me" and the zone of the batch of step 3. Put the entries of that day in it.
+   - Open a check batch with the name "Rules check, discard me" and the zone of the batch. Put the entries of that day in it.
    - Then call `discard_import_batch` on the check batch at once. It holds no review of the person, so you need no yes.
    - If no entry gives `InJournal` or `Deleted`, the source word can be wrong. Ask the person for the word. If the person gives the same word, check another day of step 5.
    - If a second day also gives no `InJournal` or `Deleted`, tell the person that you cannot check the word. Ask whether to go on without the days of step 5.
@@ -109,9 +107,9 @@ Do these steps in each of these cases:
 - `position`: the order of the entry in its day, from 0 to 719. Two entries of one date never share a position.
 - `time`: the clock time at which the entry happens, as `HH:mm` on a 24-hour clock. So "at 9pm" gives `21:00`, and "Up at 5am" gives `05:00`. A time stamp also gives a time. A time that ends something, such as "until midnight", is not the time of the entry. If the text gives more than one such time, use the first. If the text gives no such time, leave it out.
 - `timeZone`: leave it out, so that the entry takes the zone of the batch. Give an IANA zone only when the source shows that the person wrote the entry in another zone.
-- `raw`: the words of the person as Markdown, exactly as the source has them. Keep each word, line break, list, and emphasis. Leave out only the structure of the source. That is the page title, a property of the page that a field takes, the date title, a divider, and the indent of a toggle body. Also leave out the blank lines at the start and the end of an entry. Keep two spaces at the end of a line, because they are a line break in Markdown. Never fix, summarize, translate, or reword the text.
-- `moods`: at most three Moods, or none. Give a Mood only when the text names it or shows it clearly. A word of the same meaning names it, such as "relaxed" for Calm. A "Mood:" property of the page names it too. The person cannot change Moods in the review. Use only these Moods: Joyful, Content, Calm, Neutral, Tired, Anxious, Sad, Angry, Excited, Grateful.
-- `topics`: one to five short Topics of the entry in title case, such as "Work" or "Running". Include each tag of the entry or of its page. The tags count toward the five Topics. Do not make a Topic of the name of a person, also when a tag is a name. A Cleanup in Recall finds the People of an entry.
+- `raw`: the words of the person as Markdown, exactly as the source has them. Keep each word, line break, list, and emphasis. Leave out only the structure of the source. That is the page title, the date title, a divider, and the indent of a toggle body. A property of a page, such as "Location: Denver, CO" or "Tags: family", is words of the person. Put each property of a page as one line at the start of the first entry of that page, as the source has it. Also leave out the blank lines at the start and the end of an entry. Keep two spaces at the end of a line, because they are a line break in Markdown. Never fix, summarize, translate, or reword the text.
+- `moods`: at most three Moods, or none. Give a Mood only when the text names it or shows it clearly. A word of the same meaning names it, such as "relaxed" for Calm. A mood property of the page names it too. The person cannot change Moods in the review. Use only these Moods: Joyful, Content, Calm, Neutral, Tired, Anxious, Sad, Angry, Excited, Grateful.
+- `topics`: one to five short Topics of the entry in title case, such as "Work" or "Running". Give the tags of the entry and of its page as Topics first, in the order of the source, and stop at five. Do not make a Topic of the name of a person, also when a tag is a name. A Cleanup in Recall finds the People of an entry.
 
 ## The outcome of each entry
 
@@ -158,7 +156,7 @@ This export has two days:
     Long day at work.
 ```
 
-It gives four entries in a batch with the zone `America/Chicago`:
+The source gives no place, so the person gave the zone `America/Chicago` in step 4. It gives four entries in a batch with this zone:
 
 | `clientSessionId` | `date` | `position` | `time` | `raw` |
 |---|---|---|---|---|
