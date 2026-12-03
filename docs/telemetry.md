@@ -262,6 +262,7 @@ In each of these runs, the longest line of the log file stayed at 16,968 bytes. 
 - An exception or a status code of 500 or more gives `Error`.
 - A health probe (`/health` or `/alive`) gives `Verbose`, so the default minimum level drops it.
 - A health probe that the caller leaves during a check gives `Verbose`. In the server, `CallerCancellationHealthCheck` ends each check with the cancellation, so the exception handler gives 499, not 503. A check that runs past its own timeout still reports `Unhealthy` at `Error`.
+- A call of an endpoint with the `QuietRequestLog` metadata, with a status under 400, gives `Debug`. The slice PUT of a recording has it, because a client sends a slice every few seconds. The handler logs each slice at `Debug` too, and the finish logs one line: `Finished the upload of recording {RecordingId}: {SliceCount} slices, {ByteLength} bytes`.
 - A file of the SPA, such as a script, a style, or the page shell, with a status under 400 gives `Verbose`. `SpaHosting.ServesFiles` names these paths: each path outside `/api`, `/auth`, `/mcp`, `/backwave`, `/backwave-mcp`, and the other paths that the server reserves. A missing file (404) or a failure keeps its log.
 - All other requests give `Information`.
 

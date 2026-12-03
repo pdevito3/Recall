@@ -228,17 +228,14 @@ public static class HostExtensions
     public static bool IsHealthProbe(PathString path) =>
         path.StartsWithSegments(HealthEndpointPath) || path.StartsWithSegments(AlivenessEndpointPath);
 
-    /// <summary>
-    /// The request log level: Error for a failure, Verbose for a health probe and for a file of the SPA that the
-    /// server sent, and Information for all other requests. Verbose is below the minimum level, so a healthy probe
-    /// and a page load write no log.
-    /// </summary>
+    /// <summary>Verbose and Debug are below the minimum level, so a healthy probe, a page load, and each slice of a recording write no log.</summary>
     public static LogEventLevel RequestLogLevel(HttpContext httpContext, double _, Exception? exception) =>
         (exception, httpContext.Response.StatusCode) switch
         {
             (not null, _) or (_, > 499) => LogEventLevel.Error,
             _ when IsHealthProbe(httpContext.Request.Path) => LogEventLevel.Verbose,
             (_, < 400) when SpaHosting.ServesFiles(httpContext.Request.Path) => LogEventLevel.Verbose,
+            (_, < 400) when httpContext.GetEndpoint()?.Metadata.GetMetadata<QuietRequestLog>() is not null => LogEventLevel.Debug,
             _ => LogEventLevel.Information,
         };
 
