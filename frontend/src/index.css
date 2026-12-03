@@ -220,6 +220,10 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* The document scrolls, so a page that grows a classic scrollbar would move its centered content sideways. */
+  html {
+    overflow-y: scroll;
+  }
   body {
     @apply bg-background text-foreground;
     letter-spacing: var(--tracking-normal);
@@ -227,6 +231,13 @@
   /* An overscroll bounce shows the canvas past the page, so the canvas takes the color of the frame around the inset content. */
   body:has([data-slot="sidebar"][data-variant="inset"]) {
     @apply bg-sidebar;
+  }
+  /* A modal overlay does not cover the gutter, so the canvas takes the color of the bg-black/10 overlay over the page. */
+  body:has([data-slot$="-overlay"]) {
+    background-color: color-mix(in srgb, var(--color-background) 90%, black);
+  }
+  body:has([data-slot="sidebar"][data-variant="inset"]):has([data-slot$="-overlay"]) {
+    background-color: color-mix(in srgb, var(--color-sidebar) 90%, black);
   }
   [data-page-focus]:focus {
     @apply outline-none;
