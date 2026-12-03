@@ -194,6 +194,15 @@ test.describe('a failed check of the session', () => {
     expect(api.all('get', authPaths.login)).toHaveLength(0)
   })
 
+  test('shows the reference of a fault of the Server in the alert', async ({ page, api }) => {
+    api.mock(authApi.userFails(aProblem().withStatus(503).tracedAs('4bf92f3577b34da6a3ce929d0e0e4736').saying('The session store is down.')))
+
+    const session = sessionPage(page)
+    await session.openWhileTheCheckFails('/about')
+
+    await expect(session.at.checkFailedReference).toHaveText('Reference 4bf92f35Copy')
+  })
+
   test('shows the alert when the check answers 401', async ({ page, api }) => {
     api.mock({ method: 'get', path: authPaths.me, status: 401 })
 

@@ -7,6 +7,7 @@ import { pageUserHeader, pageUserOf, refuseThePage } from './page-user'
 import {
   PAGE_USER_MISMATCH_PROBLEM_TYPE,
   ProblemDetailsError,
+  faultTraceIdOf,
   isProblemDetails,
   type ProblemDetails,
 } from './problem-details'
@@ -146,7 +147,7 @@ apiClient.interceptors.response.use(
           ? getErrorMessage(processedError.problemDetails)
           : processedError.message
 
-      Notification.error(message)
+      Notification.error(message, { traceId: faultTraceIdOf(processedError) ?? undefined })
     }
 
     return Promise.reject(processedError)

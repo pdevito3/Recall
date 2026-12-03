@@ -7,10 +7,12 @@ export interface ToastMessage {
   message: string
   type: ToastType
   description?: string
+  traceId?: string
 }
 
 interface NotificationOptions {
   description?: string
+  traceId?: string
   /** Milliseconds before the toast closes. React Aria recommends 5000 or more. */
   duration?: number
 }
@@ -77,14 +79,18 @@ export const toastQueue = new ShownToastQueue<ToastMessage>({
   },
 })
 
+// A reference takes longer to read and to copy.
+const durationOf = (type: ToastType, traceId: string | undefined) => (traceId ? 10_000 : type === 'error' ? 6000 : 5000)
+
 function createToast(message: string, type: ToastType, options?: NotificationOptions): string {
-  const { description, duration = type === 'error' ? 6000 : 5000 } = options ?? {}
-  // While a toast is visible, the same toast again shows nothing. A query that retries does not show its error once for each attempt.
+  const { description, traceId, duration = durationOf(type, traceId) } = options ?? {}
+  // While a toast is visible, the same toast again shows nothing. A query that retries does not show its error once for
+  // each attempt, and the reference of the first attempt stays.
   const shown = toastQueue.visibleToasts.find(
     ({ content }) => content.message === message && content.type === type && content.description === description,
   )
   if (shown) return shown.key
-  return toastQueue.add({ message, type, description }, { timeout: duration })
+  return toastQueue.add({ message, type, description, traceId }, { timeout: duration })
 }
 
 /**

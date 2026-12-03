@@ -100,6 +100,18 @@ export function validationErrorsOf(error: unknown): Record<string, string[]> {
   )
 }
 
+// ASP.NET writes the id of the request activity in the W3C form: version, trace id, span id, and flags.
+const w3cTraceParent = /^[0-9a-f]{2}-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}$/
+
+/**
+ * The trace id of a fault of the Server (a 5xx problem). The person who runs Recall finds the logs and the spans of the
+ * request with it (troubleshooting.md, "Find a failed request"). null for a refusal (4xx), and for a body with no trace id.
+ */
+export function faultTraceIdOf(error: unknown): string | null {
+  if (!isProblemDetailsError(error) || (error.status ?? 0) < 500) return null
+  return w3cTraceParent.exec(error.traceId ?? '')?.[1] ?? null
+}
+
 export function retryUnlessRefused(failureCount: number, error: Error): boolean {
   const isRefused = isProblemDetailsError(error) && (error.status ?? 500) < 500
   return !isRefused && failureCount < 1

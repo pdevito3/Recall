@@ -1,4 +1,6 @@
+import { FaultReference } from '@/components/fault-reference'
 import { Button } from '@/components/ui/button'
+import { faultTraceIdOf } from '@/lib/problem-details'
 
 interface QueryErrorProps {
   title: string
@@ -7,10 +9,12 @@ interface QueryErrorProps {
 }
 
 export function QueryError({ title, error, onRetry }: QueryErrorProps) {
+  const traceId = faultTraceIdOf(error)
   return (
     <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive wrap-anywhere">
       <p className="font-medium">{title}</p>
       <p className="text-sm">{error.message}</p>
+      {traceId && <FaultReference traceId={traceId} />}
       <Button variant="outline" onPress={onRetry}>
         Try again
       </Button>

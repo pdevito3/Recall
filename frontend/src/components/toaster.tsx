@@ -13,6 +13,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { FaultReference } from '@/components/fault-reference'
 import { toastQueue, type ToastMessage } from '@/components/notification'
 
 // Icons for each toast type
@@ -110,6 +111,7 @@ export function Toaster() {
                   {toast.content.description}
                 </Text>
               )}
+              {toast.content.traceId && <FaultReference traceId={toast.content.traceId} className="mt-1 text-muted-foreground" />}
             </div>
           </ToastContent>
           <Button

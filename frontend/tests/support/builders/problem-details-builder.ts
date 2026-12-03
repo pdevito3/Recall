@@ -17,6 +17,14 @@ class ProblemDetailsBuilder {
     })
   }
 
+  tracedAs(traceId: string) {
+    return new ProblemDetailsBuilder({ ...this.problem, traceId: `00-${traceId}-00f067aa0ba902b7-01` })
+  }
+
+  withStatus(status: number) {
+    return new ProblemDetailsBuilder({ ...this.problem, status })
+  }
+
   saying(detail: string) {
     return new ProblemDetailsBuilder({ ...this.problem, detail })
   }
