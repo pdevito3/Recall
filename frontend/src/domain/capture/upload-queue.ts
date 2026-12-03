@@ -9,6 +9,7 @@ import { storeRecordingSlice } from '@/api/generated/recordings/clients/store-re
 import { addSession } from '@/api/generated/sessions/clients/add-session'
 import { deleteSession } from '@/api/generated/sessions/clients/delete-session'
 import { getSession } from '@/api/generated/sessions/clients/get-session'
+import { FileStoreKeys } from '@/domain/file-store/apis/file-store.keys'
 import { refreshTimelineHead } from '@/domain/sessions/apis/timeline-cache'
 import { newUuid } from '@/lib/new-uuid'
 import { isProblemDetailsError, validationErrorsOf } from '@/lib/problem-details'
@@ -226,7 +227,10 @@ class UploadQueue {
       this.failures = 0
       return true
     } catch (error) {
-      const verdict = verdictOf(step, failureOf(error))
+      const failure = failureOf(error)
+      const verdict = verdictOf(step, failure)
+      // A full disk or a lost store fails an upload, so the file store notice asks again and can say why the audio waits.
+      if (failure.status !== null && failure.status >= 500) void this.queryClient.invalidateQueries({ queryKey: FileStoreKeys.status() })
       try {
         if (verdict.kind === 'newEntry') await updateCapture(capture.clientRecordingId, { clientSessionId: newUuid(), sessionId: null, recordingId: null })
         else if (verdict.kind === 'gone') {

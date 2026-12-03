@@ -15,6 +15,7 @@ import { AppSidebar } from '@/components/app-sidebar'
 import { useCurrentBreadcrumbName } from '@/components/breadcrumb-name'
 import { BreadcrumbNameProvider } from '@/components/breadcrumb-name-provider'
 import { Button } from '@/components/ui/button'
+import { FaultReference } from '@/components/fault-reference'
 import { authUserQuery } from '@/domain/auth/apis/get-user'
 import { useLeftTheApp } from '@/domain/auth/apis/leave-the-app'
 import { PageOfAnotherPerson } from '@/domain/auth/components/page-of-another-person'
@@ -25,6 +26,7 @@ import { FileStoreNotice } from '@/domain/file-store/components/file-store-notic
 import { MembershipCheckFailedNotice } from '@/domain/membership/components/membership-notice'
 import { useResumeUnsentDrafts } from '@/domain/sessions/autosave/use-resume-unsent-drafts'
 import { useReportDeviceTimeZone } from '@/domain/settings/apis/use-report-device-time-zone'
+import { faultTraceIdOf } from '@/lib/problem-details'
 import { HrefRouterProvider } from '@/components/ui/link'
 import { lazyOverlay } from '@/components/ui/lazy-overlay'
 import { Separator } from '@/components/ui/separator'
@@ -67,16 +69,18 @@ function SessionGate() {
   if (session.data) return <Layout />
   // A refetch with no data sets the query back to pending and clears the error, so the count of errors keeps the alert.
   if (session.errorUpdateCount > 0) {
-    return <SessionCheckFailed isRetrying={session.isFetching} onRetry={() => void session.refetch()} />
+    return <SessionCheckFailed error={session.error} isRetrying={session.isFetching} onRetry={() => void session.refetch()} />
   }
   return null
 }
 
-function SessionCheckFailed({ isRetrying, onRetry }: { isRetrying: boolean; onRetry: () => void }) {
+function SessionCheckFailed({ error, isRetrying, onRetry }: { error: Error | null; isRetrying: boolean; onRetry: () => void }) {
+  const traceId = faultTraceIdOf(error)
   return (
     <main className="flex min-h-svh items-center justify-center p-4">
       <div role="alert" className="flex max-w-md flex-col items-start gap-3 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive">
         <p>We could not check whether you are signed in. Try again in a moment.</p>
+        {traceId && <FaultReference traceId={traceId} />}
         <Button variant="outline" isPending={isRetrying} onPress={onRetry}>Try Again</Button>
       </div>
     </main>

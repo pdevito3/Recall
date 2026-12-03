@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 
 export const session = (page: Page) => ({
   checkFailed: page.getByRole('alert').filter({ hasText: 'We could not check whether you are signed in.' }),
+  checkFailedReference: page.getByRole('alert').filter({ hasText: 'We could not check whether you are signed in.' }).getByRole('group', { name: 'Reference' }),
   tryAgain: page.getByRole('button', { name: 'Try Again', exact: true }),
   navigation: page.getByRole('navigation', { name: 'Main' }),
   settingsLink: page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true }),

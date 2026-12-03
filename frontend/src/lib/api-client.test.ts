@@ -76,7 +76,16 @@ describe('apiClient with a generated client', () => {
     const error = await getTenant({ path: { id: tenantId }, responseType: 'blob' }).catch((e: unknown) => e)
 
     expect(error).toBeInstanceOf(ProblemDetailsError)
-    expect(Notification.error).toHaveBeenCalledExactlyOnceWith('Please provide a name.')
+    expect(Notification.error).toHaveBeenCalledExactlyOnceWith('Please provide a name.', { traceId: undefined })
+  })
+
+  it('gives the toast of a fault of the Server its trace id, as the reference for the person who runs Recall', async () => {
+    const fault = { title: 'An error occurred while processing your request.', status: 500, traceId: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01' }
+    adapter.mockImplementation((config) => respond(config, 500, fault))
+
+    await getTenant({ path: { id: tenantId } }).catch(() => undefined)
+
+    expect(Notification.error).toHaveBeenCalledExactlyOnceWith('An error occurred while processing your request.', { traceId: '4bf92f3577b34da6a3ce929d0e0e4736' })
   })
 
   it('shows the detail of a 422 in a toast and rejects with a ProblemDetailsError', async () => {
@@ -86,7 +95,7 @@ describe('apiClient with a generated client', () => {
 
     expect(error).toBeInstanceOf(ProblemDetailsError)
     expect((error as ProblemDetailsError).status).toBe(422)
-    expect(Notification.error).toHaveBeenCalledExactlyOnceWith('Please provide a name.')
+    expect(Notification.error).toHaveBeenCalledExactlyOnceWith('Please provide a name.', { traceId: undefined })
     expect(checkSession).not.toHaveBeenCalled()
   })
 
@@ -160,7 +169,7 @@ describe('apiClient with a response that is not problem details', () => {
     expect(error).toBeInstanceOf(Error)
     expect(error).not.toBeInstanceOf(ProblemDetailsError)
     expect((error as Error).message).toBe(message)
-    expect(Notification.error).toHaveBeenCalledExactlyOnceWith(message)
+    expect(Notification.error).toHaveBeenCalledExactlyOnceWith(message, { traceId: undefined })
   })
 
   it('checks the session for a 401, and shows no toast when the session ended', async () => {
@@ -206,6 +215,6 @@ describe('apiClient with a response that is not problem details', () => {
 
     expect(error).not.toBeInstanceOf(ProblemDetailsError)
     expect((error as Error).message).toBe('The Server did not answer. Check your connection, and try again.')
-    expect(Notification.error).toHaveBeenCalledExactlyOnceWith('The Server did not answer. Check your connection, and try again.')
+    expect(Notification.error).toHaveBeenCalledExactlyOnceWith('The Server did not answer. Check your connection, and try again.', { traceId: undefined })
   })
 })

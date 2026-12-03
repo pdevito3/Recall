@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   ProblemDetailsError,
+  faultTraceIdOf,
   STALE_VERSION_PROBLEM_TYPE,
   isProblemDetails,
   isProblemDetailsError,
@@ -104,5 +105,29 @@ describe('validationErrorsOf', () => {
     expect(validationErrorsOf(new ProblemDetailsError(problem))).toEqual({})
     expect(validationErrorsOf(new ProblemDetailsError({ ...problem, errors: 'not a map' }))).toEqual({})
     expect(validationErrorsOf(new Error('x'))).toEqual({})
+  })
+})
+
+describe('faultTraceIdOf', () => {
+  const traceId = '4bf92f3577b34da6a3ce929d0e0e4736'
+  const fault = (status: number, id = `00-${traceId}-00f067aa0ba902b7-01`) => new ProblemDetailsError({ ...problem, status, traceId: id })
+
+  it.each([500, 503, 507])('gives the trace id of a %i, which the operator finds in the logs', (status) => {
+    expect(faultTraceIdOf(fault(status))).toBe(traceId)
+  })
+
+  it.each([400, 404, 409, 422, 429])('gives none for a refusal (%i), which the person can act on', (status) => {
+    expect(faultTraceIdOf(fault(status))).toBeNull()
+  })
+
+  it.each([
+    ['no trace id', undefined],
+    ['a request id of the host', '0HNA1B2C3D4E5:00000001'],
+  ])('gives none for a body with %s', (_, id) => {
+    expect(faultTraceIdOf(new ProblemDetailsError({ ...problem, status: 500, traceId: id }))).toBeNull()
+  })
+
+  it('gives none for an error that is not a problem', () => {
+    expect(faultTraceIdOf(new Error('The Server did not answer.'))).toBeNull()
   })
 })

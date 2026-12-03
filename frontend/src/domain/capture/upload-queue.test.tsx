@@ -1,8 +1,11 @@
-import { onlineManager, QueryClient } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, test } from 'vitest'
-import { commands } from 'vitest/browser'
+import { commands, page } from 'vitest/browser'
+import { render } from 'vitest-browser-react'
 
 import type { RecordingDto } from '@/api/generated/models/types/recording-dto'
+import { FileStoreKeys } from '@/domain/file-store/apis/file-store.keys'
+import { FileStoreNotice } from '@/domain/file-store/components/file-store-notice'
 import { SessionKeys } from '@/domain/sessions/apis/session.keys'
 // The app sends each call through this client, which turns a refusal into the Problem Details of the Server.
 import '@/lib/api-client'
@@ -125,6 +128,32 @@ test('a slice stays in the browser until the Server confirms it, and the queue s
   await commands.answerRequests(serverTakesAll)
   await expect.poll(async () => (await theCapture())?.isFinished, { timeout: 5_000 }).toBe(true)
   expect(await readSlice(capture.clientRecordingId, 1)).toBeNull()
+})
+
+test('a full disk during an upload shows the file store notice while the audio waits', async () => {
+  // Arrange
+  await commands.answerRequests([...serverTakesAll, { method: 'GET', path: '/api/v1/file-store/status', body: { canWrite: true } }])
+  const queryClient = new QueryClient()
+  await render(
+    <QueryClientProvider client={queryClient}>
+      <FileStoreNotice />
+    </QueryClientProvider>,
+  )
+  await expect.poll(() => queryClient.getQueryData(FileStoreKeys.status())).toEqual({ canWrite: true })
+  await commands.answerRequests([
+    ...serverTakesAll,
+    { method: 'PUT', path: '/api/v1/recordings/rec_1/slices/1', status: 507, body: { status: 507, title: 'The disk is full.' } },
+    { method: 'GET', path: '/api/v1/file-store/status', body: { canWrite: false } },
+  ])
+  const capture = await aStoredCapture()
+  await endCapture(capture.clientRecordingId)
+
+  // Act
+  stopQueue = sendStoredAudioOf(owner, queryClient)
+
+  // Assert
+  await expect.element(page.getByRole('alert', { name: 'File store' })).toBeVisible()
+  expect((await theCapture())?.problem).toEqual({ kind: 'serverDown' })
 })
 
 test('a new queue, as after a reload, goes on from the first slice that the Server did not confirm', async () => {

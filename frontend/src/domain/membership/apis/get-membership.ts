@@ -40,6 +40,10 @@ export function useMembership(): Membership {
     queryKey: MembershipKeys.of(identifier ?? ''),
     queryFn: ({ signal }) => findUser(identifier!, signal),
     enabled: !!identifier,
+    // The sidebar and many pages read it, so a page change does not ask again. A role change by the caller refreshes it at
+    // once (`refreshCallerMembership`). A role change by another person shows when the tab gets the focus again.
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
     retry: (failureCount, error) => !isRefusal(error) && failureCount < 1,
   })
 
