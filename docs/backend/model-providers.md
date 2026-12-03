@@ -90,6 +90,23 @@ Sources for the limit of no words, read on 7 November 2026: [Anthropic streaming
 
 An audio part follows the same kinds, with the problems of a Recording. `Unavailable` leaves the Recording Received with `ProviderUnavailable`, and the job tries again after 1, 5, 10, and 15 minutes. So the 5 tries span 31 minutes, and an outage of half an hour fails no Recording. After 5 tries with no saved part it fails with `ProviderUnavailable`. A hung call still ends at its limit of 15 min, and it counts as one of the 5 tries. `Refused` fails it with `ProviderRefused`, and `BadOutput` with `ProviderBadAnswer`. A key that the server cannot read fails it with `ProviderKeyUnreadable`, and no audio goes out. In each case the audio stays.
 
+## Telemetry of a call
+
+`ProviderCall.RunAsync` runs each call in one client span on the OpenTelemetry gen_ai conventions. The span ends after the last byte of a stream, so its duration is the time of the whole answer. The HTTP spans of the call are its children.
+
+| Signal | Content |
+|---|---|
+| Span name | `{operation} {model}`, for example `chat claude-sonnet-4-5`. The operation is `chat` for a Cleanup or a Summary, `transcription` for an audio part, and `list_models` for the test button |
+| `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model` | The operation, `anthropic` or `openai` (the API that the client speaks, also for a compatible server), and the model |
+| `server.address`, `server.port` | The host of the base URL |
+| `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` | The counts of an answer, when the provider sends them. Anthropic sends them on each stream. A compatible server sends them only when it puts `usage` in its answer |
+| `error.type` | The kind of the failure (`Refused`, `Unavailable`, `BadOutput`, `NoWords`), with the `Error` status. No value means an answer. A stop of the run gives `System.OperationCanceledException` and no `Error` status |
+| `http.response.status_code` | The status of a refused or unavailable answer |
+| `gen_ai.client.operation.duration` | A histogram in seconds, with the same operation, provider, model, and `error.type` |
+| `gen_ai.client.token.usage` | A histogram of the counts, tagged with `gen_ai.token.type` `input` or `output` |
+
+The kind is the closed set of `ProviderFailureKind`. No span, tag, event, or metric holds a prompt, an answer, or the text of a failure, because a provider can repeat the words of a person in any of them. A fault that no rule of `ProviderCall.FailureFor` knows is a fault of the server: it still ends as `BadOutput`, and it also writes one `Error` log, an `exception` event, and one count of `app.errors`, each with the exception type and its frames only.
+
 ## The cost of an answer
 
 An answer is Markdown, and the server turns it into the stored document. The time and the memory of Markdig grow faster than the length for some forms, so `MarkdownCost` checks each text before the conversion, on each path: the answer of a model provider, the result of a device, and each other caller of `MarkdownToProseMirror`.

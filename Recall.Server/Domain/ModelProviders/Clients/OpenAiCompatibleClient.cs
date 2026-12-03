@@ -18,7 +18,7 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
     private const string EndOfStream = "[DONE]";
 
     public async Task<ProviderReply<IReadOnlyList<ProviderModel>>> ListModelsAsync(ModelEndpoint endpoint, CancellationToken cancellationToken)
-        => await ProviderCall.RunAsync<IReadOnlyList<ProviderModel>>(limits.Listing, async limit =>
+        => await ProviderCall.RunAsync<IReadOnlyList<ProviderModel>>(ModelCall.Of(ModelCall.ListModels, endpoint, model: null), limits.Listing, async limit =>
         {
             using var request = RequestTo(endpoint, HttpMethod.Get, "models");
             using var response = await SendAsync(request, limit);
@@ -32,7 +32,7 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
         }, cancellationToken);
 
     public async Task<ProviderReply<string>> CompleteAsync(ModelEndpoint endpoint, string model, string instructions, string text, CancellationToken cancellationToken)
-        => await ProviderCall.RunAsync<string>(limits.Call, limit => WordWatch.RunAsync<ProviderReply<string>>(limits.NoWords, async watch =>
+        => await ProviderCall.RunAsync<string>(ModelCall.Of(ModelCall.Chat, endpoint, model), limits.Call, limit => WordWatch.RunAsync<ProviderReply<string>>(limits.NoWords, async watch =>
         {
             using var request = RequestTo(endpoint, HttpMethod.Post, "chat/completions");
             request.Content = JsonContent.Create(new
@@ -52,9 +52,9 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
 
             var answer = response.Content.Headers.ContentType?.MediaType == StreamMediaType
                 ? await TextOfStreamAsync(response, watch)
-                : TextOf(JsonSerializer.Deserialize<ChatCompletion>(await response.Content.ReadAsStringAsync(watch.Token)));
+                : AnswerOf(JsonSerializer.Deserialize<ChatCompletion>(await response.Content.ReadAsStringAsync(watch.Token)));
             return answer is not null
-                ? new ProviderReply<string>.Answered(answer)
+                ? answer
                 : new ProviderReply<string>.Failed(ProviderFailureText.Unusable());
         }, limit), cancellationToken);
 
@@ -64,7 +64,7 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
     /// A <paramref name="prompt"/> goes out only to a model that takes one.
     /// </summary>
     public async Task<ProviderReply<HeardAudio>> TranscribeAsync(ModelEndpoint endpoint, string model, byte[] wav, string? prompt, CancellationToken cancellationToken)
-        => await ProviderCall.RunAsync<HeardAudio>(limits.AudioCall, async limit =>
+        => await ProviderCall.RunAsync<HeardAudio>(ModelCall.Of(ModelCall.Transcription, endpoint, model), limits.AudioCall, async limit =>
         {
             using var request = RequestTo(endpoint, HttpMethod.Post, "audio/transcriptions");
             var form = new MultipartFormDataContent();
@@ -84,6 +84,9 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
 
             return JsonSerializer.Deserialize<Transcription>(body) is { Text: { } text } transcription
                 ? new ProviderReply<HeardAudio>.Answered(new HeardAudio(text, transcription.Usage is { Type: "tokens", OutputTokens: { } tokens } && tokens >= limits.AudioOutputTokens))
+                {
+                    Usage = transcription.Usage is { Type: "tokens" } usage ? new TokenUsage(usage.InputTokens, usage.OutputTokens) : null,
+                }
                 : new ProviderReply<HeardAudio>.Failed(ProviderFailureText.Unusable());
         }, cancellationToken);
 
@@ -95,19 +98,24 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
         => await httpClientFactory.CreateClient(ModelProviderHttp.ClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
     // Only a natural stop holds the whole answer. "length" is a cut answer, and "content_filter" left words out.
-    private static string? TextOf(ChatCompletion? completion)
-        => completion?.Choices is [{ FinishReason: "stop", Message.Content: { Length: > 0 } content }, ..] ? content : null;
+    private static ProviderReply<string>.Answered? AnswerOf(ChatCompletion? completion)
+        => completion?.Choices is [{ FinishReason: "stop", Message.Content: { Length: > 0 } content }, ..]
+            ? new ProviderReply<string>.Answered(content) { Usage = UsageOf(completion.Usage) }
+            : null;
+
+    private static TokenUsage? UsageOf(ChatUsage? usage) => usage is null ? null : new TokenUsage(usage.PromptTokens, usage.CompletionTokens);
 
     // A comment line is a keep-alive, a chunk can have no choice, and its content can be null. A stream that ends with no
     // finish reason was cut on the way, and a later try can work. A 200 with no event at all is some other service, and the
-    // same bytes come again.
-    private async Task<string?> TextOfStreamAsync(HttpResponseMessage response, WordWatch watch)
+    // same bytes come again. A server sends the counts of tokens in a chunk of its own, and only some servers send them.
+    private async Task<ProviderReply<string>.Answered?> TextOfStreamAsync(HttpResponseMessage response, WordWatch watch)
     {
         await using var body = await response.Content.ReadAsStreamAsync(watch.Token);
         using var reader = new StreamReader(body, Encoding.UTF8);
         var words = new StringBuilder();
         var hasEvent = false;
         string? finishReason = null;
+        ChatUsage? usage = null;
         while (await reader.ReadLineAsync(watch.Token) is { } line)
         {
             if (!line.StartsWith(DataPrefix, StringComparison.Ordinal))
@@ -121,6 +129,7 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
             var chunk = JsonSerializer.Deserialize<StreamChunk>(data);
             if (chunk?.Error is not null)
                 throw new ProviderSilentException();
+            usage = chunk?.Usage ?? usage;
             if (chunk?.Choices is not [var choice, ..])
                 continue;
 
@@ -136,7 +145,9 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
         if (finishReason is null && hasEvent)
             throw new ProviderSilentException();
 
-        return finishReason == "stop" && words.Length > 0 ? words.ToString() : null;
+        return finishReason == "stop" && words.Length > 0
+            ? new ProviderReply<string>.Answered(words.ToString()) { Usage = UsageOf(usage) }
+            : null;
     }
 
     // Servers differ on the form of a thought: a string or an object. Only the progress matters, so any form that holds a word counts,
@@ -165,13 +176,20 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
 
     private sealed record TranscriptionUsage(
         [property: JsonPropertyName("type")] string? Type,
-        [property: JsonPropertyName("output_tokens")] long? OutputTokens);
+        [property: JsonPropertyName("output_tokens")] long? OutputTokens,
+        [property: JsonPropertyName("input_tokens")] long? InputTokens);
+
+    private sealed record ChatUsage(
+        [property: JsonPropertyName("prompt_tokens")] long? PromptTokens,
+        [property: JsonPropertyName("completion_tokens")] long? CompletionTokens);
 
     private sealed record ModelList([property: JsonPropertyName("data")] IReadOnlyList<ModelRow>? Data);
 
     private sealed record ModelRow([property: JsonPropertyName("id")] string? Id);
 
-    private sealed record ChatCompletion([property: JsonPropertyName("choices")] IReadOnlyList<Choice>? Choices);
+    private sealed record ChatCompletion(
+        [property: JsonPropertyName("choices")] IReadOnlyList<Choice>? Choices,
+        [property: JsonPropertyName("usage")] ChatUsage? Usage);
 
     private sealed record Choice(
         [property: JsonPropertyName("message")] ChoiceMessage? Message,
@@ -184,7 +202,8 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
 
     private sealed record StreamChunk(
         [property: JsonPropertyName("choices")] IReadOnlyList<StreamChoice>? Choices,
-        [property: JsonPropertyName("error")] JsonElement? Error);
+        [property: JsonPropertyName("error")] JsonElement? Error,
+        [property: JsonPropertyName("usage")] ChatUsage? Usage);
 
     private sealed record StreamChoice(
         [property: JsonPropertyName("delta")] ChoiceMessage? Delta,

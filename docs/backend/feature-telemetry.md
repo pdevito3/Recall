@@ -20,6 +20,8 @@ The pipeline gives each feature these signals:
 | `domain_event.handle` span | `DomainEventDispatcher` | One span for each domain event handler |
 | Request log | `UseSerilogRequestLogging` | One log for each request, at `Error` for a status of 500 or more |
 | SQL span | `SqlSpanInterceptor` | One span for each query |
+| Model call span, for example `chat claude-sonnet-4-5` | `ProviderCall.RunAsync` | One client span for each call to a model provider, to the end of its stream. See [model-providers.md](model-providers.md#telemetry-of-a-call) |
+| `gen_ai.client.operation.duration`, `gen_ai.client.token.usage` | `ProviderCall.RunAsync` | The two client histograms of the gen_ai conventions |
 
 These signals tell that a request was slow or failed, and who sent it. They do not tell which entity the request changed, which query was slow, or what the handler decided. The rules below add that data.
 
@@ -108,7 +110,7 @@ Write telemetry to answer a question that a person asks during an incident. If n
 
 A span tag or a log property can hold an id. A metric tag must never hold an id. Each new value of a metric tag starts a new time series, and the metrics backend stores each time series. A tag with 100,000 user ids makes 100,000 time series.
 
-The same rule applies to the names of spans, events, and queries. Each new name is a new group in the trace backend. For this reason, a name is constant and the id goes in a tag.
+The same rule applies to the names of spans, events, and queries. Each new name is a new group in the trace backend. For this reason, a name is constant and the id goes in a tag. The one exception is the span of a model provider call, `chat <model>` or `transcription <model>`: the OpenTelemetry gen_ai conventions name it so, and the models are a small set that an Admin picks.
 
 | Item | Ids | Example |
 |---|---|---|
@@ -133,7 +135,7 @@ The build refuses a constant name that breaks this table (FSTTEL004) in these ca
 - The span name of `Telemetry.Trace` and `Telemetry.TraceRoot`, and the event name of `Telemetry.AddEvent` and `new ActivityEvent(...)`.
 - The tag keys in a `tags` array that a `Telemetry` call writes inline, as a collection expression or an array creation, and the key of `Activity.SetTag`.
 - The query name of `TagWithOperationCallSite`.
-- The metric name of a `Meter.Create...` method, except the platform metrics `app.errors` and `app.request.duration` of `Telemetry`.
+- The metric name of a `Meter.Create...` method, except the platform metrics `app.errors` and `app.request.duration` of `Telemetry`, and the two gen_ai client metrics of `ModelProviderMetrics`, whose names the conventions fix.
 - The property names of a Serilog message template.
 
 A tag key can also start with a namespace in `SemanticConventionNamespaces` of `Recall.SourceGenerators/TelemetryNameAnalyzer.cs`, such as `error.type` or `server.address`. The list is a selection: the OpenTelemetry semantic-convention namespaces and the .NET and MCP namespaces that the packages of the Server emit. A key in another namespace gets FSTTEL004. The list leaves out `user`, `enduser`, and `session`, because this app names those tags `app.user_id` and `app.user.role`.

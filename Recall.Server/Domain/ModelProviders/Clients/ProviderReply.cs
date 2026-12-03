@@ -40,12 +40,17 @@ public sealed record ProviderFailure(ProviderFailureKind Kind, int? StatusCode, 
     public override string ToString() => $"{Kind} {StatusCode}";
 }
 
+/// <summary>The counts of the <c>usage</c> field of an answer. A provider can leave out either count.</summary>
+public sealed record TokenUsage(long? InputTokens, long? OutputTokens);
+
 public abstract record ProviderReply<T>
 {
     private ProviderReply() { }
 
     public sealed record Answered(T Value) : ProviderReply<T>
     {
+        public TokenUsage? Usage { get; init; }
+
         public override string ToString() => nameof(Answered);
     }
 

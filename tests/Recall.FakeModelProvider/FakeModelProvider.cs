@@ -90,6 +90,9 @@ public sealed class FakeBehavior
     /// <summary>With <see cref="FakeMode.Hold"/>, only a request that holds these words waits.</summary>
     public string? HoldOnly { get; set; }
 
+    /// <summary>An Anthropic stream with no <c>usage</c>, as some compatible servers send.</summary>
+    public bool NoUsage { get; set; }
+
     private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Ends each wait of <see cref="FakeMode.Hold"/> now and later, so a test can let the call answer after a step of its own.</summary>
@@ -388,21 +391,36 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
     private async Task WriteAnthropicStreamAsync(HttpContext context, string reply, string stopReason, string requestText)
     {
         context.Response.ContentType = "text/event-stream";
-        await WriteEventAsync(context, "message_start", new
-        {
-            type = "message_start",
-            message = new
+        await WriteEventAsync(context, "message_start", Behavior.NoUsage
+            ? new
             {
-                id = "msg_fake",
-                type = "message",
-                role = "assistant",
-                content = Array.Empty<object>(),
-                model = ModelId,
-                stop_reason = (string?)null,
-                stop_sequence = (string?)null,
-                usage = new { input_tokens = 1, output_tokens = 1 },
-            },
-        });
+                type = "message_start",
+                message = (object)new
+                {
+                    id = "msg_fake",
+                    type = "message",
+                    role = "assistant",
+                    content = Array.Empty<object>(),
+                    model = ModelId,
+                    stop_reason = (string?)null,
+                    stop_sequence = (string?)null,
+                },
+            }
+            : new
+            {
+                type = "message_start",
+                message = (object)new
+                {
+                    id = "msg_fake",
+                    type = "message",
+                    role = "assistant",
+                    content = Array.Empty<object>(),
+                    model = ModelId,
+                    stop_reason = (string?)null,
+                    stop_sequence = (string?)null,
+                    usage = new { input_tokens = 1, output_tokens = 1 },
+                },
+            });
         // The API sends these among the rest of a stream, and it can add a new type of event at any time.
         await WriteEventAsync(context, "ping", new { type = "ping" });
         await WriteEventAsync(context, "new_kind_of_event", new { type = "new_kind_of_event", detail = "skip this" });
@@ -452,12 +470,10 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
             return;
 
         await WriteEventAsync(context, "content_block_stop", new { type = "content_block_stop", index = 1 });
-        await WriteEventAsync(context, "message_delta", new
-        {
-            type = "message_delta",
-            delta = new { stop_reason = stopReason, stop_sequence = (string?)null },
-            usage = new { output_tokens = 5 },
-        });
+        var delta = new { stop_reason = stopReason, stop_sequence = (string?)null };
+        await WriteEventAsync(context, "message_delta", Behavior.NoUsage
+            ? new { type = "message_delta", delta }
+            : (object)new { type = "message_delta", delta, usage = new { output_tokens = 5 } });
         await WriteEventAsync(context, "message_stop", new { type = "message_stop" });
     }
 
