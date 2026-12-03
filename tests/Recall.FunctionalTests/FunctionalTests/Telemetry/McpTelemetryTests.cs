@@ -115,6 +115,29 @@ public class McpTelemetryTests : TestBase
         span.GetTagItem("error.type").ShouldBeNull();
     }
 
+    [Test]
+    [NotInParallel(nameof(TestingWebApplicationFactory.TelemetryMachineClientId))]
+    public async Task a_tool_call_that_succeeds_writes_its_request_log_and_no_log_of_the_mcp_sdk()
+    {
+        // Arrange
+        SignInAsTelemetryClient();
+        await using var client = await CreateMcpClientAsync();
+        using var parent = Telemetry.Source.StartActivity("test.parent").ShouldNotBeNull();
+
+        // Act
+        var result = await client.CallToolAsync("add_tenant", new Dictionary<string, object?> { ["name"] = $"Tenant {Guid.NewGuid()}" });
+
+        // Assert
+        result.IsError.ShouldNotBe(true);
+        parent.Stop();
+        await McpSpanOfTelemetryClientAsync();
+        var logs = TestingWebApplicationFactory.Instance.CapturedLogs.InTrace(parent.TraceId);
+        logs.ShouldContain(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal));
+        logs.Where(e => e.Properties.TryGetValue("SourceContext", out var source) && source.ToString().Contains("ModelContextProtocol", StringComparison.Ordinal))
+            .Select(e => e.MessageTemplate.Text)
+            .ShouldBeEmpty();
+    }
+
     private void SignInAsTelemetryClient()
         => FactoryClient.SetFakeBearerToken(new Dictionary<string, object>
         {
@@ -164,9 +187,8 @@ public class McpTelemetryTests : TestBase
     private static void ShouldHaveNoWarningOrErrorLog(ActivityTraceId traceId)
     {
         var logs = TestingWebApplicationFactory.Instance.CapturedLogs.InTrace(traceId);
-        logs.ShouldContain(e => e.Properties.ContainsKey("SourceContext")
-            && e.Properties["SourceContext"].ToString().Contains("ModelContextProtocol"),
-            "The trace has no logs of the MCP SDK, so the check for warnings proves nothing.");
+        logs.ShouldContain(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal),
+            "The trace has no request log, so the check for warnings proves nothing.");
         logs.Where(e => e.Level >= LogEventLevel.Warning)
             .Select(e => $"{e.Level}: {e.MessageTemplate.Text}")
             .ShouldBeEmpty();

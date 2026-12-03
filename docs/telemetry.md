@@ -246,6 +246,15 @@ The console has no queue. A log call writes to standard output on the thread of 
 
 In each of these runs, the longest line of the log file stayed at 16,968 bytes. `HostExtensions.cs` sets the cap of the file and of the OTLP logs, so these settings do not change it.
 
+### Log properties and levels
+
+`ConfigureSerilog` in `HostExtensions.cs` is the one place that enriches a log, with `FromLogContext`. A log has no `ThreadId`, `MachineName`, `Application`, or `Environment`: these are the same on each line of an install, and the resource attributes (`host.name`, `service.name`, `deployment.environment`) give them once.
+
+`Serilog:MinimumLevel:Override` in `appsettings.json` keeps a category at `Warning` when its Information lines repeat the request log:
+
+- `ModelContextProtocol`: the MCP SDK logs each call and its time. The request log and the span of the call (`gen_ai.tool.name`) have the same facts.
+- `Recall.Server.Resources.Entrypoints.Auth.AppSessionHandler`: ASP.NET Core logs each challenge and each failed credential of the app session scheme. The request log gives the 401.
+
 ### Request logs
 
 `UseSerilogRequestLogging` writes one log for each request. `RequestLogLevel` sets its level:
