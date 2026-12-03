@@ -51,7 +51,12 @@ public sealed class KeyRingWatch(
         var markerIsUnreadable = marker is not null && !Reads(marker.ProtectedValue);
         status.RingChanged = keysAreUnreadable || (markerIsUnreadable && protectedKeys.Count + protectedSecrets.Count == 0);
 
-        if ((marker is null || (markerIsUnreadable && !keysAreUnreadable)) && NewMarker() is { } newMarker)
+        var newMarker = marker is null || (markerIsUnreadable && !keysAreUnreadable) ? NewMarker() : null;
+        if (newMarker is null && status.Warning is null)
+            return;
+
+        using var trace = Telemetry.TraceRoot([("app.key_ring.changed", status.RingChanged)], "key_ring.check");
+        if (newMarker is not null)
         {
             if (marker is null)
                 await dbContext.KeyRingMarkers.AddAsync(new KeyRingMarker { ProtectedValue = newMarker }, cancellationToken);

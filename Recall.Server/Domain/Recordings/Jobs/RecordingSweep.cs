@@ -14,26 +14,50 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
 {
     private readonly ILogger _logger = Log.ForContext<RecordingSweep>();
 
+    /// <summary>What one sweep did. A sweep that did nothing writes no line.</summary>
+    private sealed class SweepTally
+    {
+        public int Removed { get; private set; }
+
+        public int Queued { get; set; }
+
+        public int Failed { get; set; }
+
+        public bool DidNothing => Removed == 0 && Queued == 0 && Failed == 0;
+
+        public void Add(FileRemoval removal)
+        {
+            if (removal == FileRemoval.Removed)
+                Removed++;
+            else if (removal == FileRemoval.Failed)
+                Failed++;
+        }
+    }
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         var (owners, deletedTenants, liveTenants) = await ReadOwnersAsync(cancellationToken);
+        var tally = new SweepTally();
 
         foreach (var owner in owners)
-            await SweepStepAsync(owner.UserId, () => QueueWaitingAsync(owner, cancellationToken));
+            await SweepStepAsync(owner.UserId, tally, () => QueueWaitingAsync(owner, tally, cancellationToken));
 
         foreach (var tenantId in deletedTenants)
-            RecordingWork.TryDeleteFolder(fileStore, FileKey.ForTenant(tenantId), tenantId, _logger);
+            tally.Add(RecordingWork.TryDeleteFolder(fileStore, FileKey.ForTenant(tenantId), tenantId, _logger));
 
         foreach (var tenantId in liveTenants)
-            await SweepStepAsync(tenantId, () => SweepOwnerFoldersOfTenantAsync(tenantId, cancellationToken));
+            await SweepStepAsync(tenantId, tally, () => SweepOwnerFoldersOfTenantAsync(tenantId, tally, cancellationToken));
 
         foreach (var owner in owners)
-            await SweepStepAsync(owner.UserId, () => SweepFilesOfOwnerAsync(owner, cancellationToken));
+            await SweepStepAsync(owner.UserId, tally, () => SweepFilesOfOwnerAsync(owner, tally, cancellationToken));
 
-        _logger.Here().Information("Swept the audio of {OwnerCount} owners and {DeletedTenantCount} deleted tenants", owners.Count, deletedTenants.Count);
+        if (tally.DidNothing)
+            return;
+        _logger.Here().Information("Swept the audio of {OwnerCount} owners and {DeletedTenantCount} deleted tenants: removed {RemovedCount} folders or files, queued {QueuedCount} jobs, and {FailedCount} steps failed",
+            owners.Count, deletedTenants.Count, tally.Removed, tally.Queued, tally.Failed);
     }
 
-    private async Task SweepStepAsync(string folderOwnerId, Func<Task> step)
+    private async Task SweepStepAsync(string folderOwnerId, SweepTally tally, Func<Task> step)
     {
         try
         {
@@ -41,17 +65,20 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            _logger.Here().Warning("Could not sweep the audio of {FolderOwnerId}, because of {FaultType}. A later sweep tries again", folderOwnerId, exception.GetType().Name);
+            tally.Failed++;
+            using var trace = Telemetry.TraceRoot([], "recordings.sweep.step_failed");
+            Telemetry.RecordError(trace.Activity, exception);
+            _logger.Here().Warning(exception, "Could not sweep the audio of {FolderOwnerId}, because of {FaultType}. A later sweep tries again", folderOwnerId, exception.GetType().Name);
         }
     }
 
     // Each sweep lists folders before it reads rows. A row commits before its first file, so a new upload is never unknown.
-    private async Task SweepOwnerFoldersOfTenantAsync(string tenantId, CancellationToken cancellationToken)
+    private async Task SweepOwnerFoldersOfTenantAsync(string tenantId, SweepTally tally, CancellationToken cancellationToken)
     {
         var names = fileStore.FolderNamesUnder(FileKey.ForTenant(tenantId, RecordingFiles.RootFolder)).ToList();
         var users = await ReadUsersOfTenantAsync(tenantId, cancellationToken);
         foreach (var userId in names.Where(name => !users.Contains(name)))
-            RecordingWork.TryDeleteFolder(fileStore, RecordingFiles.OwnerFolder(tenantId, userId), userId, _logger);
+            tally.Add(RecordingWork.TryDeleteFolder(fileStore, RecordingFiles.OwnerFolder(tenantId, userId), userId, _logger));
     }
 
     private async Task<HashSet<string>> ReadUsersOfTenantAsync(string tenantId, CancellationToken cancellationToken)
@@ -69,13 +96,14 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
     public async Task QueueWaitingRecordingsAsync(CancellationToken cancellationToken)
     {
         var (owners, _, _) = await ReadOwnersAsync(cancellationToken);
+        var tally = new SweepTally();
         foreach (var owner in owners)
-            await SweepStepAsync(owner.UserId, () => QueueWaitingAsync(owner, cancellationToken));
+            await SweepStepAsync(owner.UserId, tally, () => QueueWaitingAsync(owner, tally, cancellationToken));
     }
 
-    private async Task QueueWaitingAsync(JournalOwner owner, CancellationToken cancellationToken)
+    private async Task QueueWaitingAsync(JournalOwner owner, SweepTally tally, CancellationToken cancellationToken)
     {
-        await EndQuietUploadsAsync(owner, cancellationToken);
+        await EndQuietUploadsAsync(owner, tally, cancellationToken);
         await using var scope = scopeFactory.CreateJournalScope(owner);
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var waiting = await dbContext.Recordings
@@ -87,9 +115,12 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
         if (waiting.Count == 0)
             return;
 
+        using var trace = Telemetry.TraceRoot([("app.user_id", owner.UserId)], "recordings.sweep.queue_waiting");
         var now = timeProvider.GetUtcNow();
+        var queued = 0;
         await dbContext.SaveAndEnqueueAsync(async (jobs, ct) =>
         {
+            queued = 0;
             // One read for the owner, because a read in this callback does not see the jobs that it enqueued.
             var engine = waiting.Any(r => r.Engine == TranscriptionEngineKind.Cloud) ? TranscriptionEngineKind.Cloud : TranscriptionEngineKind.Local;
             var cloudQueue = await RecordingWork.CloudQueueOfAsync(jobStore, owner.TenantId, engine, ct);
@@ -100,8 +131,14 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
                 ? await CleanupQueues.RecordingsInCloudJobsAsync(jobStore, ct)
                 : new HashSet<string>();
             foreach (var recording in waiting.Where(r => r.Engine == TranscriptionEngineKind.Local || !inCloud.Contains(r.Id)))
+            {
                 await RecordingWork.EnqueueAsync(jobs, recording.Id, owner.UserId, owner.TenantId, recording.Engine, cloudQueue, now, ct);
+                queued++;
+            }
         }, cancellationToken);
+        tally.Queued += queued;
+        if (queued > 0)
+            _logger.Here().Information("The sweep queued the text of {RecordingCount} waiting recordings of user {UserId}", queued, owner.UserId);
     }
 
     /// <summary>
@@ -110,7 +147,7 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
     /// A slice that comes later opens the upload again (REC-24). A slice that races this save makes the save fail, and the next
     /// sweep looks again. Each Recording ends in its own scope, so one that fails holds no other and not the queue below.
     /// </summary>
-    private async Task EndQuietUploadsAsync(JournalOwner owner, CancellationToken cancellationToken)
+    private async Task EndQuietUploadsAsync(JournalOwner owner, SweepTally tally, CancellationToken cancellationToken)
     {
         var endBefore = timeProvider.GetUtcNow() - Recording.QuietUploadEndsAfter;
         List<string> quiet;
@@ -128,13 +165,16 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
 
         foreach (var id in quiet)
         {
+            using var trace = Telemetry.TraceRoot([("app.recording_id", id)], "recordings.sweep.end_quiet_upload");
             try
             {
                 await EndQuietUploadAsync(owner, id, endBefore, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                _logger.Here().Warning("Could not end the quiet upload of recording {RecordingId}, because of {FaultType}. A later sweep tries again", id, exception.GetType().Name);
+                tally.Failed++;
+                Telemetry.RecordError(trace.Activity, exception);
+                _logger.Here().Warning(exception, "Could not end the quiet upload of recording {RecordingId}, because of {FaultType}. A later sweep tries again", id, exception.GetType().Name);
             }
         }
     }
@@ -160,7 +200,7 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
         _logger.Here().Information("Ended the quiet upload of recording {RecordingId} with {SliceCount} slices", recording.Id, slices.Count);
     }
 
-    private async Task SweepFilesOfOwnerAsync(JournalOwner owner, CancellationToken cancellationToken)
+    private async Task SweepFilesOfOwnerAsync(JournalOwner owner, SweepTally tally, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateJournalScope(owner);
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -173,14 +213,14 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
 
         var known = rows.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var folder in folders.Where(name => !known.Contains(name)))
-            RecordingWork.TryDeleteFolder(fileStore, RecordingFiles.Folder(owner.TenantId, owner.UserId, folder), folder, _logger);
+            tally.Add(RecordingWork.TryDeleteFolder(fileStore, RecordingFiles.Folder(owner.TenantId, owner.UserId, folder), folder, _logger));
 
         // A Recording whose audio went takes no slice again (REC-24), so a file that a lost write left after the removal goes too.
         foreach (var removed in rows.Where(r => r.AudioDeletedAt is not null && folders.Contains(r.Id)))
-            RecordingWork.TryDeleteFolder(fileStore, RecordingFiles.Folder(removed), removed.Id, _logger);
+            tally.Add(RecordingWork.TryDeleteFolder(fileStore, RecordingFiles.Folder(removed), removed.Id, _logger));
 
         foreach (var ended in rows.Where(r => r.Status is RecordingStatus.Transcribed or RecordingStatus.Failed))
-            RecordingWork.TryDeleteWorkAudio(fileStore, ended, _logger);
+            tally.Add(RecordingWork.TryDeleteWorkAudio(fileStore, ended, _logger));
 
         var overdue = rows
             .Where(r => r.Status == RecordingStatus.Transcribed && r.AudioDeletedAt is null && r.AudioKeptUntil <= now)
@@ -189,11 +229,14 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
         if (overdue.Count == 0)
             return;
 
+        using var trace = Telemetry.TraceRoot([("app.user_id", owner.UserId)], "recordings.sweep.delete_overdue_audio");
         await dbContext.SaveAndEnqueueAsync(async (jobs, ct) =>
         {
             foreach (var id in overdue)
                 await jobs.EnqueueAsync(new DeleteRecordingAudio(id, owner.UserId, owner.TenantId), now, ct);
         }, cancellationToken);
+        tally.Queued += overdue.Count;
+        _logger.Here().Information("The sweep queued the delete of the kept audio of {RecordingCount} recordings of user {UserId}", overdue.Count, owner.UserId);
     }
 
     private async Task<(HashSet<JournalOwner> Owners, List<string> DeletedTenants, List<string> LiveTenants)> ReadOwnersAsync(CancellationToken cancellationToken)
@@ -243,8 +286,9 @@ public sealed class RecordingSweepService(RecordingSweep sweep, TimeProvider tim
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            Telemetry.RecordError(System.Diagnostics.Activity.Current, exception);
-            _logger.Here().Error("The audio sweep failed with {FaultType}. A later sweep tries again", exception.GetType().Name);
+            using var trace = Telemetry.TraceRoot([], "recordings.sweep.failed");
+            Telemetry.RecordError(trace.Activity, exception);
+            _logger.Here().Error(exception, "The audio sweep failed with {FaultType}. A later sweep tries again", exception.GetType().Name);
         }
     }
 }

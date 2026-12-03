@@ -17,6 +17,7 @@ using Recall.Server.Exceptions;
 using Recall.Server.Resources.Storage;
 using Recall.SharedTestHelpers.EntityGraphs;
 using Sessions;
+using Serilog.Events;
 using Shouldly;
 using TestUtilities;
 
@@ -339,6 +340,27 @@ public class RecordingSweepTests : TestBase
 
         // Assert
         (await CountJobsAsync("transcribe-recording", recording.Id)).ShouldBeGreaterThan(before);
+    }
+
+    [Test]
+    public async Task found_waiting_work_gets_a_trace_of_its_own_with_the_user_and_a_line()
+    {
+        // Arrange
+        var (admin, _) = await JournalScenario.AddPeopleAsync();
+        FactoryClient.SignInAsAppUser(admin.Identifier);
+        var session = await FactoryClient.AddSessionAsync();
+        await FactoryClient.AddFinishedRecordingAsync(session.Id);
+        using var folder = new SweptFolder();
+
+        // Act
+        await folder.Sweep.QueueWaitingRecordingsAsync(CancellationToken.None);
+
+        // Assert
+        var root = ExportedSpans().Where(span => span.DisplayName == "recordings.sweep.queue_waiting" && span.GetTagItem("app.user_id") as string == admin.Id).ShouldHaveSingleItem();
+        root.Parent.ShouldBeNull();
+        root.GetTagItem("app.job_id").ShouldNotBeNull();
+        TestingWebApplicationFactory.Instance.CapturedLogs.InTrace(root.TraceId)
+            .ShouldContain(line => line.Level == LogEventLevel.Information && line.MessageTemplate.Text.StartsWith("The sweep queued the text", StringComparison.Ordinal));
     }
 
     [Test]

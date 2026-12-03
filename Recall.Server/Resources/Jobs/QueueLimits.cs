@@ -24,13 +24,21 @@ public sealed class QueueLimits(IJobStore store, TimeProvider timeProvider) : IH
         try
         {
             var settings = await store.ListQueueSettingsAsync(cancellationToken);
-            foreach (var (queue, limit) in Wanted.Where(wanted => !settings.Any(s => s.Queue == wanted.Queue && s.ConcurrencyLimit == wanted.Limit)))
+            var missing = Wanted.Where(wanted => !settings.Any(s => s.Queue == wanted.Queue && s.ConcurrencyLimit == wanted.Limit)).ToList();
+            if (missing.Count == 0)
+                return;
+
+            using var trace = Telemetry.TraceRoot([], "jobs.queue_limits.write");
+            foreach (var (queue, limit) in missing)
                 await store.SetConcurrencyLimitAsync(queue, limit, Actor, timeProvider.GetUtcNow(), cancellationToken);
+            _logger.Here().Information("Wrote the limits of {QueueCount} job queues", missing.Count);
         }
         catch (Exception fault) when (!cancellationToken.IsCancellationRequested)
         {
             // The app still serves its pages, and the next start writes the limits.
-            _logger.Here().Warning("The limits of the job queues were not written ({FaultType}).", fault.GetType().FullName);
+            using var trace = Telemetry.TraceRoot([], "jobs.queue_limits.failed");
+            Telemetry.RecordError(trace.Activity, fault);
+            _logger.Here().Warning(fault, "The limits of the job queues were not written ({FaultType}).", fault.GetType().FullName);
         }
     }
 

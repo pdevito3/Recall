@@ -26,7 +26,9 @@ public sealed class SummaryScheduleSync(IServiceScopeFactory scopeFactory, Summa
         }
         catch (Exception fault) when (!stoppingToken.IsCancellationRequested)
         {
-            _logger.Here().Warning("The nightly summary schedules were not put in place ({FaultType}). An open of a period puts the schedule of its User in place.", fault.GetType().FullName);
+            using var trace = Telemetry.TraceRoot([], "summaries.schedule_sync.failed");
+            Telemetry.RecordError(trace.Activity, fault);
+            _logger.Here().Warning(fault, "The nightly summary schedules were not put in place ({FaultType}). An open of a period puts the schedule of its User in place.", fault.GetType().FullName);
         }
     }
 
@@ -42,6 +44,13 @@ public sealed class SummaryScheduleSync(IServiceScopeFactory scopeFactory, Summa
                 .ToListAsync(cancellationToken);
         }
 
+        if (owners.Count == 0)
+        {
+            await schedules.RemoveAllButAsync(new HashSet<string>(), cancellationToken);
+            return;
+        }
+
+        using var trace = Telemetry.TraceRoot([], "summaries.schedule_sync");
         var inPlace = 0;
         foreach (var owner in owners)
         {
