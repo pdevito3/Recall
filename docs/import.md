@@ -131,11 +131,11 @@ Ask the agent to import your journal, and give it the folder of the export. The 
 
 An entry with a `time` starts at that time on its date. An entry with no `time` starts at 12:00 plus one minute for each position. So entries at positions 0, 1 (at 9pm), and 2 start at 12:00, 21:00, and 12:02. Recall computes the start time. An edit, a reject, or a put never moves the start time of another entry.
 
-The zone of an entry is its own `timeZone`, else the zone of the batch. The Fixed zone of your settings does not change it, because the day comes from the date of the source.
+The zone of an entry is its own `timeZone`, else the zone of the batch. The agent takes the zone of the batch from the place or the zone that the source names. If the source names none, or more than one, the agent asks you. The Fixed zone of your settings does not change it, because the day comes from the date of the source.
 
 ### Raw is Markdown
 
-The agent sends the words of the source with no change: no fixes, no summary, no new words. Raw keeps the line breaks, lists, and emphasis of the source. The accept turns the Markdown into the text of the Session and keeps each word. A later Cleanup writes Cleaned and never changes Raw.
+The agent sends the words of the source with no change: no fixes, no summary, no new words. Raw keeps the line breaks, lists, and emphasis of the source. It leaves out the structure of the source, such as the title and the properties of a page, a date title, and a divider. The accept turns the Markdown into the text of the Session and keeps each word. A later Cleanup writes Cleaned and never changes Raw.
 
 ### The limits of a call
 
