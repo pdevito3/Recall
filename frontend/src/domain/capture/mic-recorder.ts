@@ -3,6 +3,7 @@ import { newUuid } from '@/lib/new-uuid'
 
 import { addCapture, endCapture, storeParagraphTap, storeSlice, type StoredCapture } from './audio-store'
 import type { MicFailure } from './capture-view'
+import { startScreenWake, stepScreenWake, type ScreenWake, type ScreenWakeEvent, type ScreenWakeStep } from './screen-wake'
 
 /** The recorder hands over a slice each second, and each slice is stored before the next. */
 export const sliceMs = 1_000
@@ -78,6 +79,40 @@ async function holdRecordingLock(clientRecordingId: string): Promise<() => void>
   return release
 }
 
+/**
+ * Keeps the screen on until the returned function runs, so a phone in a pocket does not sleep and stop the mic. A browser with no Wake Lock API,
+ * or one that refuses the lock, records with no lock.
+ */
+function keepScreenOn(): () => void {
+  if (!('wakeLock' in navigator)) return () => undefined
+  let sentinel: WakeLockSentinel | null = null
+  let state: ScreenWake
+
+  const run = ({ state: next, effect }: ScreenWakeStep) => {
+    state = next
+    if (effect === 'release') void sentinel?.release().catch(() => undefined)
+    if (effect === 'ask') void ask()
+  }
+  const on = (event: ScreenWakeEvent) => run(stepScreenWake(state, event))
+  const ask = async () => {
+    try {
+      sentinel = await navigator.wakeLock.request('screen')
+    } catch {
+      return on('refused')
+    }
+    sentinel.addEventListener('release', () => on('lost'), { once: true })
+    on('granted')
+  }
+  const onVisibility = () => on(document.visibilityState === 'visible' ? 'shown' : 'hidden')
+
+  document.addEventListener('visibilitychange', onVisibility)
+  run(startScreenWake(document.visibilityState === 'visible'))
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibility)
+    on('ended')
+  }
+}
+
 const recordersOfThisTab = new Set<string>()
 
 /** True while a tab of this browser records the capture. A capture of a closed tab is not live, and the queue ends it. */
@@ -143,6 +178,7 @@ export async function startRecording(owner: string, timeZone: StoredCapture['tim
   const startedAt = Date.now()
   recordersOfThisTab.add(clientRecordingId)
   const releaseLock = holdRecordingLock(clientRecordingId)
+  const letScreenSleep = keepScreenOn()
   const stored = addCapture({
     clientRecordingId,
     owner,
@@ -196,6 +232,7 @@ export async function startRecording(owner: string, timeZone: StoredCapture['tim
     recorder.onstop = () => {
       stream.getTracks().forEach((track) => track.stop())
       meter.close()
+      letScreenSleep()
       document.removeEventListener('visibilitychange', storeWhatIsHeard)
       window.removeEventListener('pagehide', storeWhatIsHeard)
       // The last slice comes before the stop event, so it is in the chain of writes.

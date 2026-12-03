@@ -153,3 +153,89 @@ test('a call-off while the recorder starts turns the mic off and keeps no audio'
   expect(stream.getTracks().map(({ readyState }: MediaStreamTrack) => readyState)).toEqual(['ended'])
   expect((await capturesOf(owner))[0]).toMatchObject({ isEnded: true, storedSlices: 0 })
 })
+
+/** The browser of a phone: it grants the Screen Wake Lock and reports whether the screen is kept on. */
+function screenCanStayOn() {
+  const sentinels: WakeLockSentinel[] = []
+  vi.spyOn(navigator.wakeLock, 'request').mockImplementation(async () => {
+    const sentinel = Object.assign(new EventTarget(), { released: false, type: 'screen' as const, onrelease: null }) as WakeLockSentinel
+    sentinel.release = async () => {
+      if (sentinel.released) return
+      Object.assign(sentinel, { released: true })
+      sentinel.dispatchEvent(new Event('release'))
+    }
+    sentinels.push(sentinel)
+    return sentinel
+  })
+  return {
+    isOn: () => sentinels.some(({ released }) => !released),
+    /** The browser takes the lock away, as it does when it hides the page. */
+    takeAway: () => sentinels.forEach((sentinel) => void sentinel.release()),
+  }
+}
+
+test('@REC-33 the screen stays on while the mic records, and may sleep after the stop', async () => {
+  // Arrange
+  micGivesATone()
+  const screen = screenCanStayOn()
+
+  // Act
+  recording = await startRecording(owner, undefined, () => undefined)
+
+  // Assert
+  await expect.poll(screen.isOn).toBe(true)
+  await recording.stop()
+  expect(screen.isOn()).toBe(false)
+})
+
+test('@REC-33 the screen stays on again when the page shows during the recording', async () => {
+  // Arrange
+  micGivesATone()
+  const screen = screenCanStayOn()
+  recording = await startRecording(owner, undefined, () => undefined)
+  await expect.poll(screen.isOn).toBe(true)
+  const visibility = hideTheTab()
+  document.dispatchEvent(new Event('visibilitychange'))
+  screen.takeAway()
+  await wait(50)
+  const isOnWhileHidden = screen.isOn()
+
+  // Act
+  visibility.mockReturnValue('visible')
+  document.dispatchEvent(new Event('visibilitychange'))
+
+  // Assert
+  expect(isOnWhileHidden).toBe(false)
+  await expect.poll(screen.isOn).toBe(true)
+})
+
+test('@REC-33 the screen may sleep when the mic goes away', async () => {
+  // Arrange
+  micGivesATone()
+  const screen = screenCanStayOn()
+  recording = await startRecording(owner, undefined, () => undefined)
+  await expect.poll(screen.isOn).toBe(true)
+  const stream = await vi.mocked(navigator.mediaDevices.getUserMedia).mock.results[0].value
+
+  // Act
+  stream.getAudioTracks().forEach((track: MediaStreamTrack) => {
+    track.stop()
+    track.dispatchEvent(new Event('ended'))
+  })
+
+  // Assert
+  await recording.ended
+  expect(screen.isOn()).toBe(false)
+})
+
+test('@REC-33 a browser that refuses to keep the screen on still records', async () => {
+  // Arrange
+  micGivesATone()
+  vi.spyOn(navigator.wakeLock, 'request').mockRejectedValue(new DOMException('The battery is low.', 'NotAllowedError'))
+
+  // Act
+  recording = await startRecording(owner, undefined, () => undefined)
+
+  // Assert
+  await expect.poll(storedSlices, { timeout: 3 * sliceMs, interval: 50 }).toBeGreaterThan(0)
+})
