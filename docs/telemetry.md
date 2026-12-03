@@ -253,7 +253,10 @@ In each of these runs, the longest line of the log file stayed at 16,968 bytes. 
 - An exception or a status code of 500 or more gives `Error`.
 - A health probe (`/health` or `/alive`) gives `Verbose`, so the default minimum level drops it.
 - A health probe that the caller leaves during a check gives `Verbose`. In the server, `CallerCancellationHealthCheck` ends each check with the cancellation, so the exception handler gives 499, not 503. A check that runs past its own timeout still reports `Unhealthy` at `Error`.
+- A file of the SPA, such as a script, a style, or the page shell, with a status under 400 gives `Verbose`. `SpaHosting.ServesFiles` names these paths: each path outside `/api`, `/auth`, `/mcp`, `/backwave`, `/backwave-mcp`, and the other paths that the server reserves. A missing file (404) or a failure keeps its log.
 - All other requests give `Information`.
+
+`QuietSpanFilter` uses the same rule for the spans: the request span of a file of the SPA with a status under 400 goes to no exporter. Thus a page load writes no log and no span, and the stream holds the calls of the app.
 
 ## Files
 
@@ -287,7 +290,7 @@ The [support bundle](troubleshooting.md#send-a-support-bundle) gives these files
 
 ## Background jobs
 
-`AddBackWaveInstrumentation` sends the spans and the metrics of BackWave to the same places. Each attempt of a job is a span named `process <queue>`, with the wire name of the job in `messaging.destination.template` and the job ID in `messaging.message.id`. The span of a poll that claimed no job goes to no exporter, so an idle server writes no span. See [background jobs](backend/background-jobs.md).
+`AddBackWaveInstrumentation` sends the spans and the metrics of BackWave to the same places. Each attempt of a job is a span named `process <queue>`, with the wire name of the job in `messaging.destination.template` and the job ID in `messaging.message.id`. `QuietSpanFilter` keeps the `receive` span of each poll from each exporter, also for a poll that claimed a job, because the `process` span carries the job. A poll that fails, for example on a fault of the database, keeps its span. Thus an idle server writes no span. See [background jobs](backend/background-jobs.md).
 
 ## Tests
 

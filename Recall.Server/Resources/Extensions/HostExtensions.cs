@@ -4,7 +4,9 @@ using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Domain.ModelProviders;
+using Entrypoints.Http;
 using Entrypoints.Http.OpenApi;
+using Entrypoints.Spa;
 using FileTelemetry;
 using Jobs;
 using Microsoft.Extensions.DependencyInjection;
@@ -79,7 +81,7 @@ public static class HostExtensions
                     .AddSource(Telemetry.Source.Name)
                     .AddSource(serviceName)
                     .AddBackWaveInstrumentation()
-                    .AddProcessor(new EmptyClaimSpanFilter())
+                    .AddProcessor(new QuietSpanFilter())
                     .AddAspNetCoreInstrumentation(opts =>
                     {
                         opts.Filter = ctx => !IsHealthProbe(ctx.Request.Path);
@@ -230,14 +232,16 @@ public static class HostExtensions
         path.StartsWithSegments(HealthEndpointPath) || path.StartsWithSegments(AlivenessEndpointPath);
 
     /// <summary>
-    /// The request log level: Error for a failure, Verbose for a health probe, and Information for
-    /// all other requests. Verbose is below the minimum level, so a healthy probe writes no log.
+    /// The request log level: Error for a failure, Verbose for a health probe and for a file of the SPA that the
+    /// server sent, and Information for all other requests. Verbose is below the minimum level, so a healthy probe
+    /// and a page load write no log.
     /// </summary>
     public static LogEventLevel RequestLogLevel(HttpContext httpContext, double _, Exception? exception) =>
         (exception, httpContext.Response.StatusCode) switch
         {
             (not null, _) or (_, > 499) => LogEventLevel.Error,
             _ when IsHealthProbe(httpContext.Request.Path) => LogEventLevel.Verbose,
+            (_, < 400) when SpaHosting.ServesFiles(httpContext.Request.Path) => LogEventLevel.Verbose,
             _ => LogEventLevel.Information,
         };
 

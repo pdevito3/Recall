@@ -447,7 +447,7 @@ public partial class JobDashboardTests
     }
 
     [Test]
-    public async Task an_idle_poll_exports_no_span()
+    public async Task a_poll_exports_no_span_and_the_job_that_it_claimed_exports_its_process_span()
     {
         // Arrange
         var factory = TestingWebApplicationFactory.Instance;
@@ -455,10 +455,14 @@ public partial class JobDashboardTests
 
         // Act
         await Task.Delay(twoPolls);
+        var deadline = DateTimeOffset.UtcNow + WaitLimit;
+        while (!HasHealthJobSpan(factory) && DateTimeOffset.UtcNow < deadline)
+            await Task.Delay(100);
 
         // Assert
+        HasHealthJobSpan(factory).ShouldBeTrue();
         factory.ExportedActivities.Snapshot()
-            .Where(span => span.Source.Name == "BackWave" && span.GetTagItem("backwave.claimed_count") is 0)
+            .Where(span => span.Source.Name == "BackWave" && span.GetTagItem("messaging.operation.name") is "receive")
             .ShouldBeEmpty();
     }
 
