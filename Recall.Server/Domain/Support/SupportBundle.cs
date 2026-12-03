@@ -1,7 +1,6 @@
 namespace Recall.Server.Domain.Support;
 
 using System.IO.Compression;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Resources;
@@ -31,7 +30,7 @@ public sealed class SupportBundle(FileTelemetryPlan? files, IEnumerable<KeyValue
 
         await AddJsonAsync(zip, "version.json", new
         {
-            Version = typeof(SupportBundle).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
+            Version = Telemetry.ServiceVersion,
             Runtime = RuntimeInformation.FrameworkDescription,
             OperatingSystem = RuntimeInformation.OSDescription,
             Environment = environment,

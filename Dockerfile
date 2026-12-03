@@ -53,7 +53,9 @@ COPY Recall.Server/ Recall.Server/
 COPY Recall.Transcriber/ Recall.Transcriber/
 RUN dotnet publish Recall.Transcriber/Recall.Transcriber.csproj -c Release -a $TARGETARCH --no-restore -o /app/transcriber
 WORKDIR /src/Recall.Server
-RUN dotnet publish -c Release -a $TARGETARCH --no-restore -o /app/publish
+# The release workflow gives the tag, such as 1.4.2. It is service.version in the telemetry and in a support bundle.
+ARG VERSION=0.0.0-local
+RUN dotnet publish -c Release -a $TARGETARCH --no-restore -o /app/publish -p:Version=$VERSION
 RUN mkdir /empty-data
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

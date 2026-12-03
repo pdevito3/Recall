@@ -3,6 +3,7 @@ namespace Recall.Server.Resources;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Metrics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using Recall.Server.Resources.Jobs;
 
@@ -25,6 +26,13 @@ public static class Telemetry
 
     public static readonly ActivitySource Source = new(ServiceName);
     public static readonly Meter Meter = new(ServiceName);
+
+    /// <summary>
+    /// The version of the build, as the image build gives it in <c>-p:Version</c>. The resource attribute
+    /// <c>service.version</c> and the <c>version.json</c> of a support bundle both read it, so they agree.
+    /// </summary>
+    public static string ServiceVersion { get; } =
+        typeof(Telemetry).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
 
     public static readonly Counter<long> Errors = Meter.CreateCounter<long>(
         "app.errors",
