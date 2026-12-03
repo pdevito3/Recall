@@ -32,7 +32,6 @@ public sealed class AuthSweepService(IServiceScopeFactory scopeFactory, TimeProv
         }
     }
 
-    /// <summary>A sweep with no row to delete writes no span. A sweep that deletes or fails starts the root trace.</summary>
     public async Task SweepAsync(CancellationToken cancellationToken)
     {
         ActivityScope? trace = null;

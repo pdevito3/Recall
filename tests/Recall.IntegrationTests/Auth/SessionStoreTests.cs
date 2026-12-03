@@ -761,7 +761,7 @@ public sealed class SessionStoreTests : TestBase
         (await host.RowAsync(native)).ShouldNotBeNull();
     }
 
-    /// <summary>Records the spans that this async flow starts, as the SDK does, so it samples no span inside a suppression.</summary>
+    /// <summary>The SDK samples no span inside a SuppressInstrumentationScope.</summary>
     private sealed class SweepSpans : IDisposable
     {
         private static readonly AsyncLocal<SweepSpans?> Owner = new();
