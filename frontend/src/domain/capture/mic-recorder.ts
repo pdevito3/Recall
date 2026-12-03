@@ -98,6 +98,7 @@ function keepScreenOn(): () => void {
     }
     sentinel.addEventListener('release', () => on('released'), { once: true })
     on('granted')
+    if (sentinel.released) on('released')
   }
   const onVisibility = () => on(document.visibilityState === 'visible' ? 'shown' : 'hidden')
 
@@ -174,7 +175,6 @@ export async function startRecording(owner: string, timeZone: StoredCapture['tim
   const startedAt = Date.now()
   recordersOfThisTab.add(clientRecordingId)
   const releaseLock = holdRecordingLock(clientRecordingId)
-  const letScreenSleep = keepScreenOn()
   const stored = addCapture({
     clientRecordingId,
     owner,
@@ -195,6 +195,7 @@ export async function startRecording(owner: string, timeZone: StoredCapture['tim
   })
 
   const recorder = new MediaRecorder(stream, { mimeType: chosen.mimeType })
+  const letScreenSleep = keepScreenOn()
   const meter = levelMeterOf(stream)
   let writes: Promise<unknown> = stored
   let nextIndex = 0
