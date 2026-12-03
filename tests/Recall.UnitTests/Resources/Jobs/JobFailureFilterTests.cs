@@ -28,7 +28,7 @@ public class JobFailureFilterTests
             Handlers = [],
             ContainingTypes = [],
         });
-        return filtered.Registrations[0].Execute(null!, null!, null!, cancellationToken);
+        return filtered.Registrations[0].Execute(null!, null!, new JobContext { JobId = Guid.NewGuid(), Attempt = 1 }, cancellationToken);
     }
 
     private static Exception Thrown(Func<Exception> make)
