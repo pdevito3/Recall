@@ -17,7 +17,7 @@ If you do not see `open_import_batch` or `put_import_entries`, your token cannot
 
 ## Steps
 
-1. Get samples of the source. Read some days of each year, from the start to the end. The format can change from year to year.
+1. Get samples of the source. Read some days of each year, from the start to the end. The format can change from year to year. Also read the place property of each page, because step 4 needs all of them.
 2. Find the source word of the IDs. Call `list_import_batches`.
    - If an open batch has the name "Rules check, discard me", call `discard_import_batch` on it. It is a check batch of an earlier run.
    - If an open batch imported this same source, read its word from its IDs. To get them, call `list_import_entries` with `from` and `to` set to one date of the source. If the date gives no entry, try another date.
@@ -27,17 +27,20 @@ If you do not see `open_import_batch` or `put_import_entries`, your token cannot
 3. Propose the split rules to the person. Give these items:
    - How you find a day and its date.
    - How you split a day into entries.
-   - How you find a time, and which time zone you use.
+   - How you find a time.
+   - The zone of the batch, as an IANA zone. Take it from a place or a zone that the source gives as a property, such as `America/Denver` for "Location: Denver, CO". A place in the words of an entry does not count.
    - The source word.
    - Three entries as you will put them, with their date, position, time, Moods, and Topics.
-   - An entry with no time starts at 12:00 plus one minute for each position. So it can show before an entry of the same day that has a time.
-4. Ask the person about each date or time that you cannot read for certain.
+   - That an entry with no time starts at 12:00 plus one minute for each position, so it can show before an entry of the same day that has a time.
+4. Ask the person about each date, time, or zone that you cannot read for certain.
    - If the source has no dates, ask for the dates.
+   - If the source gives no place or zone, ask for the zone of the batch.
+   - If the places of the source are in more than one zone, ask for the zone of the batch. Give `timeZone` only to an entry whose place is in another zone than the batch.
    - Use the time of a file only when the person says so.
    - If the text gives an hour with no am or pm, such as "at 6", ask. Use the answer for each such time.
 
    Then wait for a yes to the rules. If the person changes a rule, propose the rules again.
-5. Call `list_journal_days` over the dates of the source, with one call for each year. If the journal has none of these days, go to step 7. Else tell the person these items:
+5. Call `list_journal_days` once for each calendar year of the source, from the first date of the source in that year to the last. A call takes at most 366 days. If the journal has none of these days, go to step 7. Else tell the person these items:
    - Each day that the journal has, with its count of Sessions.
    - With yes, Recall skips each entry whose ID is in the journal.
    - Each other entry goes next to the Sessions of its day.
@@ -47,7 +50,7 @@ If you do not see `open_import_batch` or `put_import_entries`, your token cannot
 6. If an accepted batch of this source exists, check the rules before you get the batch. The IDs of the accepted batch are in the journal. Another word or other rules give other IDs, so the same text can go into the journal two times.
    - Pick a day of step 5 whose count of Sessions is your count of entries. Else pick the day with the most Sessions.
    - Pick such a day also after a no in step 5, because the check batch puts nothing into the journal.
-   - Open a check batch with the name "Rules check, discard me" and the zone of the source. Put the entries of that day in it.
+   - Open a check batch with the name "Rules check, discard me" and the zone of the batch. Put the entries of that day in it.
    - Then call `discard_import_batch` on the check batch at once. It holds no review of the person, so you need no yes.
    - If no entry gives `InJournal` or `Deleted`, the source word can be wrong. Ask the person for the word. If the person gives the same word, check another day of step 5.
    - If a second day also gives no `InJournal` or `Deleted`, tell the person that you cannot check the word. Ask whether to go on without the days of step 5.
@@ -57,7 +60,7 @@ If you do not see `open_import_batch` or `put_import_entries`, your token cannot
    - Then ask whether to go on. Wait for the answer.
 7. Get the batch.
    - If an open batch already holds this source, use it.
-   - If the source has more than 20,000 entries, open one batch for each year. One accept takes at most 20,000 entries. Do steps 8 to 13 for each batch.
+   - If the source has more than 20,000 entries, open one batch for each year. One accept takes at most 20,000 entries. If one year has more, open one batch for each month of that year. Do steps 8 to 13 for each batch.
    - Else open one batch with `open_import_batch`. Name it for the source and the years, for example "Notion 2019 to 2023". Use a name that no other batch has. If Recall refuses the time zone, ask the person for another zone.
    - If you lose the result of `open_import_batch`, call `list_import_batches`. If it shows a batch with that name, use it. Else open the batch again.
 8. If the batch held entries of this source before this run, check them before each put. A put replaces the words of an entry, and the review of the person stays on its ID.
@@ -74,13 +77,12 @@ If you do not see `open_import_batch` or `put_import_entries`, your token cannot
     - Tell the person the ID and the date of each such entry. Ask to remove them. Say that a remove also deletes an edit of the person.
     - After a yes, call `remove_import_entries` on them. After a no, do the steps of "If the split rules change".
 11. Tell the person to open Imports in Recall, choose the batch, and check the test entries. Wait for a yes.
-12. Put the full batch, in calls of at most 500 entries and at most 16 MB. If a call is too long for you to write, send fewer entries in each call. Before the first put, read the test entries with `list_import_entries`. Send each test entry with the fields that the batch holds for it. Then it gives `Unchanged`, or `Rejected` when the person rejected it. Check the outcome of each entry.
-    - Add the outcomes to the lines of step 9. Count the lines for steps 13 and 14.
+12. If the test holds each entry of the batch, go to step 13. Else put the full batch, in calls of at most 500 entries and at most 16 MB. If a call is too long for you to write, send fewer entries in each call. Before the first put, read the test entries with `list_import_entries`. Send each test entry with the fields that the batch holds for it. Then it gives `Unchanged`, or `Rejected` when the person rejected it. Check the outcome of each entry, and write it to your lines of step 9.
 13. After the last put, call `list_import_batches`. Count your lines that are marked "stored" and that your current rules give. Do not count the entries that you removed. Count each entry for which `remove_import_entries` gave `Rejected`, because it stays.
     - The entry count of the batch must be the same as your count.
     - If the batch has more entries, it holds entries of other rules. Put nothing more. Do the steps of "If the split rules change".
     - Tell the person both counts. Do not read the whole batch to find the other entries.
-14. Tell the person the count of each outcome. Name each `InOtherBatch` entry and each entry that you could not correct. Tell the person to review the batch in Imports in Recall and accept it there.
+14. Tell the person the count of each last outcome of your lines. Do not count the entries that you removed. Name each `InOtherBatch` entry and each entry that you could not correct. Tell the person to review the batch in Imports in Recall and accept it there.
 
 ### If the split rules change
 
@@ -105,9 +107,9 @@ Do these steps in each of these cases:
 - `position`: the order of the entry in its day, from 0 to 719. Two entries of one date never share a position.
 - `time`: the clock time at which the entry happens, as `HH:mm` on a 24-hour clock. So "at 9pm" gives `21:00`, and "Up at 5am" gives `05:00`. A time stamp also gives a time. A time that ends something, such as "until midnight", is not the time of the entry. If the text gives more than one such time, use the first. If the text gives no such time, leave it out.
 - `timeZone`: leave it out, so that the entry takes the zone of the batch. Give an IANA zone only when the source shows that the person wrote the entry in another zone.
-- `raw`: the words of the person as Markdown, exactly as the source has them. Keep each word, line break, list, and emphasis. Leave out only the structure of the source. That is the page title, the date title, a divider, and the indent of a toggle body. Also leave out the blank lines at the start and the end of an entry. Keep two spaces at the end of a line, because they are a line break in Markdown. Never fix, summarize, translate, or reword the text.
-- `moods`: at most three Moods, or none. Give a Mood only when the text names it or shows it clearly. The person cannot change Moods in the review. Use only these Moods: Joyful, Content, Calm, Neutral, Tired, Anxious, Sad, Angry, Excited, Grateful.
-- `topics`: one to five short Topics of the entry in title case, such as "Work" or "Running". Do not make a Topic of the name of a person. A Cleanup in Recall finds the People of an entry.
+- `raw`: the words of the person as Markdown, exactly as the source has them. Keep each word, line break, list, and emphasis. Leave out only the structure of the source. That is the page title, the date title, a divider, and the indent of a toggle body. A property of a page, such as "Location: Denver, CO" or "Tags: family", is words of the person. Put each property of a page as one line at the start of the first entry of that page, as the source has it. Also leave out the blank lines at the start and the end of an entry. Keep two spaces at the end of a line, because they are a line break in Markdown. Never fix, summarize, translate, or reword the text.
+- `moods`: at most three Moods, or none. Give a Mood only when the text names it or shows it clearly. A word of the same meaning names it, such as "relaxed" for Calm. A mood property of the page names it too. The person cannot change Moods in the review. Use only these Moods: Joyful, Content, Calm, Neutral, Tired, Anxious, Sad, Angry, Excited, Grateful.
+- `topics`: one to five short Topics of the entry in title case, such as "Work" or "Running". Give the tags of the entry and of its page as Topics first, in the order of the source, and stop at five. Do not make a Topic of the name of a person, also when a tag is a name. A Cleanup in Recall finds the People of an entry.
 
 ## The outcome of each entry
 
@@ -154,7 +156,7 @@ This export has two days:
     Long day at work.
 ```
 
-It gives four entries in a batch with the zone `America/Chicago`:
+The source gives no place, so the person gave the zone `America/Chicago` in step 4. It gives four entries in a batch with this zone:
 
 | `clientSessionId` | `date` | `position` | `time` | `raw` |
 |---|---|---|---|---|
