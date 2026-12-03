@@ -6,6 +6,7 @@ using Serilog.Events;
 using Shouldly;
 
 /// <summary>The request log is the one line of a request, so it carries no property that is the same on each line.</summary>
+[NotInParallel("owner-claim-file")]
 public class RequestLogLineTests
 {
     [Test]
@@ -47,5 +48,24 @@ public class RequestLogLineTests
                 && source.ToString().Contains("AppSessionHandler", StringComparison.Ordinal))
             .Select(line => line.MessageTemplate.Text)
             .ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task a_request_outside_mediatr_logs_its_user_and_the_kind_of_its_session()
+    {
+        // Arrange
+        var host = AuthHosts.Sweep;
+        using var browser = new AuthBrowser(host);
+        await browser.LoginWebAsync($"subject-{Guid.NewGuid():N}");
+        var userId = await browser.UserOfSessionAsync();
+        var trace = browser.StartTrace();
+
+        // Act
+        await browser.PostFormAsync("/auth/sessions/revoke-others", [], csrf: true);
+
+        // Assert
+        var requestLine = host.Logs.InTrace(trace).Single(line => line.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal));
+        requestLine.Properties["CallerSubject"].ToString().ShouldBe($"\"{userId}\"");
+        requestLine.Properties["AuthSessionKind"].ToString().ShouldBe("\"web\"");
     }
 }

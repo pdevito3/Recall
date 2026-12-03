@@ -144,7 +144,7 @@ The behavior tags an exception type as `error.type`. A client error does not mar
 | `app.caller.agent_id` | `CallerAgentId` | The id of the registered agent |
 | `app.caller.tenant_id` | `CallerTenantId` | The tenant of the caller |
 
-The values are ids only. An MCP tool call can fail before its feature runs, so `McpCallTelemetry` also puts the caller tags on the span of the HTTP request of each tool call. The request log of `UseSerilogRequestLogging` runs outside the MediatR pipeline, so it does not have the caller properties. Use its trace id to find the feature slice span.
+The values are ids only. An MCP tool call can fail before its feature runs, so `McpCallTelemetry` also puts the caller tags on the span of the HTTP request of each tool call. The request log of `UseSerilogRequestLogging` runs outside the MediatR pipeline. `RequestCaller` gives it, and the HTTP span, the user of a signed-in request: `CallerSubject` (`app.caller.subject`) and the kind of session, `AuthSessionKind` (`app.auth_session.kind`: `web`, `native`, or `pat`). Thus a route outside MediatR, such as revoke-others, names its caller. A route that does not ask for a session, such as a logout, has no user. Use the trace id of a request log to find the feature slice span and its other caller tags.
 
 ## Domain event handler spans
 
