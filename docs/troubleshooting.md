@@ -22,6 +22,12 @@ In a process run, the folders are beside the database that `ConnectionStrings__a
 
    Each line has the status in `StatusCode` and the trace id in `@tr`. A problem response from the server has the same trace id in its `traceId` field, between the two dashes after `00`.
 
+   When a person sends the reference that the SPA shows with a server fault, that reference is the first 8 characters of the trace id. The Copy button gives the whole trace id. A search for the 8 characters finds the request:
+
+   ```bash
+   grep '"@tr":"<reference>' /data/logs/recall-*.jsonl
+   ```
+
 2. Find each log and each span of that trace.
 
    ```bash
