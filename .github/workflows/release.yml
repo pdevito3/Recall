@@ -58,3 +58,4 @@ jobs:
           push: true
           tags: ${{ steps.tags.outputs.tags }}
           labels: ${{ steps.tags.outputs.labels }}
+          build-args: VERSION=${{ steps.tags.outputs.version }}

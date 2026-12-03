@@ -1,10 +1,11 @@
 namespace Recall.Server.Resources.Extensions;
 
-using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Domain.ModelProviders;
+using Entrypoints.Http;
 using Entrypoints.Http.OpenApi;
+using Entrypoints.Spa;
 using FileTelemetry;
 using Jobs;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,12 +75,18 @@ public static class HostExtensions
             })
             .WithTracing(tracing =>
             {
+                // A self-hosted install has few requests, so each one keeps its trace. The default sampler follows the
+                // parent, so a proxy or a client that sends the flag 00 in traceparent would turn the trace off. The SDK
+                // ignores OTEL_TRACES_SAMPLER when the code sets a sampler, so an operator's sampler must win here.
+                if (string.IsNullOrWhiteSpace(builder.Configuration["OTEL_TRACES_SAMPLER"]))
+                    tracing.SetSampler(new AlwaysOnSampler());
+
                 tracing
                     .AddProcessor(new SpanTextCapProcessor())
                     .AddSource(Telemetry.Source.Name)
                     .AddSource(serviceName)
                     .AddBackWaveInstrumentation()
-                    .AddProcessor(new EmptyClaimSpanFilter())
+                    .AddProcessor(new QuietSpanFilter())
                     .AddAspNetCoreInstrumentation(opts =>
                     {
                         opts.Filter = ctx => !IsHealthProbe(ctx.Request.Path);
@@ -112,10 +119,7 @@ public static class HostExtensions
         {
             lc.ReadFrom.Configuration(builder.Configuration)
                 .ReadFrom.Services(services)
-                .Enrich.FromLogContext()
-                .Enrich.WithMachineName()
-                .Enrich.WithThreadId()
-                .Enrich.WithProperty("Application", builder.Environment.ApplicationName);
+                .Enrich.FromLogContext();
 
             lc.WriteTo.CappedText(to =>
             {
@@ -151,7 +155,7 @@ public static class HostExtensions
         Dictionary<string, object> attributes = new()
         {
             ["service.name"] = builder.Environment.ApplicationName,
-            ["service.version"] = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "1.0.0",
+            ["service.version"] = Telemetry.ServiceVersion,
             ["service.instance.id"] = Environment.MachineName,
             ["deployment.environment"] = builder.Environment.EnvironmentName,
             ["host.name"] = Environment.MachineName,
@@ -229,15 +233,14 @@ public static class HostExtensions
     public static bool IsHealthProbe(PathString path) =>
         path.StartsWithSegments(HealthEndpointPath) || path.StartsWithSegments(AlivenessEndpointPath);
 
-    /// <summary>
-    /// The request log level: Error for a failure, Verbose for a health probe, and Information for
-    /// all other requests. Verbose is below the minimum level, so a healthy probe writes no log.
-    /// </summary>
+    /// <summary>Verbose and Debug are below the minimum level, so a healthy probe, a page load, and each slice of a recording write no log.</summary>
     public static LogEventLevel RequestLogLevel(HttpContext httpContext, double _, Exception? exception) =>
         (exception, httpContext.Response.StatusCode) switch
         {
             (not null, _) or (_, > 499) => LogEventLevel.Error,
             _ when IsHealthProbe(httpContext.Request.Path) => LogEventLevel.Verbose,
+            (_, < 400) when SpaHosting.ServesFiles(httpContext.Request.Path) => LogEventLevel.Verbose,
+            (_, < 400) when httpContext.GetEndpoint()?.Metadata.GetMetadata<QuietRequestLog>() is not null => LogEventLevel.Debug,
             _ => LogEventLevel.Information,
         };
 

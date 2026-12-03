@@ -6,6 +6,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
 using Recall.FunctionalTests.Auth;
 using Recall.Server.Auth.Entities;
 using Recall.Server.Domain.Support;
@@ -30,6 +33,9 @@ public partial class SupportBundleTests
     }
 
     private static Task<AuthBrowser> OwnerAsync() => SignedInAsync(OwnerSubject);
+
+    private static object? ServiceVersionOf(AuthFlowFactory host) => host.Services.GetRequiredService<TracerProvider>().GetResource().Attributes
+        .Single(attribute => attribute.Key == "service.version").Value;
 
     private static Task<string> UserIdOfAsync(string subject) => Host.WithDatabaseAsync(database => database.Set<ExternalLogin>()
         .IgnoreQueryFilters()
@@ -123,7 +129,8 @@ public partial class SupportBundleTests
         entries.Keys.ShouldContain(name => name.StartsWith("logs/recall-", StringComparison.Ordinal));
         entries.Keys.ShouldContain(name => name.StartsWith("telemetry/traces-", StringComparison.Ordinal));
         entries.Keys.ShouldContain(name => name.StartsWith("telemetry/metrics-", StringComparison.Ordinal));
-        JsonDocument.Parse(entries["version.json"]).RootElement.GetProperty("Version").GetString().ShouldNotBeNullOrEmpty();
+        var version = JsonDocument.Parse(entries["version.json"]).RootElement.GetProperty("Version").GetString().ShouldNotBeNull();
+        version.ShouldBe(ServiceVersionOf(Host));
         var settings = JsonDocument.Parse(entries["settings.json"]).RootElement;
         settings.GetProperty("Auth:Providers:0:ClientSecret").GetString().ShouldBe(RedactedSettings.Hidden);
         settings.GetProperty("Auth:Providers:0:ClientId").GetString().ShouldBe(StubOidcProvider.ClientId);

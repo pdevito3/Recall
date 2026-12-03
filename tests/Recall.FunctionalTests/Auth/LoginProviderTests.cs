@@ -13,6 +13,8 @@ using Recall.Server.Domain.LoginProviders;
 using Recall.Server.Domain.LoginProviders.Features;
 using Recall.Server.Domain.Users;
 using Recall.Server.Resources.Entrypoints.Auth;
+using Recall.SharedTestHelpers.Utilities;
+using Serilog.Events;
 using Shouldly;
 
 /// <summary>The login providers that an Admin adds in the app. A row is install-wide, so the tests of this class run one at a time on hosts of their own.</summary>
@@ -136,6 +138,35 @@ public class LoginProviderTests
         callback.StatusCode.ShouldBe(HttpStatusCode.Redirect);
         person.SessionCookie.ShouldNotBeNull();
         (await person.UserOfSessionAsync()).ShouldBe(await browser.UserOfSessionAsync());
+    }
+
+    [Test]
+    public async Task a_failed_reload_after_an_add_writes_one_error_log_with_its_exception()
+    {
+        // Arrange
+        await ClearRowsAsync(Host);
+        var (browser, _) = await SignedInAdminAsync();
+        using var signedIn = browser;
+        var hold = PauseAtQuery.Before("auth.modes.rows", TimeSpan.FromMilliseconds(100));
+        Host.Pause = hold;
+
+        // Act
+        HttpResponseMessage added;
+        try
+        {
+            added = await SendAsync(browser, HttpMethod.Post, Providers, RowBody());
+        }
+        finally
+        {
+            Host.Pause = null;
+        }
+
+        // Assert
+        added.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        Host.Logs.All
+            .Where(line => line.Exception?.Message.Contains("auth.modes.rows", StringComparison.Ordinal) == true)
+            .Select(line => line.Level)
+            .ShouldBe([LogEventLevel.Error]);
     }
 
     [Test]

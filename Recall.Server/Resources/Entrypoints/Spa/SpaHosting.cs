@@ -14,7 +14,7 @@ public static class SpaHosting
         ["text/html", "text/css", "text/javascript", "application/javascript", "application/json", "image/svg+xml", "application/manifest+json"];
 
     private static readonly PathString[] ReservedPrefixes =
-        ["/api", "/auth", "/mcp", "/swagger", "/openapi", "/health", "/alive", "/.well-known", JobDashboard.Path];
+        ["/api", "/auth", "/mcp", "/swagger", "/openapi", "/health", "/alive", "/.well-known", JobDashboard.Path, JobMcp.Path];
 
     public const string ContentSecurityPolicy =
         "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; " +
@@ -104,6 +104,8 @@ public static class SpaHosting
         headers.XContentTypeOptions = "nosniff";
         headers["Referrer-Policy"] = "no-referrer";
     }
+
+    public static bool ServesFiles(PathString path) => !IsReserved(path);
 
     private static bool IsReserved(PathString path) => ReservedPrefixes.Any(prefix => path.StartsWithSegments(prefix));
 

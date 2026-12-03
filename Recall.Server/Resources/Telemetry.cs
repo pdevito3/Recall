@@ -3,6 +3,7 @@ namespace Recall.Server.Resources;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Metrics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using Recall.Server.Resources.Jobs;
 
@@ -26,10 +27,23 @@ public static class Telemetry
     public static readonly ActivitySource Source = new(ServiceName);
     public static readonly Meter Meter = new(ServiceName);
 
+    /// <summary>
+    /// The version of the build, as the image build gives it in <c>-p:Version</c>. The resource attribute
+    /// <c>service.version</c> and the <c>version.json</c> of a support bundle both read it, so they agree.
+    /// </summary>
+    public static string ServiceVersion { get; } =
+        typeof(Telemetry).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
+
     public static readonly Counter<long> Errors = Meter.CreateCounter<long>(
         "app.errors",
         unit: "{error}",
         description: "Number of errors encountered");
+
+    /// <summary>
+    /// The bucket bounds of <see cref="RequestDuration"/> in seconds, the ones of <c>http.server.request.duration</c>.
+    /// The SDK default bounds are for milliseconds, so they put each request in the first bucket.
+    /// </summary>
+    public static readonly IReadOnlyList<double> RequestDurationBuckets = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10];
 
     /// <summary>
     /// Duration of each MediatR request. <see cref="RequestTracingBehavior{TRequest,TResponse}"/> records
@@ -38,7 +52,9 @@ public static class Telemetry
     public static readonly Histogram<double> RequestDuration = Meter.CreateHistogram<double>(
         "app.request.duration",
         unit: "s",
-        description: "Duration of a feature slice request");
+        description: "Duration of a feature slice request",
+        tags: null,
+        advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = RequestDurationBuckets });
 
     /// <summary>
     /// Record an error on the current activity.

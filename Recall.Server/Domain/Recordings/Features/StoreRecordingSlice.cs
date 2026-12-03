@@ -63,7 +63,7 @@ public static class StoreRecordingSlice
             await WriteAndSaveOrRemoveLateFilesAsync(recording, RecordingFiles.Slice(recording, request.Index, sha256), content, cancellationToken);
 
             Activity.Current?.SetTag("app.recording.highest_slice", recording.HighestStoredSlice);
-            _logger.Here().Information("Stored slice {SliceIndex} of recording {RecordingId}", request.Index, recording.Id);
+            _logger.Here().Debug("Stored slice {SliceIndex} of recording {RecordingId}", request.Index, recording.Id);
             return new RecordingSliceDto
             {
                 Index = request.Index,
@@ -117,7 +117,7 @@ public sealed class StoreRecordingSliceEndpoint : IEndpoint
         .WithTags("Recordings")
         .MapToApiVersion(ApiVersions.V1)
         .RequireAuthorization()
-        .WithMetadata(new RequestSizeLimitAttribute(Recording.MaxSliceBytes))
+        .WithMetadata(new RequestSizeLimitAttribute(Recording.MaxSliceBytes), QuietRequestLog.Instance)
         .Accepts<byte[]>(BodyType)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status413PayloadTooLarge)

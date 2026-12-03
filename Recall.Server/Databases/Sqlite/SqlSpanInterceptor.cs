@@ -8,10 +8,15 @@ using Resources;
 
 /// <summary>
 /// Gives each command of EF its span. The SQLite provider makes none.
+/// <para>
+/// A tagged query has its name and its call site, so its SQL text adds bytes and no help. <see cref="KeepsQueryText"/> keeps the text only where a person needs it.
+/// </para>
 /// </summary>
 internal sealed class SqlSpanInterceptor : DbCommandInterceptor
 {
-    private readonly ConcurrentDictionary<Guid, Activity> _running = new();
+    public static readonly TimeSpan SlowCommand = TimeSpan.FromMilliseconds(100);
+
+    private readonly ConcurrentDictionary<Guid, Running> _running = new();
 
     public static SqlSpanInterceptor Instance { get; } = new();
 
@@ -66,40 +71,40 @@ internal sealed class SqlSpanInterceptor : DbCommandInterceptor
 
     public override int NonQueryExecuted(DbCommand command, CommandExecutedEventData eventData, int result)
     {
-        Stop(eventData.CommandId);
+        Stop(eventData);
         return result;
     }
 
     public override ValueTask<int> NonQueryExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
         int result, CancellationToken cancellationToken = default)
     {
-        Stop(eventData.CommandId);
+        Stop(eventData);
         return ValueTask.FromResult(result);
     }
 
     public override DbDataReader ReaderExecuted(DbCommand command, CommandExecutedEventData eventData, DbDataReader result)
     {
-        Stop(eventData.CommandId);
+        Stop(eventData);
         return result;
     }
 
     public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
         DbDataReader result, CancellationToken cancellationToken = default)
     {
-        Stop(eventData.CommandId);
+        Stop(eventData);
         return ValueTask.FromResult(result);
     }
 
     public override object? ScalarExecuted(DbCommand command, CommandExecutedEventData eventData, object? result)
     {
-        Stop(eventData.CommandId);
+        Stop(eventData);
         return result;
     }
 
     public override ValueTask<object?> ScalarExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
         object? result, CancellationToken cancellationToken = default)
     {
-        Stop(eventData.CommandId);
+        Stop(eventData);
         return ValueTask.FromResult(result);
     }
 
@@ -114,14 +119,17 @@ internal sealed class SqlSpanInterceptor : DbCommandInterceptor
     }
 
     public override void CommandCanceled(DbCommand command, CommandEndEventData eventData)
-        => Stop(eventData.CommandId);
+        => Stop(eventData);
 
     public override Task CommandCanceledAsync(DbCommand command, CommandEndEventData eventData,
         CancellationToken cancellationToken = default)
     {
-        Stop(eventData.CommandId);
+        Stop(eventData);
         return Task.CompletedTask;
     }
+
+    public static bool KeepsQueryText(bool named, bool failed, TimeSpan duration)
+        => !named || failed || duration >= SlowCommand;
 
     private void Start(DbCommand command, CommandEventData eventData)
     {
@@ -135,23 +143,32 @@ internal sealed class SqlSpanInterceptor : DbCommandInterceptor
             return;
 
         activity.SetTag("db.system.name", "sqlite");
-        activity.SetTag("db.query.text", command.CommandText);
-        QueryTagEnrichment.Enrich(activity, command.CommandText);
-        _running[eventData.CommandId] = activity;
+        var named = QueryTagEnrichment.Enrich(activity, command.CommandText);
+        _running[eventData.CommandId] = new Running(activity, command.CommandText, named);
     }
 
-    private void Stop(Guid commandId)
+    private void Stop(CommandEndEventData eventData)
     {
-        if (_running.TryRemove(commandId, out var activity))
-            activity.Dispose();
+        if (_running.TryRemove(eventData.CommandId, out var running))
+            running.End(failed: false, eventData.Duration);
     }
 
     private void Fail(CommandErrorEventData eventData)
     {
-        if (_running.TryRemove(eventData.CommandId, out var activity))
+        if (_running.TryRemove(eventData.CommandId, out var running))
         {
-            Telemetry.MarkFailed(activity, eventData.Exception);
-            activity.Dispose();
+            Telemetry.MarkFailed(running.Activity, eventData.Exception);
+            running.End(failed: true, eventData.Duration);
+        }
+    }
+
+    private sealed record Running(Activity Activity, string CommandText, bool Named)
+    {
+        public void End(bool failed, TimeSpan duration)
+        {
+            if (KeepsQueryText(Named, failed, duration))
+                Activity.SetTag("db.query.text", CommandText);
+            Activity.Dispose();
         }
     }
 }

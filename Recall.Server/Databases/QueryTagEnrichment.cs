@@ -12,11 +12,12 @@ internal static class QueryTagEnrichment
     /// Reads the query tags from <paramref name="commandText"/> and writes them onto
     /// <paramref name="activity"/>.
     /// </summary>
-    public static void Enrich(Activity activity, string? commandText)
+    /// <returns>True when the command has an operation name.</returns>
+    public static bool Enrich(Activity activity, string? commandText)
     {
         var metadata = QueryTagMetadata.Parse(commandText);
         if (metadata.OperationName is null)
-            return;
+            return false;
 
         activity.DisplayName = $"SQL: {metadata.OperationName}";
         activity.SetTag("db.operation.name", metadata.OperationName);
@@ -30,8 +31,7 @@ internal static class QueryTagEnrichment
         if (metadata.LineNumber is not null)
             activity.SetTag("code.line.number", metadata.LineNumber);
 
-        if (metadata is { FilePath: not null, LineNumber: not null })
-            activity.SetTag("app.db.call_site", $"{metadata.FilePath}:{metadata.LineNumber}");
+        return true;
     }
 
     /// <summary>

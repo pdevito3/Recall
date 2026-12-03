@@ -6,6 +6,7 @@ using Recall.Server.Databases;
 using Recall.Server.Databases.Sqlite;
 using Recall.Server.Resources;
 using Recall.Server.Resources.Entrypoints;
+using Recall.Server.Resources.Entrypoints.Auth;
 using Recall.Server.Resources.Entrypoints.Http.OpenApi;
 using Recall.Server.Resources.Entrypoints.Jobs;
 using Recall.Server.Resources.FileTelemetry;
@@ -77,6 +78,7 @@ try
         {
             diagnosticContext.Set("RequestHost", LogValue.Clean(httpContext.Request.Host.Value));
             diagnosticContext.Set("RequestScheme", httpContext.Request.Scheme);
+            RequestCaller.Enrich(diagnosticContext, httpContext);
         };
     });
 

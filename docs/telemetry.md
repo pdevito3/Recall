@@ -25,7 +25,7 @@ An MCP call also keeps some fields of the protocol, and a caller can put any tex
 | A tool name that does not exist | `gen_ai.tool.name` on the span of the HTTP request |
 | The `id` argument of `get_tenant` and `update_tenant` | `app.tenant_id` on the span of `GetTenant.Query` and `UpdateTenant.Command` |
 
-`SqlSpanInterceptor` makes a span for each SQL command of the Server, and it copies the SQL text into `db.query.text`. Thus a value from the caller must go to the database as a parameter, never as a literal in the SQL text. `CustomQueryKitConfiguration` sets `ParameterizeFilterValues`, so the SQL text of a list query has a parameter name in place of each filter value. The value of a QueryKit `CustomOperation` still goes into the SQL text as a literal.
+`SqlSpanInterceptor` makes a span for each SQL command of the Server. It copies the SQL text into `db.query.text` when a person needs the text: a query with no tag, a command that failed, and a command that ran 100 ms or longer. A tagged query that ran fast has its name and its call site, so its span has no text. Any command can be slow, so a value from the caller must go to the database as a parameter, never as a literal in the SQL text. `CustomQueryKitConfiguration` sets `ParameterizeFilterValues`, so the SQL text of a list query has a parameter name in place of each filter value. The value of a QueryKit `CustomOperation` still goes into the SQL text as a literal.
 
 The request spans of the server keep each query key in `url.query` and replace each value with `Redacted`, for example `?filters=Redacted&pageSize=Redacted`. The ASP.NET Core instrumentation does this by default, but Aspire turns it off in development. Thus `HostExtensions.cs` sets `url.query` again.
 
@@ -98,8 +98,8 @@ Use a stable dotted span name with no ids or data in it. `AddEvent` does nothing
 
 The custom metrics are on the `Recall.Server` meter:
 
-- `app.request.duration` - a histogram of the duration of each feature slice request, in seconds. `RequestTracingBehavior` records it. The tags are `app.request.name` (for example `GetUser.Query`) and, when the request throws, `error.type`.
-- `app.errors` - a counter of server errors. `RecordError` increments it with the `exception.type` tag. A client error (4xx) does not increment it.
+- `app.request.duration` - a histogram of the duration of each feature slice request, in seconds. `RequestTracingBehavior` records it. The tags are `app.request.name` (for example `GetUser.Query`) and, when the request throws, `error.type`. Its bucket bounds are those of `http.server.request.duration`, from 5 ms to 10 s (`Telemetry.RequestDurationBuckets`). The SDK default bounds are for milliseconds and put each request in the first bucket.
+- `app.errors` - a counter of server errors. `RecordError` increments it with the `exception.type` tag. A client error (4xx) and a cancelled request or job do not increment it.
 
 The host also collects these framework meters:
 
@@ -115,22 +115,26 @@ The BFF had three metrics of its own. The BFF kept each session and refreshed it
 | Removed metric | The signal now |
 |---|---|
 | `bff.sessions.started` | The log `Started web session {SessionId} for user {UserId}`, and the same log for a native session. `aspnetcore.authentication.sign_ins` does not count them, because the Server stores its own sessions. |
-| `bff.sessions.ended`, with a reason | The columns `revoked_at` and `revoked_reason` of the Auth session row. A refresh token that comes back gives the log `Ended session {SessionId} because an old refresh token came back`. No log marks a logout or an expiry. |
-| `bff.refresh.failures` | An Auth session keeps working when the identity provider is down, so a web session has no refresh that can fail. A failed native refresh shows as the request log of `POST /auth/token` with its 4xx status. |
+| `bff.sessions.ended`, with a reason | One log for each end, with the reason in `RevokeReason` and in the span tag `app.auth.end_reason`: `Ended session {SessionId}, reason {RevokeReason}` for a logout, `Ended the session of a refresh token, reason {RevokeReason}` for a logout with only the refresh token, and `Ended {SessionCount} other sessions of user {UserId}, reason {RevokeReason}` for revoke-others. A refresh token that comes back gives the Warning `Ended session {SessionId} because an old refresh token came back`. No log marks an expiry. The columns `revoked_at` and `revoked_reason` of the Auth session row keep each end. |
+| `bff.refresh.failures` | An Auth session keeps working when the identity provider is down, so a web session has no refresh that can fail. A refused native refresh writes `Refused a refresh, reason {RefreshRefusal}` and tags `app.auth.refresh_refusal`, with one of `unknown`, `expired`, `revoked`, or `replay`. |
 
 `aspnetcore.authentication.authenticate.duration` counts each check of a session, and its tag `aspnetcore.authentication.result` tells `success`, `failure`, or `none`.
 
 ## Resource attributes
 
-Traces, metrics, and logs share the same resource attributes: `service.name`, `service.version`, `service.instance.id`, `deployment.environment`, and `host.name`. Serilog exports logs with its own OTLP sink, not with the OpenTelemetry SDK. For this reason, `HostExtensions.ResourceAttributes` gives the one list to both. As a result, the dashboard shows one resource for all three signals.
+Traces, metrics, and logs share the same resource attributes: `service.name`, `service.version`, `service.instance.id`, `deployment.environment`, and `host.name`. `service.version` is `Telemetry.ServiceVersion`, the informational version of the build. The release workflow gives the tag to the image build (`--build-arg VERSION=1.4.2`), and a local image build gets `0.0.0-local`. The `version.json` of a support bundle has the same value. Serilog exports logs with its own OTLP sink, not with the OpenTelemetry SDK. For this reason, `HostExtensions.ResourceAttributes` gives the one list to both. As a result, the dashboard shows one resource for all three signals.
 
 The values in `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` win over the defaults in the code. Aspire sets `service.name` to the resource name (`server`) and `service.instance.id` to the replica id. The dashboard finds the telemetry of a resource by these two values. Thus `dotnet aspire otel traces server` finds the traces of the server. With no such variables, as in a deployment that does not set them, `service.name` is the application name, for example `Recall.Server`.
+
+## Sampling
+
+With no `OTEL_TRACES_SAMPLER`, the host sets `AlwaysOnSampler`, so it exports each span, also when a caller sends the flag 00 in `traceparent`. The default sampler of the SDK follows the parent, so a proxy could turn off the trace of a request. To sample, set `OTEL_TRACES_SAMPLER` (and `OTEL_TRACES_SAMPLER_ARG` for a ratio), for example `parentbased_traceidratio` and `0.1`. The SDK ignores the variable when the code sets a sampler, so the host sets one only when the variable is empty. A value that the SDK does not know, such as `alwayson`, gives the default sampler that follows the parent, and the SDK writes no log line about it.
 
 ## Feature slice spans
 
 `RequestTracingBehavior` wraps each MediatR request in a span. The span name is the feature class plus the request type, for example `GetUser.Query`. You do not have to add code to a new slice to get this span or the `app.request.duration` metric.
 
-The behavior tags an exception type as `error.type`. A client error does not mark the span as failed. A client error is an exception for which `DomainError.IsClientError` is true. These are the domain exceptions that each entrypoint maps to a client error, for example a 4xx response (see the error table in [backend.md](backend.md#error-responses)). All other exceptions mark the span with the `Error` status and increment `app.errors`.
+The behavior tags an exception type as `error.type`. A client error does not mark the span as failed. A client error is an exception for which `DomainError.IsClientError` is true. These are the domain exceptions that each entrypoint maps to a client error, for example a 4xx response (see the error table in [backend.md](backend.md#error-responses)). An `OperationCanceledException` after the token of the request ended is not a server error either. For an HTTP request, the caller left, and the HTTP span has 499. For a job, BackWave cancelled its token, for example at a shutdown, from the dashboard, or for a lost lease, and no span has 499. All other exceptions mark the span with the `Error` status and increment `app.errors`.
 
 ## Caller tags
 
@@ -144,7 +148,7 @@ The behavior tags an exception type as `error.type`. A client error does not mar
 | `app.caller.agent_id` | `CallerAgentId` | The id of the registered agent |
 | `app.caller.tenant_id` | `CallerTenantId` | The tenant of the caller |
 
-The values are ids only. An MCP tool call can fail before its feature runs, so `McpCallTelemetry` also puts the caller tags on the span of the HTTP request of each tool call. The request log of `UseSerilogRequestLogging` runs outside the MediatR pipeline, so it does not have the caller properties. Use its trace id to find the feature slice span.
+The values are ids only. An MCP tool call can fail before its feature runs, so `McpCallTelemetry` also puts the caller tags on the span of the HTTP request of each tool call. The request log of `UseSerilogRequestLogging` runs outside the MediatR pipeline. `RequestCaller` gives it, and the HTTP span, the user of a signed-in request: `CallerSubject` (`app.caller.subject`) and the kind of session, `AuthSessionKind` (`app.auth_session.kind`: `web`, `native`, or `pat`). Thus a route outside MediatR, such as revoke-others, names its caller. A route that does not ask for a session, such as a logout, has no user. Use the trace id of a request log to find the feature slice span and its other caller tags.
 
 ## Domain event handler spans
 
@@ -167,8 +171,9 @@ The SQL span then has these properties:
 - The name is `SQL: tenants.get_by_id`.
 - `db.operation.name` is the operation name.
 - `code.function`, `code.file.path`, and `code.line.number` give the C# call site.
+- `db.query.text` is there only when the command failed or ran 100 ms or longer (`SqlSpanInterceptor.SlowCommand`).
 
-Use a stable dotted name in the form `area.operation`. Never put an id or other data in the name. An untagged query keeps the default span name `sqlite.command`.
+Use a stable dotted name in the form `area.operation`. Never put an id or other data in the name. An untagged query keeps the default span name `sqlite.command` and always keeps its SQL text, because the text is the only thing that names it.
 
 `PagedList.CreateAsync` runs two queries on the tagged query that it gets: the count and the page. It tags the count query with `TagAsCountQuery`, which adds the `count` suffix to the name. Thus the count of `users.list` is `SQL: users.list.count`, and the page is `SQL: users.list`.
 
@@ -245,6 +250,15 @@ The console has no queue. A log call writes to standard output on the thread of 
 
 In each of these runs, the longest line of the log file stayed at 16,968 bytes. `HostExtensions.cs` sets the cap of the file and of the OTLP logs, so these settings do not change it.
 
+### Log properties and levels
+
+`ConfigureSerilog` in `HostExtensions.cs` is the one place that enriches a log, with `FromLogContext`. A log has no `ThreadId`, `MachineName`, `Application`, or `Environment`: these are the same on each line of an install, and the resource attributes (`host.name`, `service.name`, `deployment.environment`) give them once.
+
+`Serilog:MinimumLevel:Override` in `appsettings.json` keeps a category at `Warning` when its Information lines repeat the request log:
+
+- `ModelContextProtocol`: the MCP SDK logs each call and its time. The request log and the span of the call (`gen_ai.tool.name`) have the same facts.
+- `Recall.Server.Resources.Entrypoints.Auth.AppSessionHandler`: ASP.NET Core logs each challenge and each failed credential of the app session scheme. The request log gives the 401.
+
 ### Request logs
 
 `UseSerilogRequestLogging` writes one log for each request. `RequestLogLevel` sets its level:
@@ -252,7 +266,11 @@ In each of these runs, the longest line of the log file stayed at 16,968 bytes. 
 - An exception or a status code of 500 or more gives `Error`.
 - A health probe (`/health` or `/alive`) gives `Verbose`, so the default minimum level drops it.
 - A health probe that the caller leaves during a check gives `Verbose`. In the server, `CallerCancellationHealthCheck` ends each check with the cancellation, so the exception handler gives 499, not 503. A check that runs past its own timeout still reports `Unhealthy` at `Error`.
+- A call of an endpoint with the `QuietRequestLog` metadata, with a status under 400, gives `Debug`. The slice PUT of a recording has it, because a client sends a slice every few seconds. The handler logs each slice at `Debug` too, and the finish logs one line: `Finished the upload of recording {RecordingId}: {SliceCount} slices, {ByteLength} bytes`.
+- A file of the SPA, such as a script, a style, or the page shell, with a status under 400 gives `Verbose`. `SpaHosting.ServesFiles` names these paths: each path outside `/api`, `/auth`, `/mcp`, `/backwave`, `/backwave-mcp`, and the other paths that the server reserves. A missing file (404) or a failure keeps its log.
 - All other requests give `Information`.
+
+`QuietSpanFilter` uses the same rule for the spans: the request span of a file of the SPA with a status under 400 goes to no exporter. Thus a page load writes no log and no span, and the stream holds the calls of the app.
 
 ## Files
 
@@ -286,7 +304,7 @@ The [support bundle](troubleshooting.md#send-a-support-bundle) gives these files
 
 ## Background jobs
 
-`AddBackWaveInstrumentation` sends the spans and the metrics of BackWave to the same places. Each attempt of a job is a span named `process <queue>`, with the wire name of the job in `messaging.destination.template` and the job ID in `messaging.message.id`. The span of a poll that claimed no job goes to no exporter, so an idle server writes no span. See [background jobs](backend/background-jobs.md).
+`AddBackWaveInstrumentation` sends the spans and the metrics of BackWave to the same places. Each attempt of a job is a span named `process <queue>`, with the wire name of the job in `messaging.destination.template` and the job ID in `messaging.message.id`. `QuietSpanFilter` keeps the `receive` span of each poll from each exporter, also for a poll that claimed a job, because the `process` span carries the job. A poll that fails, for example on a fault of the database, keeps its span. Thus an idle server writes no span. See [background jobs](backend/background-jobs.md).
 
 ## Tests
 

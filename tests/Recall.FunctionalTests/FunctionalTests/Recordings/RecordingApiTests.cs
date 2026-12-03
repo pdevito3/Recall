@@ -1,5 +1,6 @@
 namespace Recall.FunctionalTests.FunctionalTests.Recordings;
 
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
@@ -17,6 +18,7 @@ using Recall.Server.Domain.Recordings.Transcription;
 using Recall.Server.Domain.Tenants;
 using Recall.Server.Resources.Jobs;
 using Recall.Server.Resources.Storage;
+using Serilog.Events;
 using Sessions;
 using Shouldly;
 using TestUtilities;
@@ -246,6 +248,39 @@ public class RecordingApiTests : TestBase
         finished.HighestStoredSlice.ShouldBe(1);
         finished.ByteLength.ShouldBe(RecordingScenario.WebmStart.Length + second.Length);
         RecordingScenario.StoredAudio(finished.Id, admin).ShouldBe([.. RecordingScenario.WebmStart, .. second]);
+    }
+
+    [Test]
+    public async Task an_upload_logs_its_slices_below_information_and_one_line_with_the_count_at_its_finish()
+    {
+        // Arrange
+        var (sessionId, _, _) = await SignedInWithSessionAsync();
+        var recording = await FactoryClient.AddRecordingAsync(sessionId);
+        var second = RecordingScenario.Bytes(5, 2);
+
+        // Act
+        await FactoryClient.PutSliceAsync(recording.Id, 0, RecordingScenario.WebmStart);
+        await FactoryClient.PutSliceAsync(recording.Id, 1, second);
+        (await FactoryClient.FinishAsync(recording.Id, 2, RecordingScenario.WebmStart.Length + second.Length)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Assert
+        var logs = TestingWebApplicationFactory.Instance.CapturedLogs;
+        IReadOnlyList<LogEvent> RequestLogs() => logs.Holding(recording.Id)
+            .Where(line => line.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal)).ToList();
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (RequestLogs().Count < 4 && DateTime.UtcNow < deadline)
+            await Task.Delay(50);
+        RequestLogs()
+            .Where(line => line.Properties["RequestPath"].ToString().Contains("/slices/", StringComparison.Ordinal))
+            .Select(line => line.Level)
+            .ShouldBe([LogEventLevel.Debug, LogEventLevel.Debug]);
+        logs.Holding(recording.Id)
+            .Where(line => line.Level >= LogEventLevel.Information && !line.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal))
+            .Select(line => line.RenderMessage(CultureInfo.InvariantCulture))
+            .ShouldContain($"Finished the upload of recording \"{recording.Id}\": 2 slices, {RecordingScenario.WebmStart.Length + second.Length} bytes");
+        logs.Holding(recording.Id)
+            .Where(line => line.MessageTemplate.Text.StartsWith("Stored slice", StringComparison.Ordinal) && line.Level >= LogEventLevel.Information)
+            .ShouldBeEmpty();
     }
 
     [Test]

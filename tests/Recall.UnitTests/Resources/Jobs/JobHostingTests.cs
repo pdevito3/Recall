@@ -1,6 +1,5 @@
 namespace Recall.UnitTests.Resources.Jobs;
 
-using System.Diagnostics;
 using BackWave.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -210,31 +209,5 @@ public class JobHostingTests
 
         // Assert
         text.ShouldContain(expected);
-    }
-
-    [Test]
-    [Arguments("BackWave", 0, false)]
-    [Arguments("BackWave", 1, true)]
-    [Arguments("Other", 0, true)]
-    public void a_span_of_an_empty_claim_goes_to_no_exporter(string sourceName, int claimedCount, bool recorded)
-    {
-        // Arrange
-        using var source = new ActivitySource(sourceName);
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = candidate => candidate.Name == sourceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-        };
-        ActivitySource.AddActivityListener(listener);
-        using var span = source.StartActivity("receive");
-        span.ShouldNotBeNull();
-        span.SetTag("backwave.claimed_count", claimedCount);
-        using var filter = new EmptyClaimSpanFilter();
-
-        // Act
-        filter.OnEnd(span);
-
-        // Assert
-        span.Recorded.ShouldBe(recorded);
     }
 }

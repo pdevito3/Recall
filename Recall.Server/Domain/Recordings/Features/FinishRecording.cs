@@ -56,7 +56,8 @@ public static class FinishRecording
             await RecordingWork.TryQueueTranscriptionAsync(dbContext, jobStore, recording, timeProvider, _logger);
 
             Activity.Current?.SetTag("app.recording.byte_length", recording.ByteLength);
-            _logger.Here().Information("Finished the upload of recording {RecordingId}", recording.Id);
+            _logger.Here().Information("Finished the upload of recording {RecordingId}: {SliceCount} slices, {ByteLength} bytes",
+                recording.Id, stored.Count, recording.ByteLength);
             return recording.ToDto(stored, modelStore.Status, jobHostStatus.TranscriptionIsStopped);
         }
     }

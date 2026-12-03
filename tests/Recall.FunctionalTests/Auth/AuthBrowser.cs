@@ -1,5 +1,6 @@
 namespace Recall.FunctionalTests.Auth;
 
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -27,6 +28,7 @@ public sealed partial class AuthBrowser(AuthFlowFactory host, bool tls = false) 
 {
     private readonly HttpClient _client = host.NewClient();
     private readonly Dictionary<string, (string Value, string Path)> _cookies = [];
+    private ActivityTraceId? _trace;
 
     public StubOidcProvider Provider => host.Provider;
 
@@ -44,6 +46,17 @@ public sealed partial class AuthBrowser(AuthFlowFactory host, bool tls = false) 
 
     public void Dispose() => _client.Dispose();
 
+    /// <summary>
+    /// Puts each next request in a new trace, and gives its id, so that a test can find the server logs of its act. The test server
+    /// does not take the trace of the test, so the request says it in <c>traceparent</c>.
+    /// </summary>
+    public ActivityTraceId StartTrace()
+    {
+        var trace = ActivityTraceId.CreateRandom();
+        _trace = trace;
+        return trace;
+    }
+
     public async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken = default)
     {
         var path = request.RequestUri!.IsAbsoluteUri ? request.RequestUri.AbsolutePath : request.RequestUri.OriginalString.Split('?')[0];
@@ -52,6 +65,8 @@ public sealed partial class AuthBrowser(AuthFlowFactory host, bool tls = false) 
             request.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", sent.Select(cookie => $"{cookie.Key}={cookie.Value.Value}")));
         if (tls)
             request.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
+        if (_trace is { } trace)
+            request.Headers.TryAddWithoutValidation("traceparent", $"00-{trace}-{ActivitySpanId.CreateRandom()}-01");
 
         var response = await _client.SendAsync(request, cancellationToken);
         if (response.Headers.TryGetValues("Set-Cookie", out var lines))

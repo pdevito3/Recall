@@ -1,5 +1,6 @@
 namespace Recall.Server.Resources.Entrypoints.Auth;
 
+using System.Diagnostics;
 using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
@@ -247,8 +248,23 @@ public static class AuthEndpoints
             return new TokenOutcome(null, "invalid_grant");
 
         var result = await store.RefreshAsync(token, retryKey, cancellationToken);
+        if (result.Pair is null)
+        {
+            var refusal = RefreshRefusalOf(result.Decision);
+            Activity.Current?.SetTag("app.auth.refresh_refusal", refusal);
+            Log.ForContext(typeof(AuthEndpoints)).Here().Information("Refused a refresh, reason {RefreshRefusal}", refusal);
+        }
         return new TokenOutcome(result.Pair, result.Pair is null ? "invalid_grant" : null);
     }
+
+    /// <summary>The reason of a refused refresh, from a fixed set: <c>unknown</c>, <c>expired</c>, <c>revoked</c>, or <c>replay</c>.</summary>
+    private static string RefreshRefusalOf(RefreshDecision? decision) => decision switch
+    {
+        RefreshDecision.Expired => "expired",
+        RefreshDecision.Revoked => "revoked",
+        RefreshDecision.Replay => "replay",
+        _ => "unknown",
+    };
 
     private static async Task<IResult> LogoutAsync(HttpContext http, SessionStore store, LoginModes modes, CancellationToken cancellationToken)
     {

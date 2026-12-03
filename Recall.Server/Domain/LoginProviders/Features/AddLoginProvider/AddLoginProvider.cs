@@ -50,16 +50,8 @@ public static class AddLoginProvider
             await dbContext.SaveChangesAsync(cancellationToken);
 
             // The save committed, so the list changes also when the caller goes away now (IDP-1).
-            try
-            {
-                await modes.ReloadAsync(CancellationToken.None);
-            }
-            // The row is saved, and the next save or the next start lists it. The caller gets a 500, so the Admin reloads the page.
-            catch (Exception exception)
-            {
-                _logger.Here().Error(exception, "Added login provider {LoginProviderId}, but the reload of the login modes failed, so the login page does not show the change yet", provider.Id);
-                throw;
-            }
+            // The row is saved, and the next save or the next start lists it. A failed reload gives the caller a 500, so the Admin reloads the page.
+            await modes.ReloadAsync(CancellationToken.None);
 
             _logger.Here().Information("Added login provider {LoginProviderId}", provider.Id);
             return provider.ToDto(modes.Environment, secrets);

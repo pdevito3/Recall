@@ -14,6 +14,15 @@ public class RequestLogLevelTests
     [Arguments("/api/v1/tenants", 200, LogEventLevel.Information)]
     [Arguments("/api/v1/tenants", 404, LogEventLevel.Information)]
     [Arguments("/api/v1/tenants", 500, LogEventLevel.Error)]
+    [Arguments("/", 200, LogEventLevel.Verbose)]
+    [Arguments("/sessions/ses_01", 200, LogEventLevel.Verbose)]
+    [Arguments("/assets/index-abc.js", 304, LogEventLevel.Verbose)]
+    [Arguments("/assets/missing.js", 404, LogEventLevel.Information)]
+    [Arguments("/assets/index-abc.js", 500, LogEventLevel.Error)]
+    [Arguments("/auth/me", 200, LogEventLevel.Information)]
+    [Arguments("/mcp", 200, LogEventLevel.Information)]
+    [Arguments("/backwave", 200, LogEventLevel.Information)]
+    [Arguments("/backwave-mcp", 200, LogEventLevel.Information)]
     public void level_depends_on_the_path_and_the_status(string path, int statusCode, LogEventLevel expected)
     {
         // Arrange

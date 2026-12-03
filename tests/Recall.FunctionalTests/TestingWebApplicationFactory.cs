@@ -82,6 +82,8 @@ public sealed class TestingWebApplicationFactory : WebApplicationFactory<Program
 
     public FailingSaves FailingSaves { get; } = new();
 
+    public SlowCommands SlowCommands { get; } = new();
+
     public StallingHealthCheck StallingHealthCheck { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -116,7 +118,7 @@ public sealed class TestingWebApplicationFactory : WebApplicationFactory<Program
                 .WithTracing(tracing => tracing.AddInMemoryExporter(ExportedActivities.ExporterTarget))
                 .WithMetrics(metrics => metrics.AddInMemoryExporter(ExportedMetrics.ExporterTarget));
             services.AddSingleton<ILogEventSink>(CapturedLogs);
-            services.ConfigureDbContext<AppDbContext>((_, options) => options.AddInterceptors(FailingSaves));
+            services.ConfigureDbContext<AppDbContext>((_, options) => options.AddInterceptors(FailingSaves, SlowCommands));
             services.AddHealthChecks().AddCheck("stalling", StallingHealthCheck);
         });
     }
