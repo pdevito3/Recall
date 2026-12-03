@@ -115,8 +115,8 @@ The BFF had three metrics of its own. The BFF kept each session and refreshed it
 | Removed metric | The signal now |
 |---|---|
 | `bff.sessions.started` | The log `Started web session {SessionId} for user {UserId}`, and the same log for a native session. `aspnetcore.authentication.sign_ins` does not count them, because the Server stores its own sessions. |
-| `bff.sessions.ended`, with a reason | The columns `revoked_at` and `revoked_reason` of the Auth session row. A refresh token that comes back gives the log `Ended session {SessionId} because an old refresh token came back`. No log marks a logout or an expiry. |
-| `bff.refresh.failures` | An Auth session keeps working when the identity provider is down, so a web session has no refresh that can fail. A failed native refresh shows as the request log of `POST /auth/token` with its 4xx status. |
+| `bff.sessions.ended`, with a reason | One log for each end, with the reason in `RevokeReason` and in the span tag `app.auth.end_reason`: `Ended session {SessionId}, reason {RevokeReason}` for a logout, `Ended the session of a refresh token, reason {RevokeReason}` for a logout with only the refresh token, and `Ended {SessionCount} other sessions of user {UserId}, reason {RevokeReason}` for revoke-others. A refresh token that comes back gives the Warning `Ended session {SessionId} because an old refresh token came back`. No log marks an expiry. The columns `revoked_at` and `revoked_reason` of the Auth session row keep each end. |
+| `bff.refresh.failures` | An Auth session keeps working when the identity provider is down, so a web session has no refresh that can fail. A refused native refresh writes `Refused a refresh, reason {RefreshRefusal}` and tags `app.auth.refresh_refusal`, with one of `unknown`, `expired`, `revoked`, or `replay`. |
 
 `aspnetcore.authentication.authenticate.duration` counts each check of a session, and its tag `aspnetcore.authentication.result` tells `success`, `failure`, or `none`.
 

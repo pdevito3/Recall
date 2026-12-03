@@ -1,5 +1,6 @@
 namespace Recall.Server.Auth;
 
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Databases;
 using Domain;
@@ -279,7 +280,8 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
                     return new RefreshResult(null, decision);
 
                 case RefreshDecision.Replay:
-                    await RevokeAsync(row.Id, RevokeReason.RefreshReplay);
+                    await EndAsync(row.Id, RevokeReason.RefreshReplay);
+                    Activity.Current?.SetTag("app.auth.end_reason", nameof(RevokeReason.RefreshReplay));
                     _logger.Here().Warning("Ended session {SessionId} because an old refresh token came back", row.Id);
                     return new RefreshResult(null, decision);
 
@@ -343,8 +345,16 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
     // and the session must still end. The limit of the writer line bounds the wait.
     public async Task RevokeAsync(string sessionId, RevokeReason reason)
     {
+        if (await EndAsync(sessionId, reason) == 0)
+            return;
+        Activity.Current?.SetTag("app.auth.end_reason", reason.ToString());
+        _logger.Here().Information("Ended session {SessionId}, reason {RevokeReason}", sessionId, reason);
+    }
+
+    private Task<int> EndAsync(string sessionId, RevokeReason reason)
+    {
         var now = timeProvider.GetUtcNow();
-        await dbContext.Set<AuthSession>()
+        return dbContext.Set<AuthSession>()
             .TagWithOperationCallSite("auth.sessions.revoke")
             .Where(s => s.Id == sessionId && s.RevokedAt == null)
             .ExecuteUpdateAsync(set => set
@@ -356,12 +366,16 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
     {
         var familyHash = TokenHash.Of(token.Family).Hex;
         var now = timeProvider.GetUtcNow();
-        await dbContext.Set<AuthSession>()
+        var ended = await dbContext.Set<AuthSession>()
             .TagWithOperationCallSite("auth.sessions.revoke_by_refresh")
             .Where(s => s.RefreshFamilyHash == familyHash && s.RevokedAt == null)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(s => s.RevokedAt, now)
                 .SetProperty(s => s.RevokedReason, RevokeReason.Logout), CancellationToken.None);
+        if (ended == 0)
+            return;
+        Activity.Current?.SetTag("app.auth.end_reason", nameof(RevokeReason.Logout));
+        _logger.Here().Information("Ended the session of a refresh token, reason {RevokeReason}", RevokeReason.Logout);
     }
 
     /// <summary>
@@ -397,12 +411,15 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
     public async Task RevokeOthersAsync(string userId, string keepSessionId)
     {
         var now = timeProvider.GetUtcNow();
-        await dbContext.Set<AuthSession>()
+        var ended = await dbContext.Set<AuthSession>()
             .TagWithOperationCallSite("auth.sessions.revoke_others")
             .Where(s => s.UserId == userId && s.Id != keepSessionId && s.RevokedAt == null)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(s => s.RevokedAt, now)
                 .SetProperty(s => s.RevokedReason, RevokeReason.RevokeOthers), CancellationToken.None);
+        Activity.Current?.SetTag("app.auth.end_reason", nameof(RevokeReason.RevokeOthers));
+        Activity.Current?.SetTag("app.auth.ended_count", ended);
+        _logger.Here().Information("Ended {SessionCount} other sessions of user {UserId}, reason {RevokeReason}", ended, userId, RevokeReason.RevokeOthers);
     }
 
     public async Task AddAttemptAsync(LoginAttempt attempt, CancellationToken cancellationToken)
