@@ -14,7 +14,7 @@ using Serilog.Core;
 using Serilog.Events;
 using Shouldly;
 
-[NotInParallel("static-logger")]
+[NotInParallel(TestConstraints.StaticLogger)]
 public class JobHostWatchTests
 {
     private const string Marker = "text of a person";
