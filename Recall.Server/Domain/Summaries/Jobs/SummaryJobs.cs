@@ -1,5 +1,6 @@
 namespace Recall.Server.Domain.Summaries.Jobs;
 
+using System.Diagnostics;
 using BackWave.Jobs;
 using Databases;
 using Features;
@@ -46,6 +47,8 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
     [Job(RunWireName, Queue = SummaryQueues.First)]
     public async Task RunSummaryAsync(string summaryId, string userId, string tenantId, string runId, JobContext context, CancellationToken cancellationToken)
     {
+        Activity.Current?.SetTag("app.summary_id", summaryId);
+        Activity.Current?.SetTag("app.summary_run_id", runId);
         var owner = new JournalOwner(userId, tenantId);
         await RunRequestedAsync(owner, summaryId, runId, context, cancellationToken);
         await SendAsync(owner, new EndSummaryRunsOfJob.Command(context.JobId), cancellationToken);
@@ -59,6 +62,7 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
     [Job(RefreshWireName, Queue = SummaryQueues.First)]
     public async Task RefreshSummariesAsync(string userId, string tenantId, JobContext context, CancellationToken cancellationToken)
     {
+        Activity.Current?.SetTag("app.user_id", userId);
         var owner = new JournalOwner(userId, tenantId);
         await RefreshAsync(owner, context, cancellationToken);
         await SendAsync(owner, new EndSummaryRunsOfJob.Command(context.JobId), cancellationToken);

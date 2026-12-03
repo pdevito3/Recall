@@ -1,6 +1,7 @@
 namespace Recall.Server.Resources.Jobs;
 
 using System.Data.Common;
+using System.Diagnostics;
 using BackWave;
 using BackWave.Storage;
 
@@ -18,11 +19,19 @@ public sealed class JobEnqueuer
 
     public async Task<Guid> EnqueueAsync<TJob>(TJob job, DateTimeOffset dueTime, CancellationToken cancellationToken = default)
         where TJob : notnull
-        => await _client.EnqueueAsync(job, dueTime, transaction: _transaction, cancellationToken: cancellationToken);
+        => Tagged(await _client.EnqueueAsync(job, dueTime, transaction: _transaction, cancellationToken: cancellationToken));
 
     public async Task<Guid> EnqueueOnAsync<TJob>(TJob job, DateTimeOffset dueTime, string queue, CancellationToken cancellationToken = default)
         where TJob : notnull
-        => await _client.EnqueueAsync(job, dueTime, queue, transaction: _transaction, cancellationToken: cancellationToken);
+        => Tagged(await _client.EnqueueAsync(job, dueTime, queue, transaction: _transaction, cancellationToken: cancellationToken));
+
+    // app.job_id on the request span equals messaging.message.id on the job span.
+    private static Guid Tagged(Guid jobId)
+    {
+        Activity.Current?.SetTag("app.job_id", jobId);
+        Telemetry.AddEvent([("app.job_id", jobId)], "job.enqueued");
+        return jobId;
+    }
 }
 
 /// <summary>

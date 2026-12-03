@@ -242,6 +242,26 @@ public class CleanupJobTests : TestBase
     }
 
     [Test]
+    public async Task the_start_names_its_run_and_its_job_and_the_job_names_its_session_and_run()
+    {
+        // Arrange
+        await using var scenario = await CleanupScenario.StartAsync(FactoryClient);
+
+        // Act
+        var started = await scenario.SessionWithRunningCleanupAsync(Words);
+        var runId = await CleanupScenario.RunIdOfAsync(started.Id);
+        using var trace = new OneTrace();
+        await scenario.RunJobAsync(started.Id);
+
+        // Assert
+        var start = ExportedSpans().Where(span => span.DisplayName == "StartCleanup.Command" && span.GetTagItem("app.session_id") as string == started.Id).ShouldHaveSingleItem();
+        start.GetTagItem("app.cleanup_run_id").ShouldBe(runId);
+        start.GetTagItem("app.job_id").ShouldBe((await JobsOfAsync(started.Id)).ShouldHaveSingleItem().JobId);
+        trace.Root.GetTagItem("app.session_id").ShouldBe(started.Id);
+        trace.Root.GetTagItem("app.cleanup_run_id").ShouldBe(runId);
+    }
+
+    [Test]
     public async Task a_good_run_logs_no_warning_and_counts_a_completed_outcome()
     {
         // Arrange

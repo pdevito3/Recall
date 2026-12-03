@@ -250,6 +250,27 @@ public class SummaryJobTests : TestBase
     }
 
     [Test]
+    public async Task the_start_names_its_run_and_its_job_and_the_job_names_its_summary_and_run()
+    {
+        // Arrange
+        await using var scenario = await CleanupScenario.StartAsync(FactoryClient);
+        await FactoryClient.SessionOnAsync(Monday, "some words");
+
+        // Act
+        var opened = await FactoryClient.OpenAsync(SummaryPeriod.Day, Monday);
+        var row = await SummaryScenario.RowAsync(opened.Id!);
+        using var trace = new OneTrace();
+        await SummaryScenario.RunAsync(opened.Id!);
+
+        // Assert
+        var start = ExportedSpans().Where(span => span.DisplayName == "GenerateSummary.Command" && span.GetTagItem("app.summary_id") as string == opened.Id).ShouldHaveSingleItem();
+        start.GetTagItem("app.summary_run_id").ShouldBe(row.RunId);
+        start.GetTagItem("app.job_id").ShouldBeOfType<Guid>();
+        trace.Root.GetTagItem("app.summary_id").ShouldBe(opened.Id);
+        trace.Root.GetTagItem("app.summary_run_id").ShouldBe(row.RunId);
+    }
+
+    [Test]
     public async Task a_failed_run_logs_a_warning_with_the_kind_and_the_status_and_counts_the_outcome()
     {
         // Arrange
