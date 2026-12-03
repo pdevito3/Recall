@@ -99,7 +99,7 @@ Use a stable dotted span name with no ids or data in it. `AddEvent` does nothing
 The custom metrics are on the `Recall.Server` meter:
 
 - `app.request.duration` - a histogram of the duration of each feature slice request, in seconds. `RequestTracingBehavior` records it. The tags are `app.request.name` (for example `GetUser.Query`) and, when the request throws, `error.type`.
-- `app.errors` - a counter of server errors. `RecordError` increments it with the `exception.type` tag. A client error (4xx) does not increment it.
+- `app.errors` - a counter of server errors. `RecordError` increments it with the `exception.type` tag. A client error (4xx) and a cancelled request or job do not increment it.
 
 The host also collects these framework meters:
 
@@ -130,7 +130,7 @@ The values in `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` win over the de
 
 `RequestTracingBehavior` wraps each MediatR request in a span. The span name is the feature class plus the request type, for example `GetUser.Query`. You do not have to add code to a new slice to get this span or the `app.request.duration` metric.
 
-The behavior tags an exception type as `error.type`. A client error does not mark the span as failed. A client error is an exception for which `DomainError.IsClientError` is true. These are the domain exceptions that each entrypoint maps to a client error, for example a 4xx response (see the error table in [backend.md](backend.md#error-responses)). All other exceptions mark the span with the `Error` status and increment `app.errors`.
+The behavior tags an exception type as `error.type`. A client error does not mark the span as failed. A client error is an exception for which `DomainError.IsClientError` is true. These are the domain exceptions that each entrypoint maps to a client error, for example a 4xx response (see the error table in [backend.md](backend.md#error-responses)). An `OperationCanceledException` after the token of the request ended is not a server error either. For an HTTP request, the caller left, and the HTTP span has 499. For a job, BackWave cancelled its token, for example at a shutdown, from the dashboard, or for a lost lease, and no span has 499. All other exceptions mark the span with the `Error` status and increment `app.errors`.
 
 ## Caller tags
 
