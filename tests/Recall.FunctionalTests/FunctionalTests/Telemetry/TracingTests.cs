@@ -5,7 +5,10 @@ using System.Net;
 using Recall.Server.Domain.Tenants.Dtos;
 using Recall.Server.Domain.Tenants.Features;
 using Recall.SharedTestHelpers.EntityGraphs;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Recall.Server.Databases;
+using Recall.Server.Databases.Sqlite;
 using Serilog.Events;
 using Shouldly;
 using TestUtilities;
@@ -86,9 +89,19 @@ public class TracingTests : TestBase
         // Arrange
         var value = $"probe{Guid.NewGuid():N}";
         using var parent = Telemetry.Source.StartActivity("test.parent").ShouldNotBeNull();
+        // Only a slow query keeps its SQL text, so the test makes the list slow
+        var slowCommands = TestingWebApplicationFactory.Instance.SlowCommands;
+        slowCommands.Arm(parent.TraceId);
 
         // Act
-        await SendAsync(new GetTenantList.Query(new TenantParametersDto { Filters = filter.Replace("VALUE", value, StringComparison.Ordinal) }));
+        try
+        {
+            await SendAsync(new GetTenantList.Query(new TenantParametersDto { Filters = filter.Replace("VALUE", value, StringComparison.Ordinal) }));
+        }
+        finally
+        {
+            slowCommands.Disarm(parent.TraceId);
+        }
         parent.Stop();
 
         // Assert
@@ -123,6 +136,76 @@ public class TracingTests : TestBase
         query.GetTagItem("code.function").ShouldBe("Handle");
         (query.GetTagItem("code.file.path") as string).ShouldNotBeNull().ShouldEndWith("GetTenant.cs");
         query.GetTagItem("code.line.number").ShouldNotBeNull();
+        query.GetTagItem("app.db.call_site").ShouldBeNull();
+    }
+
+    [Test]
+    public async Task a_fast_tagged_query_keeps_no_sql_text()
+    {
+        // Arrange
+        TestGraph.Start(out _).AddTenant(out var tenant);
+        await AddAsync(tenant);
+        using var parent = Telemetry.Source.StartActivity("test.parent").ShouldNotBeNull();
+
+        // Act
+        await SendAsync(new GetTenant.Query(tenant.Id));
+        parent.Stop();
+
+        // Assert
+        var query = ExportedSpans()
+            .Where(a => a.TraceId == parent.TraceId && a.DisplayName == "SQL: tenants.get_by_id")
+            .ShouldHaveSingleItem();
+        if (query.Duration < SqlSpanInterceptor.SlowCommand)
+            query.GetTagItem("db.query.text").ShouldBeNull();
+    }
+
+    [Test]
+    public async Task a_slow_tagged_query_keeps_its_sql_text()
+    {
+        // Arrange
+        TestGraph.Start(out _).AddTenant(out var tenant);
+        await AddAsync(tenant);
+        using var parent = Telemetry.Source.StartActivity("test.parent").ShouldNotBeNull();
+        var slowCommands = TestingWebApplicationFactory.Instance.SlowCommands;
+        slowCommands.Arm(parent.TraceId);
+
+        // Act
+        try
+        {
+            await SendAsync(new GetTenant.Query(tenant.Id));
+        }
+        finally
+        {
+            slowCommands.Disarm(parent.TraceId);
+        }
+        parent.Stop();
+
+        // Assert
+        var query = ExportedSpans()
+            .Where(a => a.TraceId == parent.TraceId && a.DisplayName == "SQL: tenants.get_by_id")
+            .ShouldHaveSingleItem();
+        (query.GetTagItem("db.query.text") as string).ShouldNotBeNull().ShouldContain("tenants.get_by_id");
+    }
+
+    [Test]
+    public async Task a_failed_tagged_command_keeps_its_sql_text()
+    {
+        // Arrange
+        using var parent = Telemetry.Source.StartActivity("test.parent").ShouldNotBeNull();
+
+        // Act
+        await Should.ThrowAsync<SqliteException>(() => ExecuteDbContextAsync(db => db.Tenants
+            .FromSqlRaw("SELECT * FROM no_such_table")
+            .TagWithOperationCallSite("tests.failed_command")
+            .ToListAsync()));
+        parent.Stop();
+
+        // Assert
+        var command = ExportedSpans()
+            .Where(a => a.TraceId == parent.TraceId && a.DisplayName == "SQL: tests.failed_command")
+            .ShouldHaveSingleItem();
+        command.Status.ShouldBe(ActivityStatusCode.Error);
+        (command.GetTagItem("db.query.text") as string).ShouldNotBeNull().ShouldContain("no_such_table");
     }
 
     [Test]
@@ -182,7 +265,7 @@ public class TracingTests : TestBase
         var query = ExportedSpans().Where(a =>
             IsSqlSpan(a) && a.ParentSpanId == parent.SpanId).ShouldHaveSingleItem();
         query.DisplayName.ShouldNotStartWith("SQL: ");
-        query.GetTagItem("app.db.call_site").ShouldBeNull();
+        (query.GetTagItem("db.query.text") as string).ShouldNotBeNull().ShouldContain("SELECT COUNT(*)");
     }
 
     [Test]

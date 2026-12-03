@@ -25,7 +25,7 @@ An MCP call also keeps some fields of the protocol, and a caller can put any tex
 | A tool name that does not exist | `gen_ai.tool.name` on the span of the HTTP request |
 | The `id` argument of `get_tenant` and `update_tenant` | `app.tenant_id` on the span of `GetTenant.Query` and `UpdateTenant.Command` |
 
-`SqlSpanInterceptor` makes a span for each SQL command of the Server, and it copies the SQL text into `db.query.text`. Thus a value from the caller must go to the database as a parameter, never as a literal in the SQL text. `CustomQueryKitConfiguration` sets `ParameterizeFilterValues`, so the SQL text of a list query has a parameter name in place of each filter value. The value of a QueryKit `CustomOperation` still goes into the SQL text as a literal.
+`SqlSpanInterceptor` makes a span for each SQL command of the Server. It copies the SQL text into `db.query.text` when a person needs the text: a query with no tag, a command that failed, and a command that ran 100 ms or longer. A tagged query that ran fast has its name and its call site, so its span has no text. Any command can be slow, so a value from the caller must go to the database as a parameter, never as a literal in the SQL text. `CustomQueryKitConfiguration` sets `ParameterizeFilterValues`, so the SQL text of a list query has a parameter name in place of each filter value. The value of a QueryKit `CustomOperation` still goes into the SQL text as a literal.
 
 The request spans of the server keep each query key in `url.query` and replace each value with `Redacted`, for example `?filters=Redacted&pageSize=Redacted`. The ASP.NET Core instrumentation does this by default, but Aspire turns it off in development. Thus `HostExtensions.cs` sets `url.query` again.
 
@@ -167,8 +167,9 @@ The SQL span then has these properties:
 - The name is `SQL: tenants.get_by_id`.
 - `db.operation.name` is the operation name.
 - `code.function`, `code.file.path`, and `code.line.number` give the C# call site.
+- `db.query.text` is there only when the command failed or ran 100 ms or longer (`SqlSpanInterceptor.SlowCommand`).
 
-Use a stable dotted name in the form `area.operation`. Never put an id or other data in the name. An untagged query keeps the default span name `sqlite.command`.
+Use a stable dotted name in the form `area.operation`. Never put an id or other data in the name. An untagged query keeps the default span name `sqlite.command` and always keeps its SQL text, because the text is the only thing that names it.
 
 `PagedList.CreateAsync` runs two queries on the tagged query that it gets: the count and the page. It tags the count query with `TagAsCountQuery`, which adds the `count` suffix to the name. Thus the count of `users.list` is `SQL: users.list.count`, and the page is `SQL: users.list`.
 
