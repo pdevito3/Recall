@@ -98,7 +98,7 @@ Use a stable dotted span name with no ids or data in it. `AddEvent` does nothing
 
 The custom metrics are on the `Recall.Server` meter:
 
-- `app.request.duration` - a histogram of the duration of each feature slice request, in seconds. `RequestTracingBehavior` records it. The tags are `app.request.name` (for example `GetUser.Query`) and, when the request throws, `error.type`.
+- `app.request.duration` - a histogram of the duration of each feature slice request, in seconds. `RequestTracingBehavior` records it. The tags are `app.request.name` (for example `GetUser.Query`) and, when the request throws, `error.type`. Its bucket bounds are those of `http.server.request.duration`, from 5 ms to 10 s (`Telemetry.RequestDurationBuckets`). The SDK default bounds are for milliseconds and put each request in the first bucket.
 - `app.errors` - a counter of server errors. `RecordError` increments it with the `exception.type` tag. A client error (4xx) and a cancelled request or job do not increment it.
 
 The host also collects these framework meters:
