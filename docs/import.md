@@ -135,7 +135,7 @@ The zone of an entry is its own `timeZone`, else the zone of the batch. The agen
 
 ### Raw is Markdown
 
-The agent sends the words of the source with no change: no fixes, no summary, no new words. Raw keeps the line breaks, lists, and emphasis of the source. It leaves out the structure of the source, such as the title and the properties of a page, a date title, and a divider. The accept turns the Markdown into the text of the Session and keeps each word. A later Cleanup writes Cleaned and never changes Raw.
+The agent sends the words of the source with no change: no fixes, no summary, no new words. Raw keeps the line breaks, lists, and emphasis of the source. It leaves out the structure of the source: the title of a page, a date title, and a divider. The location of a page gives the zone, its tags give Topics, and a mood property gives Moods. For another property of a page, the agent asks you whether to keep it. The accept turns the Markdown into the text of the Session and keeps each word. A later Cleanup writes Cleaned and never changes Raw.
 
 ### The limits of a call
 
