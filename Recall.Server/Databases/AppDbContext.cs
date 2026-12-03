@@ -8,6 +8,7 @@ using Domain.Agents;
 using Domain.AuditEntries;
 using Domain.Corrections;
 using Domain.ImportBatches;
+using Domain.LifeDetails;
 using Domain.People;
 using Domain.Recordings;
 using Domain.Sessions;
@@ -60,6 +61,8 @@ public class AppDbContext(
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
     public DbSet<ImportEntry> ImportEntries => Set<ImportEntry>();
     public DbSet<ImportDay> ImportDays => Set<ImportDay>();
+    public DbSet<LifeDetail> LifeDetails => Set<LifeDetail>();
+    public DbSet<LifeDetailProposal> LifeDetailProposals => Set<LifeDetailProposal>();
     // new-feature:db-sets
     #endregion
 

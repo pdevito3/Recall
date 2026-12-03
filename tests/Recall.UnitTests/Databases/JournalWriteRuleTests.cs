@@ -27,7 +27,7 @@ public class JournalWriteRuleTests
         // Assert
         journal.ShouldBe(
         [
-            "CleanedRevision", "Correction", "ImportBatch", "ImportDay", "ImportEntry", "Person", "RawRevision", "Recording",
+            "CleanedRevision", "Correction", "ImportBatch", "ImportDay", "ImportEntry", "LifeDetail", "LifeDetailProposal", "Person", "RawRevision", "Recording",
             "RecordingSlice", "Session", "Summary", "SyncChange", "UserSetting",
         ], ignoreOrder: true);
     }

@@ -13,7 +13,11 @@ public enum SweepCall
 public sealed record SweepTarget(string Key, string Label, bool NamesARecord);
 
 /// <param name="Anonymous">A call with no user does not get the code of a missing token.</param>
-public sealed record Open(string Reason, bool Anonymous = false, bool OwnerOnly = false);
+/// <param name="RefusedPastTheCheck">
+/// A code that a member also gets after the access check passed, such as the 422 of a route that calls a model provider
+/// that the sweep cannot reach.
+/// </param>
+public sealed record Open(string Reason, bool Anonymous = false, bool OwnerOnly = false, string? RefusedPastTheCheck = null);
 
 public sealed record Outcome(string Code, string Detail);
 
@@ -82,9 +86,9 @@ public static class AccessRules
             SweepCall.MemberWithOwnTenantIds when entry is { OwnerOnly: true } && target.NamesARecord
                 => (code => code == codes.NotFound, $"{codes.NotFound}, because the record has another owner"),
             SweepCall.MemberWithOwnTenantIds when entry is not null
-                => (codes.IsSuccess, "a success, because it is on the allow list"),
+                => (code => codes.IsSuccess(code) || code == entry.RefusedPastTheCheck, "a success, because it is on the allow list"),
             SweepCall.MemberWithUnknownIds when entry is not null
-                => (code => codes.IsSuccess(code) || code == codes.NotFound,
+                => (code => codes.IsSuccess(code) || code == codes.NotFound || code == entry.RefusedPastTheCheck,
                     $"a success or {codes.NotFound}, because it is on the allow list"),
             SweepCall.MemberWithOwnTenantIds or SweepCall.MemberWithUnknownIds
                 => (code => code == codes.Forbidden, codes.Forbidden),

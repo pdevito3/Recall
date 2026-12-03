@@ -10,6 +10,7 @@ using Recall.Server.Auth;
 using Recall.Server.Auth.Entities;
 using Recall.Server.Domain;
 using Recall.Server.Domain.Corrections;
+using Recall.Server.Domain.LifeDetails;
 using Recall.Server.Domain.ImportBatches;
 using Recall.Server.Domain.ModelProviders;
 using Recall.Server.Domain.People;
@@ -87,6 +88,15 @@ public class EndpointAccessSweepTests : TestBase
         ["GetCorrectionList"] = new(JournalOfEachMember, OwnerOnly: true),
         ["UpdateCorrection"] = new(JournalOfEachMember, OwnerOnly: true),
         ["DeleteCorrection"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["GetLifeDetails"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["GetLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["AddLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["UpdateLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["DeleteLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
+        // The sweep connects a model provider with no key at a closed port, so the call refuses past the access check.
+        ["ProposeLifeDetailUpdate"] = new(JournalOfEachMember, OwnerOnly: true, RefusedPastTheCheck: "422"),
+        ["AcceptLifeDetailProposal"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["RejectLifeDetailProposal"] = new(JournalOfEachMember, OwnerOnly: true),
         ["GetUserSetting"] = new(JournalOfEachMember, OwnerOnly: true),
         ["ChangeUserSetting"] = new(JournalOfEachMember, OwnerOnly: true),
         ["ReportDeviceTimeZone"] = new(JournalOfEachMember, OwnerOnly: true),
@@ -451,6 +461,10 @@ public class EndpointAccessSweepTests : TestBase
             return db.SaveChangesAsync();
         });
         await InsertAsync(SettingThatLetsANativeSessionAccept(tenant.Id, admin.Id));
+        var lifeDetail = LifeDetail.Create(tenant.Id, admin.Id, LifeDetailText.Of("Sweep fact", "text"), 0);
+        var lifeDetailProposal = LifeDetailProposal.Create(tenant.Id, admin.Id, new ProposedChange.Add(LifeDetailText.Of("Sweep proposal", "text")), null);
+        await InsertAsync(lifeDetail);
+        await InsertAsync(lifeDetailProposal);
         // new-feature:sweep-inserts
 
         var idsByKind = new Dictionary<string, string>
@@ -467,6 +481,8 @@ public class EndpointAccessSweepTests : TestBase
             ["personal-access-tokens"] = token.Id,
             ["login-providers"] = loginProvider.Id,
             ["import-batches"] = batch.Id,
+            ["life-details"] = lifeDetail.Id,
+            ["life-detail-proposals"] = lifeDetailProposal.Id,
             // new-feature:sweep-ids
         };
         return new TenantRecords(member, admin, new RecordIds(idsByKind, otherUser.Identifier));

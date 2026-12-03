@@ -90,6 +90,8 @@ For a new rule, add a field such as `RootLock.Clinic` with the area name, and ob
 4. Take one `RootLock` in a command. `RootLock` throws when the request already holds a lock. A second lock would wait for itself behind the next waiter, and two locks in a different order can deadlock. The one exception is `RootLock.Install` inside `RootLock.Tenant`, which `LastTenant.RunWithLocksAsync` takes. Nothing else takes `RootLock.Install`, and `RootLock` throws on the other order.
 5. Write a race test that waits with `PauseAtQuery.WaitUntilBlockedAsync` until the rival waits on the lock, with `RootLock.HasWaiter`. See `TenantDeleteRaceTests.cs`.
 
+`RootLock.LifeDetails` is such a rule, keyed by the User ID. A User keeps at most 100 Life details (LD-3), and the rule is between two adds, so `AddLifeDetail` and the accept of an `Add` proposal in `AcceptLifeDetailProposal` each take the exclusive lock, count, and save in the work. See `LifeDetailRaceTests.cs`.
+
 `RootLock` does these steps for you:
 
 - Requests get the lock in the order they ask, so a stream of shared holders cannot starve an exclusive request. A canceled wait leaves the queue, and the requests behind it continue.

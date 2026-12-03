@@ -7,6 +7,7 @@ using Recall.Server.Domain.Agents;
 using Recall.Server.Domain.AuditEntries;
 using Recall.Server.Domain.Corrections;
 using Recall.Server.Domain.ImportBatches;
+using Recall.Server.Domain.LifeDetails;
 using Recall.Server.Domain.LoginProviders;
 using Recall.Server.Domain.ModelProviders;
 using Recall.Server.Domain.People;
@@ -98,6 +99,8 @@ public class StringColumnLengthTests
         ["import_entries.client_session_id"] = new("clientSessionId", Text, v => Session.CheckClientSessionId(v)),
         ["import_entries.raw"] = new("raw", TextWithOne, v => ImportAgentLayer.Of("2024-03-31", 0, null, null, v, [], []), MessageNamesTheLimit: false),
         ["import_entries.review_words"] = new("words", DocumentWithOneWord, v => ImportReview.Of(false, v, null), MessageNamesTheLimit: false),
+        ["life_details.text"] = new("text", Text, v => LifeDetail.Create("ten_1", "usr_1", LifeDetailText.Of(v, "text"), 0)),
+        ["life_detail_proposals.text"] = new("text", Text, v => LifeDetailProposal.Create("ten_1", "usr_1", new ProposedChange.Add(LifeDetailText.Of(v, "text")), null)),
         // new-feature:caller-columns
     };
 
@@ -134,6 +137,7 @@ public class StringColumnLengthTests
             .Concat(TimeZoneNames.Links.Select(link => link.Name)).Concat(TimeZoneNames.Zones).ToList(),
         ["import_entries.time_zone"] = TimeZoneInfo.GetSystemTimeZones().Where(zone => zone.HasIanaId).Select(zone => zone.Id)
             .Concat(TimeZoneNames.Links.Select(link => link.Name)).Concat(TimeZoneNames.Zones).ToList(),
+        ["life_detail_proposals.kind"] = Enum.GetNames<LifeDetailProposalKind>(),
         // new-feature:fixed-option-columns
     };
 

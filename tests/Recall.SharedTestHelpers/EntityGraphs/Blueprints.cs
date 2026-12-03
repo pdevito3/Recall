@@ -4,6 +4,7 @@ using Bogus;
 using Recall.Server.Domain.Agents;
 using Recall.Server.Domain.Agents.Models;
 using Recall.Server.Domain.Corrections;
+using Recall.Server.Domain.LifeDetails;
 using Recall.Server.Domain.Sessions;
 using Recall.Server.Domain.Tenants;
 using Recall.Server.Domain.Tenants.Models;
@@ -103,4 +104,10 @@ public static class Blueprints
             (user, input, _) => Server.Domain.Corrections.Correction.Create(user.TenantId, user.Id, input.CanonicalTerm!, input.Mishearings!, false))
         .Derive(i => i.CanonicalTerm, (_, _) => Faker.Lorem.Word())
         .Derive(i => i.Mishearings, (_, _) => []);
+
+    public static readonly ChildInputBlueprint<TestSeed, User, LifeDetailInput, LifeDetail> LifeDetail = Blueprint
+        .ChildFromInput<TestSeed, User, LifeDetailInput, LifeDetail>(
+            () => new(),
+            (user, input, _) => Server.Domain.LifeDetails.LifeDetail.Create(user.TenantId, user.Id, LifeDetailText.Of(input.Text, "text"), 0))
+        .Derive(i => i.Text, (_, _) => Faker.Lorem.Sentence());
 }

@@ -957,6 +957,135 @@ namespace Recall.Server.Databases.Migrations
                     b.ToTable("import_entries", (string)null);
                 });
 
+            modelBuilder.Entity("Recall.Server.Domain.LifeDetails.LifeDetail", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id")
+                        .UseCollation("BINARY");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("LastModifiedOn")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_modified_on");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id")
+                        .UseCollation("BINARY");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("text");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id")
+                        .UseCollation("BINARY");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_life_details");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_life_details_tenant_id");
+
+                    b.HasIndex("UserId", "Id")
+                        .HasDatabaseName("ix_life_details_user_id_id");
+
+                    b.ToTable("life_details", (string)null);
+                });
+
+            modelBuilder.Entity("Recall.Server.Domain.LifeDetails.LifeDetailProposal", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id")
+                        .UseCollation("BINARY");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LastModifiedOn")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_modified_on");
+
+                    b.Property<string>("SourceSessionId")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_session_id")
+                        .UseCollation("BINARY");
+
+                    b.Property<string>("TargetId")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("target_id")
+                        .UseCollation("BINARY");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tenant_id")
+                        .UseCollation("BINARY");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("text");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id")
+                        .UseCollation("BINARY");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_life_detail_proposals");
+
+                    b.HasIndex("SourceSessionId")
+                        .HasDatabaseName("ix_life_detail_proposals_source_session_id");
+
+                    b.HasIndex("TargetId")
+                        .HasDatabaseName("ix_life_detail_proposals_target_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_life_detail_proposals_tenant_id");
+
+                    b.HasIndex("UserId", "Id")
+                        .HasDatabaseName("ix_life_detail_proposals_user_id_id");
+
+                    b.ToTable("life_detail_proposals", (string)null);
+                });
+
             modelBuilder.Entity("Recall.Server.Domain.LoginProviders.LoginProvider", b =>
                 {
                     b.Property<string>("Id")
@@ -2288,6 +2417,52 @@ namespace Recall.Server.Databases.Migrations
                         .HasConstraintName("fk_import_entries_users_user_id");
 
                     b.Navigation("Batch");
+                });
+
+            modelBuilder.Entity("Recall.Server.Domain.LifeDetails.LifeDetail", b =>
+                {
+                    b.HasOne("Recall.Server.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_life_details_tenants_tenant_id");
+
+                    b.HasOne("Recall.Server.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_life_details_users_user_id");
+                });
+
+            modelBuilder.Entity("Recall.Server.Domain.LifeDetails.LifeDetailProposal", b =>
+                {
+                    b.HasOne("Recall.Server.Domain.Sessions.Session", null)
+                        .WithMany()
+                        .HasForeignKey("SourceSessionId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .HasConstraintName("fk_life_detail_proposals_sessions_source_session_id");
+
+                    b.HasOne("Recall.Server.Domain.LifeDetails.LifeDetail", null)
+                        .WithMany()
+                        .HasForeignKey("TargetId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .HasConstraintName("fk_life_detail_proposals_life_details_target_id");
+
+                    b.HasOne("Recall.Server.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_life_detail_proposals_tenants_tenant_id");
+
+                    b.HasOne("Recall.Server.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_life_detail_proposals_users_user_id");
                 });
 
             modelBuilder.Entity("Recall.Server.Domain.ModelProviders.ModelProvider", b =>

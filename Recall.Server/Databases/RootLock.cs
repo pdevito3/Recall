@@ -14,6 +14,12 @@ public sealed class RootLock
     /// </summary>
     public static readonly RootLock Install = new("install");
 
+    /// <summary>
+    /// The Life details of one User, keyed by the User ID. An add and an accept of an add count them (LD-3), so each takes the
+    /// exclusive lock. A journal row goes with the purge of its owner, so a Life detail takes no lock of its tenant.
+    /// </summary>
+    public static readonly RootLock LifeDetails = new("life_details");
+
     private readonly string _area;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, RootState> _roots = new(StringComparer.Ordinal);

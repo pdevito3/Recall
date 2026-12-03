@@ -757,6 +757,10 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
         if (requestText.StartsWith("<summary-sources", StringComparison.Ordinal))
             return "They wrote: " + string.Join(" | ", SummarySource().Matches(requestText).Select(match => match.Groups[1].Value.Trim()));
 
+        // An update on the Life details page proposes its words as a new fact, so a check can find them in the proposal.
+        if (requestText.StartsWith("<life-details>", StringComparison.Ordinal) && LifeDetailUpdate().Match(requestText) is { Success: true } update)
+            return JsonSerializer.Serialize(new { lifeDetailChanges = new[] { new { change = "add", text = update.Groups[2].Value.Trim() } } });
+
         var words = requestText.Replace("<raw>", string.Empty, StringComparison.Ordinal).Replace("</raw>", string.Empty, StringComparison.Ordinal).Trim();
         return JsonSerializer.Serialize(new
         {
@@ -765,11 +769,15 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
             topicSuggestions = DefaultTopics,
             peopleProposal = Array.Empty<string>(),
             moodSuggestions = DefaultMoods,
+            lifeDetailChanges = Array.Empty<object>(),
         });
     }
 
     [GeneratedRegex(@"<source [^>]*>\n(.*?)\n</source>", RegexOptions.Singleline)]
     private static partial Regex SummarySource();
+
+    [GeneratedRegex(@"<(update(?:-\d+)?)>\n(.*)\n</\1>$", RegexOptions.Singleline)]
+    private static partial Regex LifeDetailUpdate();
 
     private static string UserTextOfAnthropic(JsonElement root)
     {
