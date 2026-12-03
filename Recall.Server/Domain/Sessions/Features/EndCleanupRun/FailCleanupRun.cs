@@ -37,7 +37,8 @@ public static class FailCleanupRun
 
             session.FailCleanup(request.Failure);
             await dbContext.SaveChangesAsync(cancellationToken);
-            _logger.Here().Information("Cleanup {CleanupRunId} of session {SessionId} failed, reason {CleanupFailure}", request.RunId, session.Id, request.Failure);
+            CleanupMetrics.CountEnd(session);
+            _logger.Here().Warning("Cleanup {CleanupRunId} of session {SessionId} failed, reason {CleanupFailure}", request.RunId, session.Id, request.Failure);
         }
     }
 }

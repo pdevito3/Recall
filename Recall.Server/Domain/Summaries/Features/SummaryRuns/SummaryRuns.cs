@@ -68,6 +68,7 @@ public static class CompleteSummaryRun
                 return false;
 
             await dbContext.SaveChangesAsync(cancellationToken);
+            SummaryMetrics.CountEnd(SummaryMetrics.Completed);
             _logger.Here().Information("Summary run {SummaryRunId} of summary {SummaryId} is ready from {SummarySourceCount} sources", request.RunId, summary.Id, request.Sources.Count);
             return true;
         }
@@ -93,7 +94,8 @@ public static class FailSummaryRun
                 return;
 
             await dbContext.SaveChangesAsync(cancellationToken);
-            _logger.Here().Information("Summary run {SummaryRunId} of summary {SummaryId} failed, reason {SummaryFailure}", request.RunId, summary.Id, request.Failure);
+            SummaryMetrics.CountEnd(request.Failure.ToString());
+            _logger.Here().Warning("Summary run {SummaryRunId} of summary {SummaryId} failed, reason {SummaryFailure}", request.RunId, summary.Id, request.Failure);
         }
     }
 }
@@ -123,7 +125,8 @@ public static class EndSummaryRunsOfJob
                 return 0;
 
             await dbContext.SaveChangesAsync(cancellationToken);
-            _logger.Here().Information("Ended {SummaryCount} summary runs of job {JobId} as interrupted", held.Count, request.JobId);
+            SummaryMetrics.CountEnd(nameof(SummaryFailure.Interrupted), held.Count);
+            _logger.Here().Warning("Ended {SummaryCount} summary runs of job {JobId} as interrupted", held.Count, request.JobId);
             return held.Count;
         }
     }

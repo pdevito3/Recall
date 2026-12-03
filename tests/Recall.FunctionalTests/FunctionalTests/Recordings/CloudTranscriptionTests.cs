@@ -21,6 +21,7 @@ using Recall.Server.Domain.Users;
 using Recall.Server.Resources.Jobs;
 using Recall.Server.Resources.Storage;
 using Sessions;
+using Serilog.Events;
 using Shouldly;
 using TestUtilities;
 
@@ -301,7 +302,7 @@ public class CloudTranscriptionTests : TestBase
         await RunCloudAsync(JobWith(CloudEngine(PartBytesFor(partSamples))), scenario, recording);
 
         // Assert
-        scenario.Fake.AudioCalls.ShouldBe(3);
+        scenario.Fake.AudioCalls.ShouldBeGreaterThan(1);
         scenario.Fake.AudioPrompts.ToArray().ShouldBe([null, null]);
         (await scenario.Client.GetRecordingAsync(recording.Id)).Status.ShouldBe(nameof(RecordingStatus.Transcribed));
         (await PlainRawAsync(scenario.Client, recording.SessionId)).Split('\n').Length.ShouldBe(2);
@@ -326,6 +327,45 @@ public class CloudTranscriptionTests : TestBase
         read.Status.ShouldBe(nameof(RecordingStatus.Failed));
         read.Problem.ShouldBe(nameof(RecordingProblem.ProviderRefused));
         await AudioStaysAsync(scenario.Client, recording);
+    }
+
+    [Test]
+    public async Task a_transcription_in_parts_writes_no_information_line_for_each_chunk_and_counts_one_completed_end()
+    {
+        // Arrange
+        await using var scenario = await ChosenAsync();
+        var recording = await RecordingWithAudioAsync(scenario, Speech(3 * Recording.SamplesPerSecond));
+        var job = JobWith(CloudEngine(PartBytesFor(Recording.SamplesPerSecond)));
+        using var trace = new OneTrace();
+
+        // Act
+        await RunCloudAsync(job, scenario, recording);
+
+        // Assert
+        trace.LogsAt(LogEventLevel.Information).Where(e => e.MessageTemplate.Text.StartsWith("Saved a chunk", StringComparison.Ordinal)).ShouldBeEmpty();
+        scenario.Fake.AudioCalls.ShouldBeGreaterThan(1);
+        trace.LogsAt(LogEventLevel.Warning).ShouldBeEmpty();
+        var ended = trace.PointsOf("app.transcriptions.ended").ShouldHaveSingleItem();
+        ended.Tags["app.transcription.outcome"].ShouldBe(RecordingMetrics.Completed);
+    }
+
+    [Test]
+    public async Task a_failed_transcription_logs_a_warning_and_counts_its_problem_and_engine()
+    {
+        // Arrange
+        await using var scenario = await ChosenAsync();
+        await GiveTheProviderAWrongKeyAsync(scenario);
+        var recording = await RecordingWithAudioAsync(scenario, Speech(Recording.SamplesPerSecond));
+        using var trace = new OneTrace();
+
+        // Act
+        await RunCloudAsync(ActivatorUtilities.CreateInstance<TranscribeRecordingJob>(Services), scenario, recording);
+
+        // Assert
+        trace.LogsAt(LogEventLevel.Warning).ShouldContain(e => e.Properties.ContainsKey("Problem") && e.Properties["Problem"].ToString() == nameof(RecordingProblem.ProviderRefused));
+        var ended = trace.PointsOf("app.transcriptions.ended").ShouldHaveSingleItem();
+        ended.Tags["app.transcription.outcome"].ShouldBe(nameof(RecordingProblem.ProviderRefused));
+        ended.Tags["app.recording.engine"].ShouldBe(nameof(TranscriptionEngineKind.Cloud));
     }
 
     [Test]

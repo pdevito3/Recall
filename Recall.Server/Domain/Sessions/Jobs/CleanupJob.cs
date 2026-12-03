@@ -71,7 +71,10 @@ public sealed class CleanupJob(
                 ProviderReply<string>.Failed failed => CleanupAttempt.AfterFailure(failed.Failure, context.Attempt),
                 _ => throw new InvalidOperationException(),
             };
-            _logger.Here().Information("Cleanup {CleanupRunId} of session {SessionId}: attempt {Attempt}, reply {ModelProviderReply}", runId, sessionId, context.Attempt, reply);
+            if (reply is ProviderReply<string>.Failed { Failure: var failure })
+                _logger.Here().Warning("Cleanup {CleanupRunId} of session {SessionId}: attempt {Attempt} failed, {ProviderFailureKind} with status {ProviderStatusCode}", runId, sessionId, context.Attempt, failure.Kind, failure.StatusCode);
+            else
+                _logger.Here().Information("Cleanup {CleanupRunId} of session {SessionId}: attempt {Attempt}, the provider answered", runId, sessionId, context.Attempt);
         }
 
         switch (step)

@@ -85,7 +85,16 @@ public static class BeginTranscription
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
-            _logger.Here().Information("Recording {RecordingId} is {Status}, {Problem}", recording.Id, recording.Status, recording.Problem);
+            if (recording.Status == RecordingStatus.Failed)
+            {
+                RecordingMetrics.CountTranscriptionEnd(recording);
+                _logger.Here().Warning("Recording {RecordingId} failed with {Problem}", recording.Id, recording.Problem);
+            }
+            else
+            {
+                _logger.Here().Information("Recording {RecordingId} is {Status}, {Problem}", recording.Id, recording.Status, recording.Problem);
+            }
+
             return start;
         }
 
@@ -197,6 +206,7 @@ public static class SaveTranscriptChunk
             {
                 recording.Fail(RecordingProblem.EngineCrashed);
                 await dbContext.SaveChangesAsync(cancellationToken);
+                RecordingMetrics.CountTranscriptionEnd(recording);
                 _logger.Here().Warning("The engine gave text that cannot be stored for recording {RecordingId}", recording.Id);
                 return false;
             }
@@ -229,7 +239,9 @@ public static class SaveTranscriptChunk
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
-            _logger.Here().Information("Saved a chunk of recording {RecordingId} up to sample {EndSample}", recording.Id, request.EndSample);
+            // A long Recording saves many chunks, so each one is a Debug line, and the span of the chunk keeps the sample.
+            Activity.Current?.SetTag("app.recording.end_sample", request.EndSample);
+            _logger.Here().Debug("Saved a chunk of recording {RecordingId} up to sample {EndSample}", recording.Id, request.EndSample);
             return true;
         }
 
@@ -240,7 +252,8 @@ public static class SaveTranscriptChunk
                 .GetById(id, cancellationToken);
             recording.Fail(RecordingProblem.TextTooLong);
             await dbContext.SaveChangesAsync(cancellationToken);
-            _logger.Here().Information("The text of recording {RecordingId} does not fit in its session", id);
+            RecordingMetrics.CountTranscriptionEnd(recording);
+            _logger.Here().Warning("The text of recording {RecordingId} does not fit in its session", id);
             return false;
         }
     }
@@ -279,7 +292,11 @@ public static class CompleteTranscription
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
 
-            _logger.Here().Information("Recording {RecordingId} is {Status}, {Problem}", recording.Id, recording.Status, recording.Problem);
+            RecordingMetrics.CountTranscriptionEnd(recording);
+            if (recording.Status == RecordingStatus.Failed)
+                _logger.Here().Warning("Recording {RecordingId} failed with {Problem}", recording.Id, recording.Problem);
+            else
+                _logger.Here().Information("Recording {RecordingId} is {Status}, {Problem}", recording.Id, recording.Status, recording.Problem);
             return true;
         }
     }
@@ -328,7 +345,8 @@ public static class FailTranscription
 
             recording.Fail(request.Problem);
             await dbContext.SaveChangesAsync(cancellationToken);
-            _logger.Here().Information("Recording {RecordingId} failed with {Problem}", recording.Id, request.Problem);
+            RecordingMetrics.CountTranscriptionEnd(recording);
+            _logger.Here().Warning("Recording {RecordingId} failed with {Problem}", recording.Id, request.Problem);
             return true;
         }
     }

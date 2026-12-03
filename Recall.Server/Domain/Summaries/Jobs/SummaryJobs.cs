@@ -290,7 +290,10 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
 
             ProviderCalls++;
             var reply = await jobs.CompleteAsync(endpoint, Model!, SummaryPrompt.Instructions, SummaryPrompt.TextOf(key, texts), cancellationToken);
-            jobs._logger.Here().Information("Summary run {SummaryRunId} of summary {SummaryId}: attempt {Attempt}, reply {ModelProviderReply}", run.RunId, run.SummaryId, context.Attempt, reply);
+            if (reply is ProviderReply<string>.Failed { Failure: var replyFailure })
+                jobs._logger.Here().Warning("Summary run {SummaryRunId} of summary {SummaryId}: attempt {Attempt} failed, {ProviderFailureKind} with status {ProviderStatusCode}", run.RunId, run.SummaryId, context.Attempt, replyFailure.Kind, replyFailure.StatusCode);
+            else
+                jobs._logger.Here().Information("Summary run {SummaryRunId} of summary {SummaryId}: attempt {Attempt}, the provider answered", run.RunId, run.SummaryId, context.Attempt);
 
             var failure = reply switch
             {
