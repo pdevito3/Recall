@@ -126,6 +126,10 @@ Traces, metrics, and logs share the same resource attributes: `service.name`, `s
 
 The values in `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` win over the defaults in the code. Aspire sets `service.name` to the resource name (`server`) and `service.instance.id` to the replica id. The dashboard finds the telemetry of a resource by these two values. Thus `dotnet aspire otel traces server` finds the traces of the server. With no such variables, as in a deployment that does not set them, `service.name` is the application name, for example `Recall.Server`.
 
+## Sampling
+
+With no `OTEL_TRACES_SAMPLER`, the host sets `AlwaysOnSampler`, so it exports each span, also when a caller sends the flag 00 in `traceparent`. The default sampler of the SDK follows the parent, so a proxy could turn off the trace of a request. To sample, set `OTEL_TRACES_SAMPLER` (and `OTEL_TRACES_SAMPLER_ARG` for a ratio), for example `parentbased_traceidratio` and `0.1`. The SDK ignores the variable when the code sets a sampler, so the host sets one only when the variable is empty. A value that the SDK does not know, such as `alwayson`, gives the default sampler that follows the parent, and the SDK writes no log line about it.
+
 ## Feature slice spans
 
 `RequestTracingBehavior` wraps each MediatR request in a span. The span name is the feature class plus the request type, for example `GetUser.Query`. You do not have to add code to a new slice to get this span or the `app.request.duration` metric.

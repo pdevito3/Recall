@@ -257,4 +257,4 @@ The trace backend and the log backend charge for each span, each log, or each gi
 
 - Constant names for spans, events, and queries.
 - No log that repeats a span.
-- Sampling. The host sets no sampler, so it exports each span. A production deployment can add head sampling in the SDK, or tail sampling in an OpenTelemetry Collector. Neither change needs a change to feature code.
+- Sampling. The host exports each span unless `OTEL_TRACES_SAMPLER` sets a sampler (see [Sampling](../telemetry.md#sampling)). A production deployment can add head sampling with that variable, or tail sampling in an OpenTelemetry Collector. Neither change needs a change to feature code.

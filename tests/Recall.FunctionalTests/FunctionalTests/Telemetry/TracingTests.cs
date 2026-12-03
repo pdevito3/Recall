@@ -60,6 +60,24 @@ public class TracingTests : TestBase
     }
 
     [Test]
+    public async Task a_request_whose_caller_did_not_sample_its_trace_still_exports_its_span()
+    {
+        // Arrange
+        var key = $"probe_{Guid.NewGuid():N}";
+        var traceId = ActivityTraceId.CreateRandom();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{ApiRoutes.Users.GetList}?{key}=1");
+        request.Headers.Add("traceparent", $"00-{traceId}-{ActivitySpanId.CreateRandom()}-00");
+
+        // Act
+        await FactoryClient.SendAsync(request);
+
+        // Assert
+        var span = await WaitForSpanAsync(a =>
+            a.Kind == ActivityKind.Server && (a.GetTagItem("url.query") as string ?? "").Contains(key, StringComparison.Ordinal));
+        span.TraceId.ShouldBe(traceId);
+    }
+
+    [Test]
     public async Task paged_list_names_its_count_query_apart_from_its_page_query()
     {
         // Arrange

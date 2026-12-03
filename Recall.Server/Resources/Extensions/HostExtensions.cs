@@ -75,6 +75,12 @@ public static class HostExtensions
             })
             .WithTracing(tracing =>
             {
+                // A self-hosted install has few requests, so each one keeps its trace. The default sampler follows the
+                // parent, so a proxy or a client that sends the flag 00 in traceparent would turn the trace off. The SDK
+                // ignores OTEL_TRACES_SAMPLER when the code sets a sampler, so an operator's sampler must win here.
+                if (string.IsNullOrWhiteSpace(builder.Configuration["OTEL_TRACES_SAMPLER"]))
+                    tracing.SetSampler(new AlwaysOnSampler());
+
                 tracing
                     .AddProcessor(new SpanTextCapProcessor())
                     .AddSource(Telemetry.Source.Name)
