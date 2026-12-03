@@ -129,11 +129,12 @@ export function ImportSkill() {
         </p>
         <Collapsible isExpanded={isExpanded} onExpandedChange={setIsExpanded} className="rounded-lg border">
           <div className={rowClass}>
-            {/* The trigger has no fill and no side padding, so its arrow starts at the left edge of the text in the rows above.
-                The margin takes away the 1 px border of the button and the empty space at the left of the glyph (5.5 px of 16 px). The glyph turned down is 2 px of 16 px wider at the left, so the open arrow moves right by that much.
+            {/* The trigger has no fill and no left padding, so its arrow starts at the left edge of the text in the rows above.
+                The margin takes away the 1 px border of the button and the empty space at the left of the glyph (5.5 px of 16 px). That space stays in the button, so the focus ring clears the arrow. The right padding keeps the ring off the text.
+                The glyph turned down is 2 px of 16 px wider at the left, so the open arrow moves right by that much.
                 The icon is 1rem, so the offsets are in rem and hold at each root font size. */}
-            <CollapsibleTrigger className={buttonVariants({ variant: 'link', className: 'px-0 text-foreground' })}>
-              <HugeiconsIcon icon={ArrowRight01Icon} className="-ml-[calc(1px+0.34375rem)] transition-transform group-aria-expanded/button:translate-x-[0.125rem] group-aria-expanded/button:rotate-90 motion-reduce:transition-none" />
+            <CollapsibleTrigger className={buttonVariants({ variant: 'link', className: '-ml-[calc(1px+0.34375rem)] pl-0 text-foreground' })}>
+              <HugeiconsIcon icon={ArrowRight01Icon} className="transition-transform group-aria-expanded/button:translate-x-[0.125rem] group-aria-expanded/button:rotate-90 motion-reduce:transition-none" />
               The recall-import skill
             </CollapsibleTrigger>
             <Button variant="outline" onPress={() => void handleCopySkill()}>
