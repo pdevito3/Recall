@@ -99,7 +99,7 @@ Use a stable dotted span name with no ids or data in it. `AddEvent` does nothing
 The custom metrics are on the `Recall.Server` meter:
 
 - `app.request.duration` - a histogram of the duration of each feature slice request, in seconds. `RequestTracingBehavior` records it. The tags are `app.request.name` (for example `GetUser.Query`) and, when the request throws, `error.type`. Its bucket bounds are those of `http.server.request.duration`, from 5 ms to 10 s (`Telemetry.RequestDurationBuckets`). The SDK default bounds are for milliseconds and put each request in the first bucket.
-- `app.errors` - a counter of server errors. `RecordError` increments it with the `exception.type` tag, once for each exception, so a span around the span that counted an exception does not count it again. A client error (4xx) and a cancelled request or job do not increment it.
+- `app.errors` - a counter of server errors. `RecordError` increments it with the `exception.type` tag, once for each exception, so a span around the span that counted an exception does not count it again. An exception instance that code keeps and throws again, as a faulted `Lazy<T>` does, counts once in total. A client error (4xx) and a cancelled request or job do not increment it.
 
 The host also collects these framework meters:
 
@@ -305,6 +305,8 @@ The [support bundle](troubleshooting.md#send-a-support-bundle) gives these files
 ## Background jobs
 
 `AddBackWaveInstrumentation` sends the spans and the metrics of BackWave to the same places. Each attempt of a job is a span named `process <queue>`, with the wire name of the job in `messaging.destination.template` and the job ID in `messaging.message.id`. `QuietSpanFilter` keeps the `receive` span of each poll from each exporter, also for a poll that claimed a job, because the `process` span carries the job. A poll that fails, for example on a fault of the database, keeps its span. Thus an idle server writes no span. See [background jobs](backend/background-jobs.md).
+
+The request that enqueues a job puts the job ID in `app.job_id` and in a `job.enqueued` event for each job, so `app.job_id` on the request span or on its events and `messaging.message.id` on the job span join the two traces. The tag keeps only the last job of a span that enqueues more than one. A hosted service starts a root trace only for a run that does work or fails. The outcome metrics, the levels of the failure lines, and the `Error` line of an unexpected job exception are in [background jobs](backend/background-jobs.md#telemetry-of-a-job).
 
 ## Tests
 
