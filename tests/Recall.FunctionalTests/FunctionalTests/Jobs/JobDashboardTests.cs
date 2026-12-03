@@ -463,7 +463,7 @@ public partial class JobDashboardTests
     }
 
     [Test]
-    public async Task a_poll_exports_no_span_and_the_job_that_it_claimed_exports_its_process_span()
+    public async Task a_poll_that_finished_its_claim_exports_no_span_and_the_job_that_it_claimed_exports_its_process_span()
     {
         // Arrange
         var factory = TestingWebApplicationFactory.Instance;
@@ -477,8 +477,11 @@ public partial class JobDashboardTests
 
         // Assert
         HasHealthJobSpan(factory).ShouldBeTrue();
+        // The BackWave source is the same for each host in the process, so a poll that the stop of another host cancels
+        // is here too, with no claimed count.
         factory.ExportedActivities.Snapshot()
-            .Where(span => span.Source.Name == "BackWave" && span.GetTagItem("messaging.operation.name") is "receive")
+            .Where(span => span.Source.Name == "BackWave" && span.GetTagItem("messaging.operation.name") is "receive"
+                && span.GetTagItem("backwave.claimed_count") is not null)
             .ShouldBeEmpty();
     }
 
