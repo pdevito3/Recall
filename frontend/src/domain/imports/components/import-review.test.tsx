@@ -219,6 +219,21 @@ test('@IMP-46 a copy through the hidden field gives the focus back to Copy skill
   expect(document.activeElement).toBe(copySkill.element())
 })
 
+test('@IMP-46 the focus ring of the disclosure trigger leaves a gap around the arrow and the text', async () => {
+  const { screen } = await renderAt('/imports', [batchesAre([diary])])
+  const trigger = screen.getByRole('button', { name: 'The recall-import skill' })
+  await expect.element(trigger).toBeVisible()
+  const button = trigger.element().getBoundingClientRect()
+  const border = parseFloat(getComputedStyle(trigger.element()).borderLeftWidth)
+  const arrow = trigger.element().querySelector('svg')!.getBoundingClientRect()
+  const text = document.createRange()
+  text.selectNodeContents([...trigger.element().childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())!)
+
+  // The ring is drawn outside the border. The box of the arrow starts inside the border, and the glyph has empty space at its left.
+  expect(arrow.left - (button.left + border)).toBeGreaterThanOrEqual(0)
+  expect(button.right - border - text.getBoundingClientRect().right).toBeGreaterThanOrEqual(4)
+})
+
 test('@IMP-46 when the browser refuses the copy, the skill opens with its whole text selected, and a toast says to copy it by hand', async () => {
   vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Not allowed'))
   vi.spyOn(document, 'execCommand').mockReturnValue(false)
