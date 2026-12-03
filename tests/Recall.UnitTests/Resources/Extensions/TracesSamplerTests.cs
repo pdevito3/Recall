@@ -8,6 +8,7 @@ using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Trace;
 using Shouldly;
 
+[NotInParallel(TestConstraints.StaticLogger)]
 public class TracesSamplerTests
 {
     [Test]
