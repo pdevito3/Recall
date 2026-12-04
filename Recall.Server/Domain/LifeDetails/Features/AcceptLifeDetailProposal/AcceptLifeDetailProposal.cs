@@ -2,6 +2,7 @@ namespace Recall.Server.Domain.LifeDetails.Features;
 
 using System.Diagnostics;
 using Databases;
+using Databases.Sqlite;
 using Dtos;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,7 @@ public static class AcceptLifeDetailProposal
 {
     public sealed record Command(string Id, LifeDetailProposalAcceptDto Dto) : IRequest, IRunsAgainWhenRaced;
 
-    public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Command>
+    public sealed class Handler(AppDbContext dbContext, WalScrub walScrub) : IRequestHandler<Command>
     {
         private readonly ILogger _logger = Log.ForContext<Handler>();
 
@@ -58,6 +59,12 @@ public static class AcceptLifeDetailProposal
                 await dbContext.SaveChangesAsync(ct);
                 return accepted;
             }, cancellationToken);
+
+            if (acceptance is Acceptance.Removed)
+            {
+                var scrubbed = await walScrub.TruncateAsync(dbContext.Database.GetConnectionString()!);
+                Activity.Current?.SetTag("app.life_detail_proposal.wal_scrubbed", scrubbed);
+            }
 
             Activity.Current?.SetTag("app.life_detail_id", acceptance.Detail.Id);
             Activity.Current?.SetTag("app.life_detail_proposal.kind", found.Kind.ToString());

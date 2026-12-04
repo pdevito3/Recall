@@ -251,6 +251,27 @@ public class LifeDetailApiTests : TestBase
     }
 
     [Test]
+    [Property("Rule", "LD-11")]
+    public async Task an_accept_of_a_remove_records_on_its_span_if_it_scrubbed_the_wal()
+    {
+        // Arrange
+        var (_, member) = await JournalScenario.AddPeopleAsync();
+        FactoryClient.SignInAsAppUser(member.Identifier);
+        var home = await FactoryClient.AddLifeDetailAsync("I live in Ohio.");
+        var remove = LifeDetailProposal.Create(member.TenantId, member.Id, new ProposedChange.Remove(home.Id), null);
+        await InsertAsync(remove);
+
+        // Act
+        var accepted = await FactoryClient.AcceptAsync(remove.Id);
+
+        // Assert
+        accepted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        AllExportedSpans()
+            .Where(s => s.GetTagItem("app.life_detail_proposal_id") as string == remove.Id)
+            .ShouldContain(s => s.GetTagItem("app.life_detail_proposal.wal_scrubbed") is bool);
+    }
+
+    [Test]
     [Property("Rule", "LD-13")]
     public async Task the_user_edits_the_words_of_a_proposal_in_the_accept_and_a_remove_has_none_to_edit()
     {
