@@ -32,8 +32,8 @@ public class LifeDetail : BaseEntity, ITenantable, IJournalOwned
 
     public void GuardDelete(uint? ifVersion)
     {
-        if (ifVersion is { } version)
-            GuardVersion(version);
+        if (ifVersion is { } version && version != Version)
+            throw new StaleSeenVersionException();
     }
 
     internal void ApplyAcceptedChange(LifeDetailText text) => Text = text.Value;

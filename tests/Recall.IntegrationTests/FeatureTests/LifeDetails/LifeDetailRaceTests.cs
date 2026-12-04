@@ -1,11 +1,18 @@
 namespace Recall.IntegrationTests.FeatureTests.LifeDetails;
 
+using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Recall.IntegrationTests.Databases;
 using Recall.Server.Databases;
 using Recall.Server.Domain.LifeDetails;
 using Recall.Server.Domain.LifeDetails.Dtos;
 using Recall.Server.Domain.LifeDetails.Features;
+using Recall.Server.Domain.Sessions;
+using Recall.Server.Domain.Sessions.Cleanup;
+using Recall.Server.Domain.Sessions.Features;
+using Recall.Server.Domain.Tenants;
+using Recall.Server.Domain.TimeZones;
 using Recall.Server.Domain.Users;
 using Recall.Server.Exceptions;
 using Recall.SharedTestHelpers.EntityGraphs;
@@ -77,6 +84,104 @@ public class LifeDetailRaceTests : TestBase
         await Should.ThrowAsync<StaleVersionException>(save);
         (await new TestingServiceScope().ExecuteDbContextAsync(db => db.LifeDetailProposals.IgnoreQueryFilters().CountAsync(p => p.UserId == owner.Id))).ShouldBe(0);
     }
+
+    [Test]
+    [Property("Rule", "LD-12")]
+    public async Task a_cleanup_whose_target_is_deleted_before_its_save_runs_again_and_proposes_nothing_about_it()
+    {
+        // Arrange
+        var owner = await AddOwnerWithDetailsAsync(1);
+        var target = await OnlyDetailAsync(owner);
+        var (session, runId) = await RunningCleanupAsync(owner);
+        var pause = PauseAtQuery.After("life_details.propose.open");
+        await using var services = pause.BuildServices();
+
+        // Act
+        var cleanup = CompleteCleanupAsync(services, owner, session, runId, ChangeOf(target));
+        await pause.ReachedAsync();
+        await ScopeOf(owner).SendAsync(new DeleteLifeDetail.Command(target.Id, null));
+        pause.Release();
+        await cleanup;
+
+        // Assert
+        (await CleanupRunOfAsync(session)).ShouldBe(CleanupRunState.Clean);
+        (await ProposalCountAsync(owner)).ShouldBe(0);
+        (await CountAsync(owner)).ShouldBe(0);
+    }
+
+    [Test]
+    [Property("Rule", "LD-12")]
+    public async Task a_delete_with_no_version_whose_target_gets_a_proposal_before_its_save_runs_again_and_deletes_it()
+    {
+        // Arrange
+        var owner = await AddOwnerWithDetailsAsync(1);
+        var target = await OnlyDetailAsync(owner);
+        var (session, runId) = await RunningCleanupAsync(owner);
+        var pause = PauseAtQuery.After("life_details.delete.proposals");
+        await using var services = pause.BuildServices();
+
+        // Act
+        var delete = ScopeOf(owner, services).SendAsync(new DeleteLifeDetail.Command(target.Id, null));
+        await pause.ReachedAsync();
+        await CompleteCleanupAsync(TestFixture.BaseScopeFactory, owner, session, runId, ChangeOf(target));
+        var proposedDuringTheDelete = await ProposalCountAsync(owner);
+        pause.Release();
+        await delete;
+
+        // Assert
+        proposedDuringTheDelete.ShouldBe(1);
+        (await CountAsync(owner)).ShouldBe(0);
+        (await ProposalCountAsync(owner)).ShouldBe(0);
+        (await CleanupRunOfAsync(session)).ShouldBe(CleanupRunState.Clean);
+    }
+
+    [Test]
+    [Property("Rule", "LD-4")]
+    public async Task a_delete_with_the_version_that_the_user_saw_before_an_edit_gets_a_stale_version()
+    {
+        // Arrange
+        var owner = await AddOwnerWithDetailsAsync(1);
+        var target = await OnlyDetailAsync(owner);
+        await ScopeOf(owner).SendAsync(new UpdateLifeDetail.Command(target.Id, new LifeDetailForUpdateDto { Text = "Edited", Version = target.Version }));
+
+        // Act
+        var delete = () => ScopeOf(owner).SendAsync(new DeleteLifeDetail.Command(target.Id, target.Version));
+
+        // Assert
+        await Should.ThrowAsync<StaleSeenVersionException>(delete);
+        (await CountAsync(owner)).ShouldBe(1);
+    }
+
+    private static CleanupOutput ChangeOf(LifeDetail target)
+        => CleanupOutput.Checked("Cleaned words.", "A day.", [], [], [],
+            new LifeDetailReading.Read([new ProposedChange.Change(target.Id, LifeDetailText.Of("I work at Acme.", "text"))]))!;
+
+    private static async Task<(Session Session, string RunId)> RunningCleanupAsync(User owner)
+    {
+        var session = Session.Create(owner.TenantId, owner.Id, $"race-{Guid.NewGuid():N}", DateTimeOffset.UnixEpoch, null, TimeZoneId.Utc, DateTimeOffset.UnixEpoch);
+        session.SaveRaw(DraftSave.Of("I work at Acme now.", 0, DateTimeOffset.UnixEpoch));
+        var runId = session.BeginCleanup();
+        await new TestingServiceScope().InsertAsync(session);
+        return (session, runId);
+    }
+
+    private static Task CompleteCleanupAsync(IServiceProvider services, User owner, Session session, string runId, CleanupOutput output)
+        => CompleteCleanupAsync(services.GetRequiredService<IServiceScopeFactory>(), owner, session, runId, output);
+
+    private static async Task CompleteCleanupAsync(IServiceScopeFactory scopes, User owner, Session session, string runId, CleanupOutput output)
+    {
+        await using var journal = scopes.CreateJournalScope(new JournalOwner(owner.Id, owner.TenantId));
+        await journal.ServiceProvider.GetRequiredService<IMediator>().Send(new CompleteCleanupRun.Command(session.Id, runId, session.Raw.DraftRevision, output));
+    }
+
+    private static Task<LifeDetail> OnlyDetailAsync(User owner) => new TestingServiceScope()
+        .ExecuteDbContextAsync(db => db.LifeDetails.IgnoreQueryFilters().SingleAsync(d => d.UserId == owner.Id));
+
+    private static Task<CleanupRunState> CleanupRunOfAsync(Session session) => new TestingServiceScope()
+        .ExecuteDbContextAsync(db => db.Sessions.IgnoreQueryFilters().Where(s => s.Id == session.Id).Select(s => s.CleanupRun).SingleAsync());
+
+    private static Task<int> ProposalCountAsync(User owner) => new TestingServiceScope()
+        .ExecuteDbContextAsync(db => db.LifeDetailProposals.IgnoreQueryFilters().CountAsync(p => p.UserId == owner.Id));
 
     private static async Task<User> AddOwnerWithDetailsAsync(int count)
     {

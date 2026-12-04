@@ -10,7 +10,11 @@ using Serilog;
 
 public static class DeleteLifeDetail
 {
-    public sealed record Command(string Id, uint? IfVersion) : IRequest;
+    /// <summary>
+    /// A Cleanup can add a proposal on the Life detail during the delete, so a lost race runs it again. <c>IfVersion</c> is the
+    /// version of the Life detail that the caller saw, and it gives 409 when an edit moved it.
+    /// </summary>
+    public sealed record Command(string Id, uint? IfVersion) : IRequest, IRunsAgainWhenRaced;
 
     public sealed class Handler(AppDbContext dbContext, WalScrub walScrub) : IRequestHandler<Command>
     {
