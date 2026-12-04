@@ -51,3 +51,4 @@ A proposal names its source: the Session that its Cleanup read, or none for an u
 | LD-18 | A User with no Session and no Life detail sees, on the empty journal, an invitation to tell Recall about their life, with a link to the Life details page. | The journal page | |
 | LD-19 | The Life details page shows the open proposals with their source Session, and the User can reach the page from the navigation at any time. | The page | |
 | LD-20 (later) | The Sync feed carries Life details and proposals, so that the iOS client and its `OnDevice` Cleanup engine can read them. | | |
+| LD-21 | The Life details page tells the User that a Session can also carry a change by voice, and that Cleanup of that Session proposes it (LD-8). | The page | |

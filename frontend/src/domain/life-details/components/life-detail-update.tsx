@@ -61,9 +61,12 @@ export function LifeDetailUpdate() {
           aria-labelledby="life-detail-update-heading"
           readOnly={propose.isPending}
           aria-invalid={Boolean(errors.words)}
-          aria-describedby={errors.words ? 'life-detail-update-hint life-detail-update-error' : 'life-detail-update-hint'}
+          aria-describedby={errors.words ? 'life-detail-update-hint life-detail-update-voice-hint life-detail-update-error' : 'life-detail-update-hint life-detail-update-voice-hint'}
           {...form.register('words', { onChange: () => setProposedIds(null) })}
         />
+        <p id="life-detail-update-voice-hint" className="text-sm text-muted-foreground">
+          You can also say it when you record an entry. Recall proposes the change after Cleanup.
+        </p>
         <FieldMessage id="life-detail-update-error" message={errors.words?.message} />
         <RefusedSaveAlert problem={serverErrors.problem} />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

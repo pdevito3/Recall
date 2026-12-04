@@ -48,6 +48,16 @@ test('@LD-17 the page says that each life detail goes to the model provider that
     .toBeVisible()
 })
 
+test('@LD-21 the update field tells the person that they can also say a change in an entry, which Cleanup then proposes', async () => {
+  // Act
+  const screen = await renderLifeDetails()
+
+  // Assert
+  const hint = 'You can also say it when you record an entry. Recall proposes the change after Cleanup.'
+  await expect.element(screen.getByText(hint)).toBeVisible()
+  await expect.element(screen.getByRole('textbox', { name: 'Tell Recall what changed' })).toHaveAccessibleDescription(expect.stringContaining(hint))
+})
+
 test('@LD-4 the list shows each life detail, oldest first, as the Server gives them', async () => {
   // Act
   const screen = await renderLifeDetails()
