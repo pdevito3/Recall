@@ -1,15 +1,15 @@
 namespace Recall.Server.Domain.Sessions.Cleanup;
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Databases;
 using LifeDetails;
 using Metadata;
 
 /// <summary>What a model or a device gives as the result of a Cleanup, after its checks.</summary>
-public sealed class CleanupOutput
+public sealed partial class CleanupOutput
 {
     private const int MaxSuggestions = 10;
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     private CleanupOutput(string cleanedMarkdown, string synopsis, IReadOnlyList<string> topics, IReadOnlyList<string> people, IReadOnlyList<string> moods, LifeDetailReading lifeDetails)
     {
@@ -35,6 +35,10 @@ public sealed class CleanupOutput
 
     private sealed record Wire(string? CleanedMarkdown, string? Synopsis, string[]? TopicSuggestions, string[]? PeopleProposal, string[]? MoodSuggestions, JsonElement LifeDetailChanges);
 
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(Wire))]
+    private sealed partial class WireJson : JsonSerializerContext;
+
     /// <summary>
     /// Null when the words are not usable. An answer with no list of "lifeDetailChanges" proposes no change (LD-8). A model can
     /// put words around the object, so this reads from the first brace to the last one. Each list loses each hidden character,
@@ -49,7 +53,7 @@ public sealed class CleanupOutput
 
         try
         {
-            return JsonSerializer.Deserialize<Wire>(modelText[start..(end + 1)], Web) is { } wire
+            return JsonSerializer.Deserialize(modelText[start..(end + 1)], WireJson.Default.Wire) is { } wire
                 ? Checked(wire.CleanedMarkdown, wire.Synopsis, wire.TopicSuggestions, wire.PeopleProposal, wire.MoodSuggestions,
                     LifeDetailAnswer.CleanupReadingOf(wire.LifeDetailChanges, lifeDetailIdsInPrompt))
                 : null;

@@ -3,6 +3,7 @@ namespace Recall.Server.Domain.Sessions.Features;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Cleanup;
 using Databases;
 using Dtos;
@@ -14,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Resources;
 using Serilog;
 
-public static class RecordCleanupResult
+public static partial class RecordCleanupResult
 {
     public sealed record Command(string Id, CleanupResultDto Dto) : IRequest<SessionDto>, IRunsAgainWhenRaced;
 
@@ -68,12 +69,21 @@ public static class RecordCleanupResult
     /// </summary>
     internal static string DeviceResultHashOf(CleanupOutput output, int baseRawRevision, int baseCleanedRevision)
     {
-        var hashed = new
-        {
+        var hashed = new HashedResult(
             baseRawRevision,
             baseCleanedRevision,
-            output = new { output.CleanedMarkdown, output.Synopsis, output.TopicSuggestions, output.PersonNames, output.MoodSuggestions },
-        };
-        return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(hashed)));
+            new HashedOutput(output.CleanedMarkdown, output.Synopsis, output.TopicSuggestions, output.PersonNames, output.MoodSuggestions));
+        return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(hashed, HashJson.Default.HashedResult)));
     }
+
+    private sealed record HashedResult(
+        [property: JsonPropertyName("baseRawRevision")] int BaseRawRevision,
+        [property: JsonPropertyName("baseCleanedRevision")] int BaseCleanedRevision,
+        [property: JsonPropertyName("output")] HashedOutput Output);
+
+    private sealed record HashedOutput(
+        string CleanedMarkdown, string Synopsis, IReadOnlyList<string> TopicSuggestions, IReadOnlyList<string> PersonNames, IReadOnlyList<string> MoodSuggestions);
+
+    [JsonSerializable(typeof(HashedResult))]
+    private sealed partial class HashJson : JsonSerializerContext;
 }

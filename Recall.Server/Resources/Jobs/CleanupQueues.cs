@@ -2,6 +2,7 @@ namespace Recall.Server.Resources.Jobs;
 
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using BackWave.Core;
 using BackWave.Storage;
 using Domain.Recordings.Jobs;
@@ -14,7 +15,7 @@ using Domain.Sessions.Jobs;
 /// its own queue. <see cref="Pick"/> gives a tenant a queue that no other tenant uses, so two tenants share a queue only when
 /// more than <see cref="Count"/> tenants have Cleanups that have not ended. Then the workers are as full as the queues.
 /// </summary>
-public static class CleanupQueues
+public static partial class CleanupQueues
 {
     public const string First = "cleanup-0";
 
@@ -112,7 +113,7 @@ public static class CleanupQueues
     {
         try
         {
-            return JsonSerializer.Deserialize<ProviderJobPayload>(payload.Span);
+            return JsonSerializer.Deserialize(payload.Span, ProviderPayloadJson.Default.ProviderJobPayload);
         }
         catch (JsonException)
         {
@@ -121,4 +122,7 @@ public static class CleanupQueues
     }
 
     private sealed record ProviderJobPayload(string? TenantId, string? RecordingId);
+
+    [JsonSerializable(typeof(ProviderJobPayload))]
+    private sealed partial class ProviderPayloadJson : JsonSerializerContext;
 }

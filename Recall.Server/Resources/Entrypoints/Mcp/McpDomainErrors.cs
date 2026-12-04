@@ -113,7 +113,7 @@ public static partial class McpDomainErrors
     {
         try
         {
-            JsonSerializer.Deserialize(value, type, McpJsonUtilities.DefaultOptions);
+            JsonSerializer.Deserialize(value, McpJsonUtilities.DefaultOptions.GetTypeInfo(type));
             return true;
         }
         catch (JsonException)
