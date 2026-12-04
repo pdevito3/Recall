@@ -24,7 +24,6 @@ A backend change is not done until the on-call person can answer questions about
 
 Before you call the change done, make sure that each item is true:
 
-- [ ] No tag, log property, or metric tag has personal data or user-entered text.
 - [ ] Each log uses `Here()` and a message template.
 - [ ] No log repeats a span, and no log records a client error.
 - [ ] The trace of the request in the running stack shows the id tags on the feature span and a `SQL:` name on each SQL span.

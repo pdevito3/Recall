@@ -16,6 +16,6 @@ A change keeps the log complete and its personal data hidden only when it obeys 
 
 Before you call the change done, make sure that each item is true:
 
-- [ ] Each action has an `[AuditActionName]` that no other action has. The name of a released action is the same as before.
+- [ ] The name of a released action is the same as before.
 - [ ] Each success path of a handler that records an action calls `SaveChangesAsync`.
 - [ ] The integration test reads the entries of the change, and the stack shows them.

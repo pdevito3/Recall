@@ -24,7 +24,7 @@ For a Playwright run against an isolated stack, set `BASE_URL` to the `webfronte
 
 ## Start
 
-1. Select the run mode. In a git worktree, always use `--isolated`. In the main checkout, use `--isolated` when another stack runs at the same time.
+1. Select the run mode. In the main checkout, use `--isolated` when another stack runs at the same time.
 2. Start the stack in the background from the checkout root:
 
    ```bash

@@ -4,9 +4,9 @@ This directory is the maintained source for the proof of user-facing behavior in
 
 ## Driving conventions
 
-- Each recipe starts from the baseline state. A recipe that needs a login calls `login()` itself and uses the `name` that it returns. Do not write a fixed user name in a recipe, because each IdP has other users.
 - Use ARIA roles and accessible names. Use CSS only where a feature file names it.
 - Copy the quoted names and commands exactly.
+- A recipe that needs a login calls `login()` itself and uses the `name` that it returns. Do not write a fixed user name in a recipe, because each IdP has other users.
 - Assert that the screen matches the API response of the same run, never a fixed value.
 
 ## Proof and skip reporting
@@ -20,12 +20,7 @@ This directory is the maintained source for the proof of user-facing behavior in
 
 ## Feature entry contract
 
-Each feature file starts with an H1 title and one paragraph about the user-visible behavior. It then has exactly four H2 sections in this order:
-
-1. `Sub-features` gives short IDs, one line for each behavior.
-2. `How to get to it (user POV)` gives each user entry point.
-3. `Driving it with browse.mjs` starts with `Preconditions:`. Then labeled bullets give each user action, the exact Playwright call, and the observable result.
-4. `Gotchas` gives the traps that can waste or invalidate a verification run.
+`VerifyFeatureMapTests` checks the shape of each feature file and of this index, and names each fault.
 
 Keep implementation details out of the map. Name only user paths, stable handles, required state, commands, and observable proof.
 

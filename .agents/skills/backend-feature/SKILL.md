@@ -23,8 +23,6 @@ Read the rule doc of each area in `docs/backend/` before you change it.
 1. Ask the user for the properties and for the entrypoints of the entity: HTTP, MCP, or none.
 2. Run the script from the root of the repo. Run it with no arguments to see the options.
 
-   - `zoned-date` is a day at the place of the entity, such as a due date. The script adds the property `TimeZone`, an IANA ID that the add sets. To get the current day at the place, use `ZonedDate.TodayAt(TimeZone, now)`, not the date of the server.
-
 ### Write the domain rules
 
 The script writes generic rules. Make them the rules of the domain:
@@ -43,15 +41,16 @@ The script writes only a root that a tenant owns. For a child entity, an entity 
 
 ## 2. New Property
 
-- A new required parameter of an MCP tool that exists needs a new tool name. To keep the name, add an optional parameter with the default `null` after `CancellationToken` ("MCP versions" in `docs/backend/endpoints.md`).
-- Give each new text value a rule in `<Entity>Rules` that fits the max length. Otherwise `AutoFaker` makes text that is too long, and unrelated tests fail at random.
+Use the files of a generated feature as the pattern. `StringColumnLengthTests`, `BlueprintColumnFitTests`, `AuditSensitivityTests`, and `ModelSnapshotTests` check a new property.
+
+A new required parameter of an MCP tool that exists needs a new tool name. To keep the name, add an optional parameter with the default `null` after `CancellationToken` ("MCP versions" in `docs/backend/endpoints.md`).
 
 ## 3. New Operation
 
 1. Choose where the rule lives. Use the decision shape when a second caller needs the same rules, or when a rule reads more than one aggregate. Otherwise, use a guard on the entity.
 2. Add the method to the entity. Queue a domain event with a name in the past tense (`docs/backend/domain-events.md`).
 3. Pick the concurrency tool from `docs/backend/concurrency.md`: a version, a run again (`IRunsAgainWhenRaced`), or a lock.
-4. Write the command in `Features/<Action><Entity>/<Action><Entity>.cs`. Make the checks in the order of `docs/backend/features-and-cqrs.md#the-order-of-the-checks`. The first statement is the permission check with `IPermissionGuard`.
+4. Write the command in `Features/<Action><Entity>/<Action><Entity>.cs`. Make the checks in the order of `docs/backend/features-and-cqrs.md#the-order-of-the-checks`.
 5. If the SPA shows a button for the action, add the action to the action value object of the entity, and call `GuardAllows` after the load (`docs/backend/domain-entities.md#allowed-actions`).
 6. Add one adapter file for each entrypoint that the callers need (`docs/backend/endpoints.md`). The `[ToolAccess]` of an MCP tool matches the check of the handler.
 7. Add the telemetry with the `feature-telemetry` skill.

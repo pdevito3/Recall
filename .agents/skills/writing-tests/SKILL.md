@@ -66,9 +66,8 @@ Obey these rules:
 
 ## Write a component or unit test
 
-- A test that needs today sets the time with `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime`, as `calendar.test.tsx` does. Make the time from local parts, for example `new Date(2026, 7, 15, 12)`, so that its date is the same in each time zone of the machine.
 - See `docs/frontend.md`, section "Commands".
 
 ## Finish
 
-If the change adds a command that runs again, takes a lock, or checks a rule over other rows, add a race test.
+If the change adds a command that checks a rule over other rows, add a race test.

@@ -13,7 +13,7 @@ Before you start, read [frontend.md](../../../docs/frontend.md), [server-state.m
 
 Copy the shape of the reference feature, not its names.
 
-Recall deleted the reference feature, so `frontend/src/examples/` does not exist. Read it in the template repository, in [`frontend/src/examples/`](https://github.com/pdevito3/FullstackTemplate/tree/main/frontend/src/examples), [`frontend/src/routes/(examples)/`](<https://github.com/pdevito3/FullstackTemplate/tree/main/frontend/src/routes/(examples)>), and the `examples` folders of [`frontend/tests/`](https://github.com/pdevito3/FullstackTemplate/tree/main/frontend/tests). Copy no file from it into a folder named `examples`. For the proof of a page, use the local [`verify-recall`](../verify-recall/SKILL.md) skill.
+Recall deleted the reference feature, so `frontend/src/examples/` does not exist. Read it in the template repository, in [`frontend/src/examples/`](https://github.com/pdevito3/FullstackTemplate/tree/main/frontend/src/examples), [`frontend/src/routes/(examples)/`](<https://github.com/pdevito3/FullstackTemplate/tree/main/frontend/src/routes/(examples)>), and the `examples` folders of [`frontend/tests/`](https://github.com/pdevito3/FullstackTemplate/tree/main/frontend/tests). For the proof of a page, use the local [`verify-recall`](../verify-recall/SKILL.md) skill.
 
 ## Steps
 

@@ -62,13 +62,11 @@ pnpm test:e2e
 
 ## Rules
 
-- Use `docker compose` with a space. Do not use `docker-compose`.
 - Do not install the Aspire workload. It is obsolete.
-- Do not use persistent containers early in development. They keep state between restarts.
 
 ## Aspire
 
-- Before you add a resource, use the `list integrations` tool. Use the integration version that matches `Aspire.AppHost.Sdk`.
+- Before you add a resource, use the `list integrations` tool.
 - Get the docs for an integration with the `get integration docs` tool, then obey them.
 - To update Aspire, run `aspire update`. Then update the other packages for compatibility.
 - Prefer the official docs: https://aspire.dev, https://learn.microsoft.com/dotnet/aspire, and https://nuget.org.

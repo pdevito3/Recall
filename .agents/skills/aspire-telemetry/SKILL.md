@@ -52,7 +52,6 @@ Each feature slice already has a span and the `app.request.duration` metric from
 
 Obey these rules:
 
-- Tags and log properties carry ids, names of operations, and counts. User-entered content and personal data, such as names and email addresses, stay out of all telemetry.
 - Log messages use message templates with named properties, not string interpolation.
 - Each log call goes through `Here()`, so that the log has a call site.
 

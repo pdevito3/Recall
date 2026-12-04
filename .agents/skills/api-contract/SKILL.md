@@ -26,8 +26,6 @@ description: Regenerates and checks the Kubb API contract of the SPA. Use when y
 
 The rules are in `docs/frontend/server-state.md` and `docs/frontend.md`.
 
-- Call a generated client only in a hand-written hook in `domain/[area]/apis/`, with its key factory. Do not write an API function or a DTO type by hand.
-- Give the `signal` of the query function to the client.
 - Pick `throwOnError` by the error mode that `docs/frontend.md#api-client` gives.
 
 ## Review the result

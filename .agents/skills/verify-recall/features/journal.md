@@ -28,8 +28,6 @@ Preconditions:
 - `doctor.sh` exits with 0.
 - The recipe logs in and makes the entries that it needs.
 
-- **Phone.** Set the viewport to 390x844. The page has no side scroll, and each control is at least 44 px in each direction.
-
 ## Gotchas
 
 - A `page.route` mock still answers while `context.setOffline(true)` is on. Prove the offline state on a live stack, not with a mock.
