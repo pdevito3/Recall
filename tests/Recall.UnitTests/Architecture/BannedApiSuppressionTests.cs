@@ -31,6 +31,7 @@ public partial class BannedApiSuppressionTests
         "Recall.Server/Databases/Sqlite/WalScrub.cs",
         "Recall.Server/Databases/Sqlite/SqliteWriterLine.cs",
         "Recall.Server/Databases/Auditing/AuditVocabulary.cs",
+        "Recall.Server/Resources/Entrypoints/Http/ApiVersions.cs",
         "Recall.Server/Resources/Entrypoints/Http/EndpointDiscovery.cs",
         "Recall.Server/Resources/RequestValidationBehavior.cs",
         "Recall.Server/Databases/AppDbContext.cs",

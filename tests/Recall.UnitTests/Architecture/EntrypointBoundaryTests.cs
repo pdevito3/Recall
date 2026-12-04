@@ -78,6 +78,33 @@ public class EntrypointBoundaryTests
     }
 
     [Test]
+    public void endpoints_are_colocated_named_and_typed()
+    {
+        // Act & Assert
+        Server.Value.EndpointFaults().ShouldBeEmpty(
+            "Each line names the fix. An endpoint is a public sealed [Feature]Endpoint in " +
+            "Domain/[Entity]s/Features/[Feature]/[Feature].Http.cs, next to [Feature].cs. See docs/backend/endpoints.md.");
+    }
+
+    [Test]
+    public void mcp_tools_are_colocated_named_and_described()
+    {
+        // Act & Assert
+        Server.Value.ToolFaults().ShouldBeEmpty(
+            "Each line names the fix. A tool type is a public static [Feature]Tool in " +
+            "Domain/[Entity]s/Features/[Feature]/[Feature].Mcp.cs, next to [Feature].cs. See docs/backend/endpoints.md.");
+    }
+
+    [Test]
+    public void no_route_id_has_a_constraint()
+    {
+        // Act & Assert
+        Server.Value.RouteIdsWithAConstraint().ShouldBeEmpty(
+            "Remove the constraint from the ID in the route, such as {id:int}. The handler gives the 404 with its " +
+            "problem details, and a validator checks the shape.");
+    }
+
+    [Test]
     public void each_kind_of_server_type_is_found()
     {
         // Act
@@ -143,6 +170,49 @@ public class EntrypointBoundaryTests
             "Recall.ArchitectureFixtures.Core.CoreWithRunAgainStructOfDefault",
             "Recall.ArchitectureFixtures.Core.RunAgainCommandWithFactory",
         ]);
+    }
+
+    private static bool InTheThingsFixtures(string problem)
+        => problem.StartsWith("Recall.ArchitectureFixtures.Domain.Things.", StringComparison.Ordinal);
+
+    [Test]
+    public void rule_5_finds_an_endpoint_out_of_place_or_out_of_shape()
+    {
+        // Act & Assert
+        Fixtures.Value.EndpointFaults().Where(InTheThingsFixtures).ShouldBe(
+        [
+            "Recall.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: make Accept return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: make Handle return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: make the endpoint sealed",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: move the adapter to Features/LooseThing/LooseThing.Http.cs",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: put the static class LooseThing with its request and handler in Features/LooseThing/LooseThing.cs, in the namespace Recall.ArchitectureFixtures.Domain.Things.Features",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ThingRoutes: make the lambda of Map return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ThingRoutes: name the adapter [Feature]Endpoint",
+        ]);
+    }
+
+    [Test]
+    public void rule_6_finds_a_tool_out_of_place_or_out_of_shape()
+    {
+        // Act & Assert
+        Fixtures.Value.ToolFaults().Where(InTheThingsFixtures).ShouldBe(
+        [
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool.Handle: add [Description] to the parameter filter",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool.Handle: add [Description] to the parameter ids",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool.Handle: add [Description] to the tool",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool.Handle: return one object, such as McpPage<TDto>, not a list",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool.Handle: set UseStructuredContent = true on [McpServerTool]",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool: move the adapter to Features/ShapelessThing/ShapelessThing.Mcp.cs",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool: put the static class ShapelessThing with its request and handler in Features/ShapelessThing/ShapelessThing.cs, in the namespace Recall.ArchitectureFixtures.Domain.Things.Features",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ThingTools: name the adapter [Feature]Tool",
+        ]);
+    }
+
+    [Test]
+    public void rule_7_finds_a_route_id_with_a_constraint()
+    {
+        // Act & Assert
+        Fixtures.Value.RouteIdsWithAConstraint().ShouldBe(["/things/{id:int}/loose", "/things/{id}/parts/{partId:guid}"]);
     }
 
     [Test]

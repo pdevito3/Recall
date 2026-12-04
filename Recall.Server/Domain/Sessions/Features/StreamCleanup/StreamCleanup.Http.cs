@@ -1,8 +1,8 @@
 namespace Recall.Server.Domain.Sessions.Features;
 
-using Cleanup;
 using Dtos;
 using MediatR;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Resources.Entrypoints.Http;
 
 public sealed class StreamCleanupEndpoint : IEndpoint
@@ -23,15 +23,15 @@ public sealed class StreamCleanupEndpoint : IEndpoint
     /// Starts a Cleanup, or joins the one that runs, and sends its state as server-sent events. Each event holds the JSON
     /// <c>{ type, data: { message, stopReason } }</c>. Close the connection at any time. The Cleanup goes on, and its result stays on the Session.
     /// </summary>
-    public static async Task<IResult> Handle(
+    public static async Task<ServerSentEventsResult<CleanupEventDto>> Handle(
         string id,
         IMediator mediator,
-        CleanupWatch watch,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
         await mediator.Send(new StartCleanup.Command(id), cancellationToken);
+        var events = await mediator.Send(new StreamCleanup.Query(id), cancellationToken);
         httpContext.Response.Headers.CacheControl = "no-store";
-        return TypedResults.ServerSentEvents(watch.EventsOfAsync(id, cancellationToken));
+        return TypedResults.ServerSentEvents(events);
     }
 }

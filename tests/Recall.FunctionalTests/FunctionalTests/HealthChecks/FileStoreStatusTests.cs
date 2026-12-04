@@ -2,8 +2,8 @@ namespace Recall.FunctionalTests.FunctionalTests.HealthChecks;
 
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Recall.Server.Resources.Storage;
+using Recall.Server.Resources.Storage.Features;
 using Shouldly;
 using Sessions;
 using TestUtilities;
@@ -32,9 +32,9 @@ public class FileStoreStatusTests : TestBase
         var check = new FileStoreHealthCheck(() => "/srv/recall is full", "/srv/recall", TimeProvider.System);
 
         // Act
-        var reply = await GetFileStoreStatusEndpoint.Handle(check, CancellationToken.None);
+        var reply = await new GetFileStoreStatus.Handler(check).Handle(new GetFileStoreStatus.Query(), CancellationToken.None);
 
         // Assert
-        reply.ShouldBeOfType<Ok<FileStoreStatusDto>>().Value.ShouldBe(new FileStoreStatusDto(false));
+        reply.ShouldBe(new FileStoreStatusDto(false));
     }
 }

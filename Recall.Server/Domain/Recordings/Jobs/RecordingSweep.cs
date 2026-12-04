@@ -2,7 +2,6 @@ namespace Recall.Server.Domain.Recordings.Jobs;
 
 using BackWave.Storage;
 using Databases;
-using Features;
 using Microsoft.EntityFrameworkCore;
 using Resources;
 using Resources.Jobs;
