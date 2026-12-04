@@ -11,6 +11,7 @@ using Recall.Server.Domain.Recordings.Dtos;
 using Recall.Server.Domain.Recordings.Features;
 using Recall.Server.Domain.Recordings.Jobs;
 using Recall.Server.Domain.Sessions;
+using Recall.Server.Domain.Sessions.Features;
 using Recall.Server.Domain.TimeZones;
 using Recall.Server.Exceptions;
 using Recall.Server.Resources.Storage;
@@ -22,7 +23,7 @@ public class RecordingRaceTests : TestBase
 {
     private static readonly byte[] Slice = [0x1A, 0x45, 0xDF, 0xA3, 1];
 
-    internal static async Task<(TestingServiceScope UnderTest, TestingServiceScope Rival, Recording Recording)> ScopesWithARecordingAsync(IServiceProvider services)
+    internal static async Task<(TestingServiceScope UnderTest, TestingServiceScope Rival, Recording Recording)> ScopesWithARecordingAsync(IServiceProvider services, Action<Recording>? prepare = null)
     {
         await new TestingServiceScope().StartGraph(out _)
             .AddTenant(out var tenant)
@@ -35,6 +36,7 @@ public class RecordingRaceTests : TestBase
 
         var session = Session.Create(tenant.Id, owner.Id, $"race-{Guid.NewGuid():N}", DateTimeOffset.UnixEpoch, null, TimeZoneId.Utc, DateTimeOffset.UnixEpoch);
         var recording = Recording.Create(tenant.Id, owner.Id, session.Id, $"race-{Guid.NewGuid():N}", RecordingFormat.Webm);
+        prepare?.Invoke(recording);
         await new TestingServiceScope().InsertAsync(session);
         await new TestingServiceScope().InsertAsync(recording);
         return (underTest, rival, recording);
@@ -283,5 +285,159 @@ public class RecordingRaceTests : TestBase
         await Should.ThrowAsync<ConflictException>(store);
         var saved = await rival.SendAsync(new GetRecording.Query(recording.Id));
         saved.ByteLength.ShouldBe(Slice.Length);
+    }
+
+    /// <summary>A Recording whose first slice came and whose run began on the local engine.</summary>
+    private static void InARun(Recording recording)
+    {
+        recording.StoreSlice(0, Slice.Length);
+        recording.Finish([0], 1, Slice.Length, TranscriptionEngineKind.Local);
+        recording.BeginAttempt();
+    }
+
+    private static SaveTranscriptChunk.Command FirstChunk(Recording recording)
+        => new(recording.Id, TranscriptionEngineKind.Local, 0, Recording.SamplesPerSecond, 2 * Recording.SamplesPerSecond, "a walk by the river");
+
+    private static Task<Recording> StoredAsync(TestingServiceScope scope, Recording recording)
+        => scope.ExecuteDbContextAsync(db => db.Recordings.AsNoTracking().SingleAsync(r => r.Id == recording.Id));
+
+    [Test]
+    public async Task an_add_that_a_rival_add_of_the_same_client_id_beat_after_the_replay_check_runs_again_and_gives_the_rival_recording()
+    {
+        // Arrange
+        var pause = PauseAtQuery.After("recordings.add.replay");
+        await using var services = pause.BuildServices();
+        var (underTest, rival, recording) = await ScopesWithARecordingAsync(services);
+        var dto = new RecordingForCreationDto { ClientRecordingId = $"race-{Guid.NewGuid():N}", Format = nameof(RecordingFormat.Webm) };
+
+        // Act
+        var add = underTest.SendAsync(new AddRecording.Command(recording.SessionId, dto));
+        await pause.ReachedAsync();
+        var first = await rival.SendAsync(new AddRecording.Command(recording.SessionId, dto));
+        pause.Release();
+
+        // Assert
+        var replay = await add;
+        first.IsNew.ShouldBeTrue();
+        replay.IsNew.ShouldBeFalse();
+        replay.Recording.Id.ShouldBe(first.Recording.Id);
+        (await rival.ExecuteDbContextAsync(db => db.Recordings.CountAsync(r => r.ClientRecordingId == dto.ClientRecordingId))).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task a_complete_that_a_rival_chunk_beat_after_the_load_runs_again_and_completes_with_its_words()
+    {
+        // Arrange
+        var pause = PauseAtQuery.After("recordings.transcribe.complete");
+        await using var services = pause.BuildServices();
+        var (underTest, rival, recording) = await ScopesWithARecordingAsync(services, InARun);
+
+        // Act
+        var complete = underTest.SendAsync(new CompleteTranscription.Command(recording.Id, 0));
+        await pause.ReachedAsync();
+        (await rival.SendAsync(FirstChunk(recording))).ShouldBeTrue();
+        pause.Release();
+
+        // Assert
+        (await complete).ShouldBeTrue();
+        var stored = await StoredAsync(rival, recording);
+        stored.Status.ShouldBe(RecordingStatus.Transcribed);
+        stored.TranscribedSamples.ShouldBe(Recording.SamplesPerSecond);
+        (await rival.SendAsync(new GetSession.Query(recording.SessionId))).RawText.ShouldContain("a walk by the river");
+    }
+
+    [Test]
+    public async Task a_fail_that_a_rival_chunk_beat_after_the_load_runs_again_and_fails_with_its_words_kept()
+    {
+        // Arrange
+        var pause = PauseAtQuery.After("recordings.transcribe.fail");
+        await using var services = pause.BuildServices();
+        var (underTest, rival, recording) = await ScopesWithARecordingAsync(services, InARun);
+
+        // Act
+        var fail = underTest.SendAsync(new FailTranscription.Command(recording.Id, RecordingProblem.EngineCrashed, 0));
+        await pause.ReachedAsync();
+        (await rival.SendAsync(FirstChunk(recording))).ShouldBeTrue();
+        pause.Release();
+
+        // Assert
+        (await fail).ShouldBeTrue();
+        var stored = await StoredAsync(rival, recording);
+        stored.Status.ShouldBe(RecordingStatus.Failed);
+        stored.Problem.ShouldBe(RecordingProblem.EngineCrashed);
+        stored.TranscribedSamples.ShouldBe(Recording.SamplesPerSecond);
+        stored.HasText.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task a_wait_for_the_provider_that_a_rival_chunk_beat_after_the_load_runs_again_and_waits_with_its_words_kept()
+    {
+        // Arrange
+        var pause = PauseAtQuery.After("recordings.transcribe.wait_for_provider");
+        await using var services = pause.BuildServices();
+        var (underTest, rival, recording) = await ScopesWithARecordingAsync(services, InARun);
+
+        // Act
+        var wait = underTest.SendAsync(new WaitForTranscriptionProvider.Command(recording.Id, TranscriptionEngineKind.Local));
+        await pause.ReachedAsync();
+        (await rival.SendAsync(FirstChunk(recording))).ShouldBeTrue();
+        pause.Release();
+
+        // Assert
+        await wait;
+        var stored = await StoredAsync(rival, recording);
+        stored.Status.ShouldBe(RecordingStatus.Received);
+        stored.Problem.ShouldBe(RecordingProblem.ProviderUnavailable);
+        stored.TranscribedSamples.ShouldBe(Recording.SamplesPerSecond);
+    }
+
+    [Test]
+    public async Task a_chunk_that_a_rival_save_of_the_same_chunk_beat_after_the_load_runs_again_and_adds_its_words_once()
+    {
+        // Arrange
+        var pause = PauseAtQuery.After("recordings.transcribe.chunk");
+        await using var services = pause.BuildServices();
+        var (underTest, rival, recording) = await ScopesWithARecordingAsync(services, InARun);
+
+        // Act
+        var chunk = underTest.SendAsync(FirstChunk(recording));
+        await pause.ReachedAsync();
+        (await rival.SendAsync(FirstChunk(recording))).ShouldBeTrue();
+        pause.Release();
+
+        // Assert
+        (await chunk).ShouldBeTrue();
+        (await StoredAsync(rival, recording)).TranscribedSamples.ShouldBe(Recording.SamplesPerSecond);
+        var raw = (await rival.SendAsync(new GetSession.Query(recording.SessionId))).RawText;
+        raw.Split("a walk by the river").Length.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task a_retry_that_a_rival_retry_beat_after_the_load_runs_again_and_leaves_one_waiting_run()
+    {
+        // Arrange
+        var pause = PauseAtQuery.After("recordings.retry.load");
+        await using var services = pause.BuildServices();
+        var (underTest, rival, recording) = await ScopesWithARecordingAsync(services, r =>
+        {
+            InARun(r);
+            r.Fail(RecordingProblem.EngineCrashed);
+        });
+        var failed = await StoredAsync(rival, recording);
+
+        // Act
+        var retry = underTest.SendAsync(new RetryRecording.Command(recording.Id));
+        await pause.ReachedAsync();
+        var first = await rival.SendAsync(new RetryRecording.Command(recording.Id));
+        pause.Release();
+
+        // Assert
+        var again = await retry;
+        first.Status.ShouldBe(nameof(RecordingStatus.Received));
+        again.Status.ShouldBe(nameof(RecordingStatus.Received));
+        var stored = await StoredAsync(rival, recording);
+        stored.Status.ShouldBe(RecordingStatus.Received);
+        stored.Problem.ShouldBe(RecordingProblem.None);
+        stored.Version.ShouldBe(failed.Version + 1);
     }
 }
