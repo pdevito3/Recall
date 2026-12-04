@@ -58,7 +58,7 @@ ARG VERSION=0.0.0-local
 RUN dotnet publish -c Release -a $TARGETARCH --no-restore -o /app/publish -p:Version=$VERSION
 RUN mkdir /empty-data
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute AS runtime
 WORKDIR /app
 
 COPY --from=build /app/publish .
@@ -70,8 +70,11 @@ COPY deploy/healthcheck.sh .
 COPY --from=build --chown=1654:1654 /empty-data /data
 
 # The base image sets ASPNETCORE_HTTP_PORTS=8080. Kestrel ignores it and logs a warning, so clear it.
+# With transparent huge pages set to always, as in Docker Desktop, the glibc of Ubuntu 26.04 puts the malloc arenas of the
+# threads on huge pages, and an idle server kept about 65 MiB more. Two arenas keep it as low as on Ubuntu 24.04.
 ENV ASPNETCORE_ENVIRONMENT=Production \
-    ASPNETCORE_HTTP_PORTS=
+    ASPNETCORE_HTTP_PORTS= \
+    MALLOC_ARENA_MAX=2
 
 USER 1654:1654
 EXPOSE 8080
