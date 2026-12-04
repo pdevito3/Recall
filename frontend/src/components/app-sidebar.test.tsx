@@ -1,13 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
 import type { SummaryDto } from '@/api/generated/models/types/summary-dto'
 import type { TranscriptionEngineDto } from '@/api/generated/models/types/transcription-engine-dto'
 import type { UserSettingDto } from '@/api/generated/models/types/user-setting-dto'
-import { parseTimeZone, todayAt } from '@/lib/zoned-time'
 import { routeTree } from '@/routeTree.gen'
 import type { Answer } from '@/test/answer'
 import { signedInMember } from '@/test/session'
@@ -45,7 +44,13 @@ async function openAbout(answers: Answer[]) {
 
 test('Summaries in the main navigation opens the Summary of today', async () => {
   // Arrange
-  const today = todayAt(parseTimeZone('Europe/Lisbon'), new Date()).toString()
+  // 12:00 UTC on September 1 is September 1 in Lisbon, and September 2 in Kiritimati, the zone of the component tests.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-01T12:00:00Z'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const today = '2026-09-01'
   const day: SummaryDto = { id: null, period: 'Day', periodDate: today, periodLastDate: today, status: 'Missing', failure: 'None', content: '', sourceCount: 0 }
   const { screen, router } = await openAbout([
     { method: 'GET', path: '/api/v1/me/settings', body: setting },

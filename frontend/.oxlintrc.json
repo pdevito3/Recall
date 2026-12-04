@@ -133,6 +133,24 @@
       "rules": { "recall/search-params": "error" }
     },
     {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "recall/date-strings": "error" }
+    },
+    {
+      "files": ["src/lib/zoned-time.ts"],
+      "rules": { "recall/date-strings": "off" }
+    },
+    {
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "rules": { "recall/test-today": "error" }
+    },
+    {
+      // The fake Server of the model test stamps each save with the clock, as the real Server does, and the test reads
+      // only the order of the stamps. The timeline test's fast-load case fakes setTimeout, which drops a fake Date.
+      "files": ["src/domain/sessions/autosave/draft-saver.model.test.ts", "src/domain/sessions/components/timeline.test.tsx"],
+      "rules": { "recall/test-today": "off" }
+    },
+    {
       "files": ["src/**/*.keys.ts"],
       "rules": { "server-state/key-has-each-param": "error" }
     },

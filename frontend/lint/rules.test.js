@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
-import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, loginPageRules, searchParamRules, thenRules, wayOutRules } from './recall.js'
+import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, loginPageRules, searchParamRules, testTodayRules, thenRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
 import { recipeRules } from './verify-recipes.js'
 
@@ -377,7 +377,7 @@ describe('words made from a code', () => {
 })
 
 describe('the zone of the browser', () => {
-  const code = 'export const hour = () => new Date().getHours()'
+  const code = 'export const hour = (stamp) => new Date(stamp).getHours()'
   it.each([
     ['src/components/clock.tsx', [browserZoneRules[2].message]],
     ['src/lib/zoned-time.ts', []],
@@ -630,5 +630,20 @@ describe('search params, links, and form limits from the contract', () => {
   it('takes a limit in api-contract.ts, and refuses a second form library', () => {
     expect(messagesOf(contract)).toEqual([])
     expect(formik().map((d) => d.rule)).toEqual(['no-restricted-imports'])
+  })
+})
+
+describe('recall/date-strings and recall/test-today', () => {
+  it.each([
+    ["new Date('2026-03-14')", 'src/domain/rooms/components/a.tsx', [dateStringRules[0].message]],
+    ["Date.parse('2026-03-14')", 'src/domain/rooms/components/a.tsx', [dateStringRules[0].message]],
+    ["new Date('2026-03-14T08:00:00Z')", 'src/domain/rooms/components/a.tsx', []],
+    ["new Date('2026-03-14')", 'src/lib/zoned-time.ts', []],
+    ['new Date()', 'src/domain/rooms/components/a.tsx', []],
+    ['new Date()', 'src/domain/rooms/components/a.test.tsx', [testTodayRules[0].message]],
+    ['new Date(2026, 7, 15, 12).toISOString().slice(0, 10)', 'src/domain/rooms/components/a.test.tsx', [testTodayRules[1].message]],
+    ['new Date(2026, 7, 15, 12)', 'src/domain/rooms/components/a.test.tsx', []],
+  ].map(([code, path, expected]) => [code, path, addCase(`export const day = ${code}\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
   })
 })

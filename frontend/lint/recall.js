@@ -136,6 +136,23 @@ export const contractRules = [
   },
 ]
 
+// docs/frontend/code-style.md, "Dates and times", and .agents/skills/writing-tests/SKILL.md: a date string is midnight
+// UTC, and the UTC date is not the date of the place.
+export const dateStringRules = [{
+  selector: "NewExpression[callee.name='Date'][arguments.length=1][arguments.0.value=/^\\d{4}-\\d{2}-\\d{2}$/], CallExpression[callee.object.name='Date'][callee.property.name='parse'][arguments.0.value=/^\\d{4}-\\d{2}-\\d{2}$/]",
+  message: 'A date string is midnight UTC, which is the day before in a browser west of UTC. Parse a date with no time with parseDate(value) from @internationalized/date, and show it with formatDate from @/lib/zoned-time.',
+}]
+export const testTodayRules = [
+  {
+    selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+    message: 'Do not take the time from the clock of the machine. Set it with vi.useFakeTimers({ toFake: [\'Date\'] }) and vi.setSystemTime, and make the time from local parts, such as new Date(2026, 7, 15, 12), or from an instant, such as new Date(\'2026-09-01T05:00:00Z\').',
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^(slice|substring)$/][callee.object.callee.property.name='toISOString']",
+    message: 'Do not take a date from the UTC date. From 00:00 UTC to local midnight in the Americas, it is one day after the local date. Make the date from local parts, or use todayAt(zone, now) from @/lib/zoned-time.',
+  },
+]
+
 export default {
   meta: { name: 'recall' },
   rules: {
@@ -149,5 +166,7 @@ export default {
     'no-barrel': selectorRule(barrelRules),
     'search-params': selectorRule(searchParamRules),
     'contract-values': selectorRule(contractRules),
+    'date-strings': selectorRule(dateStringRules),
+    'test-today': selectorRule(testTodayRules),
   },
 }
