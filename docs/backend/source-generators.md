@@ -60,6 +60,7 @@ If a site calls a banned API, suppress RS0030 on the method. Start the justifica
 - Each `Regex` constructor, and each static `Regex` method that takes a pattern: `IsMatch`, `Match`, `Matches`, `Split`, `Replace`, `Count`, `EnumerateMatches`, and `EnumerateSplits`.
 - `Activator.CreateInstance(Type)`, `Activator.CreateInstance(Type, object[])`, `Activator.CreateInstance(Type, bool)`, and `Activator.CreateInstance<T>()`.
 - `Type.GetProperties()` and `Type.GetProperties(BindingFlags)`.
+- The HTTP JSON helpers that serialize by reflection: each overload with no `JsonTypeInfo` or context of `JsonContent.Create`, the `HttpClient` JSON calls (`PostAsJsonAsync`, `GetFromJsonAsync`, and the others), `ReadFromJsonAsync`, `WriteAsJsonAsync`, `Results.Json`, and `TypedResults.Json`.
 
 The build does not ban `GetCustomAttribute`, `MakeGenericType`, `MakeGenericMethod`, `GetField`, or the `JsonSerializer` overloads with no `JsonTypeInfo`. The `source-generators` skill and the review catch these.
 
