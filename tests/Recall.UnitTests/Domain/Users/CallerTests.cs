@@ -16,7 +16,7 @@ public class CallerTests
 
     private const string DelegatedClientId = "clinic-assistant";
     private const string MachineClientId = "fleet-sync";
-    private const string TokenId = "pat_0199f0c1a2b37c4d8e9f0a1b2c3d4e5f";
+    private const string TokenId = "pat_00000000000000000000000000000001";
 
     private const string MachineClientDenial =
         "This client has no permissions. It can read only the data that needs no permission.";

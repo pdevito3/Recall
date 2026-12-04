@@ -7,7 +7,7 @@ using Shouldly;
 
 public class PatClaimsTests
 {
-    private const string TokenId = "pat_0199f0c1a2b37c4d8e9f0a1b2c3d4e5f";
+    private const string TokenId = "pat_00000000000000000000000000000001";
     private const string Subject = "usr_0199f0c1a2b37c4d8e9f0a1b2c3d4e5f";
 
     private static readonly PatClaims Token = new(TokenId, new TokenGrant([Permission.ReadUsers()], JournalAccess.Read));
