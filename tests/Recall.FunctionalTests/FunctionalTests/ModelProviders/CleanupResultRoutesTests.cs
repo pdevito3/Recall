@@ -159,8 +159,8 @@ public class CleanupResultRoutesTests : TestBase
         var session = await CleanedSessionAsync(scenario, ReplyWith("I had lunch with Sam and Kim.", people: ["Sam", "Kim"]));
 
         // Act
-        var bound = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Sam", approve = true, bindToPersonId = samuel.Id });
-        var dropped = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Kim", approve = false });
+        var bound = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Sam", approve = true, createNew = false, bindToPersonId = samuel.Id });
+        var dropped = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Kim", approve = false, createNew = false });
 
         // Assert
         bound.CleanedText.ShouldContain(samuel.Id);
@@ -180,7 +180,7 @@ public class CleanupResultRoutesTests : TestBase
         var session = await CleanedSessionAsync(scenario, ReplyWith("I had lunch with Sam.", people: ["Sam"]));
 
         // Act
-        var answer = await FactoryClient.PostAsJsonAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Sam", approve = true, bindToPersonId = other.Id });
+        var answer = await FactoryClient.PostAsJsonAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Sam", approve = true, createNew = false, bindToPersonId = other.Id });
 
         // Assert
         answer.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -263,7 +263,7 @@ public class CleanupResultRoutesTests : TestBase
         var session = await CleanedSessionAsync(scenario, ReplyWith("Обед с Sam.", people: ["Sam"]));
 
         // Act
-        var tagged = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Sam", approve = true });
+        var tagged = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Sam", approve = true, createNew = false });
 
         // Assert
         tagged.CleanedText.ShouldContain("Обед");
@@ -278,7 +278,7 @@ public class CleanupResultRoutesTests : TestBase
         var session = await CleanedSessionAsync(scenario, ReplyWith(words, people: ["Quinn"]));
 
         // Act
-        var answer = await FactoryClient.PostAsJsonAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Quinn", approve = true });
+        var answer = await FactoryClient.PostAsJsonAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Quinn", approve = true, createNew = false });
         var people = await ExecuteDbContextAsync(db => db.People.IgnoreQueryFilters().CountAsync(person => person.Label == "Quinn" && person.UserId == scenario.Member.Id));
         var after = await scenario.ReadAsync(session.Id);
 
@@ -301,7 +301,7 @@ public class CleanupResultRoutesTests : TestBase
         await JournalScenario.ExecuteOutOfBandAsync("UPDATE people SET is_deleted = 1 WHERE id = $id", ("$id", sam.Id));
 
         // Act
-        var approved = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Sam", approve = true });
+        var approved = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Sam", approve = true, createNew = false });
 
         // Assert
         approved.PeopleProposals.ShouldBeEmpty();
@@ -588,7 +588,7 @@ public class CleanupResultRoutesTests : TestBase
 
         // Assert
         unknownBase.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        noBase.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        noBase.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         whileRunning.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         blank.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }

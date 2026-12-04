@@ -9934,14 +9934,12 @@
             }
           },
           "baseRawRevision": {
-            "maximum": 2147483647,
             "minimum": 1,
             "type": "integer",
             "description": "The Revision of Raw that the model read. A later Revision of Raw makes the Session Stale.",
             "format": "int32"
           },
           "baseCleanedRevision": {
-            "maximum": 2147483647,
             "minimum": 0,
             "type": "integer",
             "description": "The number of the Cleaned Draft that the device read, 0 for the empty Draft. If Cleaned moved after it, Cleaned stays and the result waits in History.",
@@ -9985,8 +9983,8 @@
       "CorrectionForCreationDto": {
         "required": [
           "canonicalTerm",
-          "mishearings",
-          "hardReplace"
+          "hardReplace",
+          "mishearings"
         ],
         "type": "object",
         "properties": {
@@ -10017,9 +10015,9 @@
       "CorrectionForUpdateDto": {
         "required": [
           "canonicalTerm",
+          "hardReplace",
           "version",
-          "mishearings",
-          "hardReplace"
+          "mishearings"
         ],
         "type": "object",
         "properties": {
@@ -11577,8 +11575,8 @@
       "ModelProviderForUpdateDto": {
         "required": [
           "name",
-          "version",
-          "makeActive"
+          "makeActive",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -12054,7 +12052,7 @@
           },
           "createNew": {
             "type": "boolean",
-            "description": "True adds a Person with this label, also when one has that label. Send it only when a person asks for a second one."
+            "description": "True adds a Person with this label, also when one has that label. Send true only when a person asks for a second one."
           }
         }
       },
@@ -13875,14 +13873,12 @@
         "type": "object",
         "properties": {
           "revision": {
-            "maximum": 2147483647,
             "minimum": 1,
             "type": "integer",
             "description": "The Cleaned Revision that holds the waiting result, from `waitingCleanupRevision` of the Session.",
             "format": "int32"
           },
           "baseCleanedRevision": {
-            "maximum": 2147483647,
             "minimum": 0,
             "type": "integer",
             "description": "The number of the Cleaned Draft that the person read.",

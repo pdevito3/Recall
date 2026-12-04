@@ -26,7 +26,6 @@ export type CleanupResultDto = {
      *
      * Format: `int32`
      * @minLength 1
-     * @maxLength 2147483647
      * @type integer
     */
     baseRawRevision: number;
@@ -35,7 +34,6 @@ export type CleanupResultDto = {
      *
      * Format: `int32`
      * @minLength 0
-     * @maxLength 2147483647
      * @type integer
     */
     baseCleanedRevision: number;

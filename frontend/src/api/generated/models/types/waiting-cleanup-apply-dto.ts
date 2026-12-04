@@ -9,7 +9,6 @@ export type WaitingCleanupApplyDto = {
      *
      * Format: `int32`
      * @minLength 1
-     * @maxLength 2147483647
      * @type integer
     */
     revision: number;
@@ -18,7 +17,6 @@ export type WaitingCleanupApplyDto = {
      *
      * Format: `int32`
      * @minLength 0
-     * @maxLength 2147483647
      * @type integer
     */
     baseCleanedRevision: number;

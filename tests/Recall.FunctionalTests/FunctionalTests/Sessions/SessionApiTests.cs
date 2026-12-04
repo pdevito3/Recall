@@ -761,7 +761,7 @@ public class SessionApiTests : TestBase
 
         // Act
         var metadata = await FactoryClient.PutAsJsonAsync(ApiRoutes.Sessions.Metadata(session.Id), new { moods = (string[]?)null, userTopics = new string?[] { null }, metadataVersion = 0 });
-        var correction = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { canonicalTerm = "term", mishearings = (string[]?)null });
+        var correction = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { hardReplace = false, canonicalTerm = "term", mishearings = (string[]?)null });
 
         // Assert
         metadata.StatusCode.ShouldBe(HttpStatusCode.OK);

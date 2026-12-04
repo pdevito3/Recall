@@ -21,7 +21,7 @@ export type PersonProposalResponseDto = {
     */
     bindToPersonId?: string | null;
     /**
-     * @description True adds a Person with this label, also when one has that label. Send it only when a person asks for a second one.
+     * @description True adds a Person with this label, also when one has that label. Send true only when a person asks for a second one.
      * @type boolean
     */
     createNew: boolean;

@@ -93,7 +93,7 @@ public class TwoPeopleOfOneNameTests : TestBase
         await PostAsync(ApiRoutes.Sessions.CleanupResult(session.Id), new { cleanedMarkdown = "Coffee with Jane", peopleProposal = Jane, baseCleanedRevision = 0, baseRawRevision = 1 });
 
         // Act
-        var bound = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Jane", approve = true, bindToPersonId = doe.Id });
+        var bound = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Jane", approve = true, createNew = false, bindToPersonId = doe.Id });
 
         // Assert
         PersonMentions.PersonIdsIn(bound.CleanedText).ShouldBe([doe.Id]);
@@ -192,7 +192,7 @@ public class TwoPeopleOfOneNameTests : TestBase
         var kim = await AddAsync(new { label = "Kim" });
 
         // Act
-        var reply = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Kim", approve = true });
+        var reply = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Kim", approve = true, createNew = false });
 
         // Assert
         PersonMentions.PersonIdsIn(reply.CleanedText).ShouldBe([kim.Id]);
@@ -212,7 +212,7 @@ public class TwoPeopleOfOneNameTests : TestBase
         await AddAsync(new { label = "Jane", fullName = "Jane Doe" });
 
         // Act
-        var bound = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Jane", approve = true, bindToPersonId = park.Id });
+        var bound = await PostAsync(ApiRoutes.Sessions.RespondToPersonProposal(session.Id), new { label = "Jane", approve = true, createNew = false, bindToPersonId = park.Id });
 
         // Assert
         PersonMentions.PersonIdsIn(bound.CleanedText).ShouldBe([park.Id]);

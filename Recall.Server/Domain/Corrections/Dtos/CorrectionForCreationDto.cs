@@ -9,6 +9,7 @@ public sealed record CorrectionForCreationDto
     /// or digits, such as <c>cor_</c> and a UUID with no hyphens. Another form gives 422. A second create with this ID
     /// returns the same Correction.
     /// </summary>
+    [CallerMadeId]
     [SchemaMaxLength(typeof(EntityId), nameof(EntityId.MaxLength))]
     public string? Id { get; init; }
     [RequiredField]
@@ -16,5 +17,5 @@ public sealed record CorrectionForCreationDto
     public string CanonicalTerm { get; init; } = default!;
     [SchemaMaxLength(typeof(Correction), nameof(Correction.MishearingMaxLength))]
     public IReadOnlyList<string> Mishearings { get; init; } = [];
-    public bool HardReplace { get; init; }
+    public required bool HardReplace { get; init; }
 }

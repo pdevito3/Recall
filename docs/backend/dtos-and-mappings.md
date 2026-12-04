@@ -34,7 +34,7 @@ Endpoint gets UserForCreationDto
 2. Give a required property `= default!`. Make an optional property nullable.
 3. Use different DTOs for the response and for each request body.
 4. Keep a DTO flat. Use a nested DTO only when the data is a real child, such as a list of line items.
-5. Do not put an `Id`, `LastModifiedOn`, or internal data in a request DTO.
+5. Do not put an `Id`, `LastModifiedOn`, or internal data in a request DTO. The one exception is a create whose caller makes the ID: a device that makes the ID so that a repeat create returns the same record, or a name that is the ID in a URL. Mark that `Id` with `[CallerMadeId]`.
 6. In a request DTO, mark each non-nullable value-type property (`Guid`, `int`, `bool`, and more) with `required`. Without it, a missing field binds to the default value, and the request gets a 422 from a domain rule, not a 400.
 7. In a request DTO, give each non-nullable string property `[RequiredField]` from `Resources/RequiredFieldAttribute.cs`. This rule also applies to a child DTO, such as a DTO in a list of line items. A unit test fails if a non-nullable string property of a request DTO or of a child DTO has no `[RequiredField]`. `RequestValidationBehavior` does not read nullable annotations, so without it a missing field binds to null. With it, a missing field gets a 400 with a message that uses the JSON name of the field, and an empty string goes to the domain rules, which give a 422. The message names the field as the client sends it, for example "The firstName field is required.", not with a display name such as "First name", so that a client can match the message to its field.
 8. Give the response DTO of an aggregate root `public uint Version { get; init; }`. Give each `[EntityName]ForUpdateDto` `public required uint Version { get; init; }`, and give its update model `public uint Version { get; init; }`. Mapperly maps it by name. The client sends back the version that it loaded, and the entity checks it (see [domain-entities.md](domain-entities.md#versions)). A unit test fails if a `ForUpdateDto` has no required `Version`.
@@ -85,7 +85,7 @@ public sealed class UserParametersDto : BasePaginationParameters
 
 A model is a `sealed record` with the same style as a DTO.
 
-The creation model has a nullable `Id`. The test entity graph uses it to give an entity a fixed ID. A `ForCreationDto` never has an `Id`, and the mapper ignores the `Id` target.
+The creation model has a nullable `Id`. The test entity graph uses it to give an entity a fixed ID. A `ForCreationDto` has an `Id` only with `[CallerMadeId]`. Otherwise the mapper ignores the `Id` target.
 
 <!-- code: Recall.Server/Domain/Users/Models/UserForCreation.cs -->
 ```csharp

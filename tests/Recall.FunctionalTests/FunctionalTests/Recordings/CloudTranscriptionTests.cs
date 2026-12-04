@@ -124,6 +124,7 @@ public class CloudTranscriptionTests : TestBase
             baseUrl = provider.BaseUrl,
             apiKey = CleanupScenario.NewKey(),
             model = provider.Model,
+            makeActive = false,
             version = provider.Version,
         });
         updated.StatusCode.ShouldBe(HttpStatusCode.OK, await updated.Content.ReadAsStringAsync());

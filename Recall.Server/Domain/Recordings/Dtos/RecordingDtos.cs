@@ -17,8 +17,8 @@ public sealed record RecordingForCreationDto
 
 public sealed record RecordingFinishDto
 {
-    public int SliceCount { get; init; }
-    public long ByteLength { get; init; }
+    public required int SliceCount { get; init; }
+    public required long ByteLength { get; init; }
 
     /// <summary>
     /// Each tap of New paragraph, in ms from the start of the audio. Optional, so a client with no button sends none. The

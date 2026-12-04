@@ -256,7 +256,7 @@ public class ModelProviderApiTests : TestBase
         var firstProtected = (await JournalKeyOfAsync(provider.Id)).ShouldNotBeNull();
 
         // Act
-        var replaced = await FactoryClient.PutAsJsonAsync(ApiRoutes.ModelProviders.GetRecord(provider.Id), new { name = provider.Name, baseUrl = provider.BaseUrl, apiKey = key, version = provider.Version });
+        var replaced = await FactoryClient.PutAsJsonAsync(ApiRoutes.ModelProviders.GetRecord(provider.Id), new { name = provider.Name, baseUrl = provider.BaseUrl, apiKey = key, makeActive = false, version = provider.Version });
         replaced.StatusCode.ShouldBe(HttpStatusCode.OK, await replaced.Content.ReadAsStringAsync());
         var secondProtected = (await JournalKeyOfAsync(provider.Id)).ShouldNotBeNull();
         (await FactoryClient.DeleteAsync(ApiRoutes.ModelProviders.GetRecord(provider.Id))).EnsureSuccessStatusCode();
@@ -282,10 +282,10 @@ public class ModelProviderApiTests : TestBase
         const string other = "https://elsewhere.example/v1";
 
         // Act
-        var noKey = await FactoryClient.PutAsJsonAsync(ApiRoutes.ModelProviders.GetRecord(provider.Id), new { name = provider.Name, baseUrl = other, version = provider.Version });
-        var sameAddress = await FactoryClient.PutAsJsonAsync(ApiRoutes.ModelProviders.GetRecord(provider.Id), new { name = "Renamed", baseUrl = provider.BaseUrl, version = provider.Version });
+        var noKey = await FactoryClient.PutAsJsonAsync(ApiRoutes.ModelProviders.GetRecord(provider.Id), new { name = provider.Name, baseUrl = other, makeActive = false, version = provider.Version });
+        var sameAddress = await FactoryClient.PutAsJsonAsync(ApiRoutes.ModelProviders.GetRecord(provider.Id), new { name = "Renamed", baseUrl = provider.BaseUrl, makeActive = false, version = provider.Version });
         var renamed = (await sameAddress.Content.ReadFromJsonAsync<ModelProviderDto>()).ShouldNotBeNull();
-        var withKey = await FactoryClient.PutAsJsonAsync(ApiRoutes.ModelProviders.GetRecord(provider.Id), new { name = "Renamed", baseUrl = other, apiKey = key, version = renamed.Version });
+        var withKey = await FactoryClient.PutAsJsonAsync(ApiRoutes.ModelProviders.GetRecord(provider.Id), new { name = "Renamed", baseUrl = other, apiKey = key, makeActive = false, version = renamed.Version });
 
         // Assert
         noKey.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);

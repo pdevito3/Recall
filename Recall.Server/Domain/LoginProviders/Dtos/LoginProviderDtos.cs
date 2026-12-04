@@ -44,6 +44,7 @@ public sealed record LoginProviderListDto
 public sealed record LoginProviderForCreationDto
 {
     /// <summary>The name of the provider in the sign-in URLs: letters, digits, dashes, or underscores.</summary>
+    [CallerMadeId]
     [RequiredField]
     [SchemaMaxLength(typeof(LoginProvider), nameof(LoginProvider.IdMaxLength))]
     public string Id { get; init; } = default!;

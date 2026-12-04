@@ -42,7 +42,7 @@ public class CorrectionCreateReplayTests : TestBase
         // Arrange
         var (_, member) = await JournalScenario.AddPeopleAsync();
         FactoryClient.SignInAsAppUser(member.Identifier);
-        var body = new { id = DeviceId, canonicalTerm = "Kubernetes" };
+        var body = new { id = DeviceId, canonicalTerm = "Kubernetes", hardReplace = false };
         await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, body);
         await FactoryClient.DeleteAsync(ApiRoutes.Corrections.GetRecord(DeviceId));
 
@@ -61,11 +61,11 @@ public class CorrectionCreateReplayTests : TestBase
         // Arrange
         var (admin, member) = await JournalScenario.AddPeopleAsync();
         FactoryClient.SignInAsAppUser(member.Identifier);
-        await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { id = DeviceId, canonicalTerm = "Kubernetes" });
+        await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { id = DeviceId, canonicalTerm = "Kubernetes", hardReplace = false });
         FactoryClient.SignInAsAppUser(admin.Identifier);
 
         // Act
-        var taken = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { id = DeviceId, canonicalTerm = "Other" });
+        var taken = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { id = DeviceId, canonicalTerm = "Other", hardReplace = false });
         var adminList = await FactoryClient.GetFromJsonAsync<CorrectionDto[]>(ApiRoutes.Corrections.Root);
         FactoryClient.SignInAsAppUser(member.Identifier);
         var memberCorrection = await FactoryClient.GetFromJsonAsync<CorrectionDto>(ApiRoutes.Corrections.GetRecord(DeviceId));
@@ -82,12 +82,12 @@ public class CorrectionCreateReplayTests : TestBase
         // Arrange
         var (admin, member) = await JournalScenario.AddPeopleAsync();
         FactoryClient.SignInAsAppUser(member.Identifier);
-        await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { id = DeviceId, canonicalTerm = "Kubernetes" });
+        await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { id = DeviceId, canonicalTerm = "Kubernetes", hardReplace = false });
         await FactoryClient.DeleteAsync(ApiRoutes.Corrections.GetRecord(DeviceId));
         FactoryClient.SignInAsAppUser(admin.Identifier);
 
         // Act
-        var taken = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { id = DeviceId, canonicalTerm = "Other" });
+        var taken = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { id = DeviceId, canonicalTerm = "Other", hardReplace = false });
         var adminList = await FactoryClient.GetFromJsonAsync<CorrectionDto[]>(ApiRoutes.Corrections.Root);
         FactoryClient.SignInAsAppUser(member.Identifier);
         var memberFeed = await FactoryClient.PullAsync();
@@ -110,7 +110,7 @@ public class CorrectionCreateReplayTests : TestBase
         var answers = new List<HttpResponseMessage>();
         foreach (var id in ids)
         {
-            var body = new { id, canonicalTerm = "Kubernetes" };
+            var body = new { id, canonicalTerm = "Kubernetes", hardReplace = false };
             var sends = Enumerable.Range(0, 4).Select(_ => FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, body));
             answers.AddRange(await Task.WhenAll(sends));
         }
@@ -132,7 +132,7 @@ public class CorrectionCreateReplayTests : TestBase
         FactoryClient.SignInAsAppUser(member.Identifier);
 
         // Act
-        var response = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { id = "ses_0199f2a1b2c34d5e8f90a1b2c3d4e5f6", canonicalTerm = "Kubernetes" });
+        var response = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { id = "ses_0199f2a1b2c34d5e8f90a1b2c3d4e5f6", canonicalTerm = "Kubernetes", hardReplace = false });
         var list = await FactoryClient.GetFromJsonAsync<CorrectionDto[]>(ApiRoutes.Corrections.Root);
 
         // Assert

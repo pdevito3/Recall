@@ -9,6 +9,6 @@ public sealed record CorrectionForUpdateDto
     public string CanonicalTerm { get; init; } = default!;
     [SchemaMaxLength(typeof(Correction), nameof(Correction.MishearingMaxLength))]
     public IReadOnlyList<string> Mishearings { get; init; } = [];
-    public bool HardReplace { get; init; }
+    public required bool HardReplace { get; init; }
     public required uint Version { get; init; }
 }
