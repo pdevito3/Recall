@@ -15,6 +15,8 @@ public static class ProposeLifeDetailUpdate
 {
     public const string NoModelProviderMessage = "No model provider is active, so Recall cannot read your update. Ask an Admin to connect a model provider, pick a model, and make it active.";
 
+    public const string BadAnswerMessage = "The model provider sent an answer that Recall cannot use. Send the update again, or ask an Admin to pick a stronger model.";
+
     public sealed record Command(LifeDetailUpdateForCreationDto Dto) : IRequest<LifeDetailUpdateDto>;
 
     public sealed class Handler(AppDbContext dbContext, IModelProviderClient client, ApiKeyProtector keys) : IRequestHandler<Command, LifeDetailUpdateDto>
@@ -67,7 +69,7 @@ public static class ProposeLifeDetailUpdate
         private static string MessageOf(ProviderFailureKind kind) => kind switch
         {
             ProviderFailureKind.Refused => "The model provider refused the update. Ask an Admin to test the connection to the model provider.",
-            ProviderFailureKind.BadOutput => "The model provider sent an answer that Recall cannot use. Send the update again, or ask an Admin to pick a stronger model.",
+            ProviderFailureKind.BadOutput => BadAnswerMessage,
             _ => "The model provider did not answer. Send the update again in a few minutes.",
         };
     }

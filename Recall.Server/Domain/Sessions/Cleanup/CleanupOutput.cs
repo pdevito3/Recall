@@ -36,9 +36,9 @@ public sealed class CleanupOutput
     private sealed record Wire(string? CleanedMarkdown, string? Synopsis, string[]? TopicSuggestions, string[]? PeopleProposal, string[]? MoodSuggestions, JsonElement? LifeDetailChanges);
 
     /// <summary>
-    /// Null when the words are not usable. A model can put words around the object, so this reads from the first brace to the
-    /// last one. Each list loses each hidden character, and drops a value that the app cannot store, a value that is blank or too
-    /// long, and a Mood outside the list of the app.
+    /// Null when the words are not usable, also when they hold no list of "lifeDetailChanges". A model can put words around
+    /// the object, so this reads from the first brace to the last one. Each list loses each hidden character, and drops a value
+    /// that the app cannot store, a value that is blank or too long, and a Mood outside the list of the app.
     /// </summary>
     public static CleanupOutput? Parse(string modelText, IReadOnlyList<string> lifeDetailIdsInPrompt)
     {
@@ -50,8 +50,9 @@ public sealed class CleanupOutput
         try
         {
             return JsonSerializer.Deserialize<Wire>(modelText[start..(end + 1)], Web) is { } wire
+                && LifeDetailAnswer.ChangesOf(wire.LifeDetailChanges, lifeDetailIdsInPrompt) is { } lifeDetailChanges
                 ? Checked(wire.CleanedMarkdown, wire.Synopsis, wire.TopicSuggestions, wire.PeopleProposal, wire.MoodSuggestions,
-                    new LifeDetailReading.Read(LifeDetailAnswer.ChangesOf(wire.LifeDetailChanges, lifeDetailIdsInPrompt)))
+                    new LifeDetailReading.Read(lifeDetailChanges))
                 : null;
         }
         catch (JsonException)

@@ -21,6 +21,7 @@ public class CleanupOutputTests
             topicSuggestions = new[] { $"wo{bidi}rk", $"{control}", "home" },
             moodSuggestions = new[] { "joyful", "Pwned", $"Cal{bidi}m" },
             peopleProposal = new[] { $"An{control}na" },
+            lifeDetailChanges = Array.Empty<object>(),
         });
 
         // Act
@@ -50,7 +51,7 @@ public class CleanupOutputTests
     public void words_around_the_object_do_not_matter()
     {
         // Act
-        var output = CleanupOutput.Parse("Here it is:\n{\"cleanedMarkdown\":\"Clean\",\"synopsis\":\" Recap \",\"topicSuggestions\":[\"work\"],\"peopleProposal\":[\"Sam\"],\"moodSuggestions\":[\"calm\"]}\nDone.", []);
+        var output = CleanupOutput.Parse("Here it is:\n{\"cleanedMarkdown\":\"Clean\",\"synopsis\":\" Recap \",\"topicSuggestions\":[\"work\"],\"peopleProposal\":[\"Sam\"],\"moodSuggestions\":[\"calm\"],\"lifeDetailChanges\":[]}\nDone.", []);
 
         // Assert
         output.ShouldNotBeNull();

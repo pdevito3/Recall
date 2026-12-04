@@ -66,11 +66,24 @@ public class LifeDetailAnswerTests
 
     [Test]
     [Property("Rule", "LD-8")]
-    public void a_cleanup_answer_with_no_changes_or_changes_that_are_not_a_list_gives_none()
+    [Arguments("""{"cleanedMarkdown": "Clean", "synopsis": "Recap"}""")]
+    [Arguments("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": null}""")]
+    [Arguments("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": {"change": "add"}}""")]
+    public void a_cleanup_answer_with_no_list_of_changes_is_not_usable(string answer)
     {
         // Act & Assert
-        CleanupOutput.Parse("""{"cleanedMarkdown": "Clean", "synopsis": "Recap"}""", InPrompt)!.LifeDetails.ShouldBeOfType<LifeDetailReading.Read>().Changes.ShouldBeEmpty();
-        CleanupOutput.Parse("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": {"change": "add"}}""", InPrompt)!.LifeDetails.ShouldBeOfType<LifeDetailReading.Read>().Changes.ShouldBeEmpty();
+        CleanupOutput.Parse(answer, InPrompt).ShouldBeNull();
+    }
+
+    [Test]
+    [Property("Rule", "LD-8")]
+    public void a_cleanup_answer_with_an_empty_list_of_changes_read_the_life_details_and_proposes_none()
+    {
+        // Act
+        var output = CleanupOutput.Parse("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": []}""", InPrompt);
+
+        // Assert
+        output.ShouldNotBeNull().LifeDetails.ShouldBeOfType<LifeDetailReading.Read>().Changes.ShouldBeEmpty();
     }
 
     [Test]
@@ -91,7 +104,10 @@ public class LifeDetailAnswerTests
     [Arguments("Not an object at all")]
     [Arguments("{ broken")]
     [Arguments("[1, 2]")]
-    public void an_update_answer_with_no_object_is_no_answer(string answer)
+    [Arguments("{}")]
+    [Arguments("""{"lifeDetailChanges": null}""")]
+    [Arguments("""{"lifeDetailChanges": {"change": "add", "text": "I have a dog."}}""")]
+    public void an_update_answer_with_no_list_of_changes_is_no_answer(string answer)
     {
         // Act & Assert
         LifeDetailAnswer.Parse(answer, []).ShouldBeNull();

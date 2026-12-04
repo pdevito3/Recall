@@ -17,8 +17,8 @@ public static class LifeDetailAnswer
         try
         {
             using var answer = JsonDocument.Parse(modelText[start..(end + 1)]);
-            return answer.RootElement.ValueKind == JsonValueKind.Object
-                ? ChangesOf(answer.RootElement.TryGetProperty("lifeDetailChanges", out var changes) ? changes : null, detailIdsInPrompt)
+            return answer.RootElement.ValueKind == JsonValueKind.Object && answer.RootElement.TryGetProperty("lifeDetailChanges", out var changes)
+                ? ChangesOf(changes, detailIdsInPrompt)
                 : null;
         }
         catch (JsonException)
@@ -27,10 +27,11 @@ public static class LifeDetailAnswer
         }
     }
 
-    public static IReadOnlyList<ProposedChange> ChangesOf(JsonElement? changes, IReadOnlyList<string> detailIdsInPrompt)
+    /// <summary>Null when the answer has no list of changes, which is not the same answer as an empty list.</summary>
+    public static IReadOnlyList<ProposedChange>? ChangesOf(JsonElement? changes, IReadOnlyList<string> detailIdsInPrompt)
     {
         if (changes is not { ValueKind: JsonValueKind.Array } list)
-            return [];
+            return null;
 
         return list.EnumerateArray()
             .Select(item => ChangeOf(item, detailIdsInPrompt))

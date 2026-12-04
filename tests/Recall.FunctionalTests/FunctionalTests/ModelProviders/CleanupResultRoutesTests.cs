@@ -33,6 +33,7 @@ public class CleanupResultRoutesTests : TestBase
         topicSuggestions = topics ?? [],
         moodSuggestions = moods ?? [],
         peopleProposal = people ?? [],
+        lifeDetailChanges = Array.Empty<object>(),
     });
 
     private static async Task<SessionDto> CleanedSessionAsync(CleanupScenario scenario, string reply)

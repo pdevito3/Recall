@@ -154,17 +154,20 @@ public class LifeDetailApiTests : TestBase
 
     [Test]
     [Property("Rule", "LD-5")]
-    public async Task an_update_with_an_answer_that_is_not_an_object_gives_422_and_stores_nothing()
+    [Arguments("I cannot help with that.")]
+    [Arguments("""{"changes": [{"change": "add", "text": "I live in Ohio."}]}""")]
+    public async Task an_update_with_an_answer_that_has_no_list_of_changes_gives_422_and_stores_nothing(string answer)
     {
         // Arrange
         await using var scenario = await CleanupScenario.StartAsync(FactoryClient);
-        scenario.Fake.Behavior.Reply = "I cannot help with that.";
+        scenario.Fake.Behavior.Reply = answer;
 
         // Act
         var update = await FactoryClient.PostAsJsonAsync(ApiRoutes.LifeDetails.Updates, new { words = "I moved to Ohio." });
 
         // Assert
         update.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await update.Content.ReadAsStringAsync()).ShouldContain(ProposeLifeDetailUpdate.BadAnswerMessage);
         (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldBeEmpty();
     }
 
