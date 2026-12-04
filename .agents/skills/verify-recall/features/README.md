@@ -52,6 +52,7 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Imports](./imports.md) covers `/imports` and `/imports/<id>`: the batches that an agent fills over REST, the review of the entries by day, the edit, the reject of an entry or a day, the accept, the discard, and the setting on `/settings`.
 - [Life details](./life-details.md) covers `/life-details`: the invitation on the empty journal, the add of a fact, an update that proposes changes, and the accept and the reject of the proposals of an update and of a Cleanup.
 - [People](./people.md) covers `/people`: the list, the add, the full name and the notes of a Person, and the choice between two People of one name on the People proposal of an entry.
+- [Corrections](./corrections.md) covers `/corrections`: the known words, the list of misheard words, the search, the add, the edit that can make a term a known word, and the delete.
 
 ## Not mapped yet
 - Swagger UI on the server (`/swagger`). The Playwright spec `frontend/e2e/auth-flows.spec.ts` covers it.
