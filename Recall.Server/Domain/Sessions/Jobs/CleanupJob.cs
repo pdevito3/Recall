@@ -67,9 +67,13 @@ public sealed class CleanupJob(
                 return;
             }
 
+            var output = reply is ProviderReply<string>.Answered answered ? CleanupOutput.Parse(answered.Value, work.LifeDetailIds) : null;
+            if (output?.LifeDetails is LifeDetailReading.Read { NotAList: true })
+                _logger.Here().Warning("Cleanup {CleanupRunId} of session {SessionId}: attempt {Attempt}, the Life detail changes of the answer are not a list, so the Cleanup proposes none", runId, sessionId, context.Attempt);
+
             step = reply switch
             {
-                ProviderReply<string>.Answered answered when CleanupOutput.Parse(answered.Value, work.LifeDetailIds) is { } output
+                ProviderReply<string>.Answered when output is not null
                     => await CompleteAsync(sessionId, userId, tenantId, runId, work.RawRevision, output, cancellationToken),
                 ProviderReply<string>.Answered => new CleanupStep.Fail(CleanupFailure.BadModelOutput),
                 ProviderReply<string>.Failed failed => CleanupAttempt.AfterFailure(failed.Failure, context.Attempt),

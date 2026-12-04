@@ -17,9 +17,10 @@ public static class LifeDetailAnswer
         try
         {
             using var answer = JsonDocument.Parse(modelText[start..(end + 1)]);
-            return answer.RootElement.ValueKind == JsonValueKind.Object && answer.RootElement.TryGetProperty("lifeDetailChanges", out var changes)
-                ? ChangesOf(changes, detailIdsInPrompt)
-                : null;
+            return answer.RootElement.ValueKind == JsonValueKind.Object
+                && answer.RootElement.TryGetProperty("lifeDetailChanges", out var changes) && changes.ValueKind == JsonValueKind.Array
+                    ? ChangesOf(changes, detailIdsInPrompt)
+                    : null;
         }
         catch (JsonException)
         {
@@ -27,12 +28,19 @@ public static class LifeDetailAnswer
         }
     }
 
-    /// <summary>Null when the answer has no list of changes, which is not the same answer as an empty list.</summary>
-    public static IReadOnlyList<ProposedChange>? ChangesOf(JsonElement? changes, IReadOnlyList<string> detailIdsInPrompt)
+    /// <summary>
+    /// The proposals are an extra of a Cleanup, so an answer with no list of changes still completes it with no proposals (LD-8).
+    /// A value that is there but is not a list sets NotAList, so that the Server can log it.
+    /// </summary>
+    public static LifeDetailReading.Read CleanupReadingOf(JsonElement changes, IReadOnlyList<string> detailIdsInPrompt) => changes.ValueKind switch
     {
-        if (changes is not { ValueKind: JsonValueKind.Array } list)
-            return null;
+        JsonValueKind.Array => new(ChangesOf(changes, detailIdsInPrompt)),
+        JsonValueKind.Undefined => new([]),
+        _ => new([], NotAList: true),
+    };
 
+    private static List<ProposedChange> ChangesOf(JsonElement list, IReadOnlyList<string> detailIdsInPrompt)
+    {
         return list.EnumerateArray()
             .Select(item => ChangeOf(item, detailIdsInPrompt))
             .OfType<ProposedChange>()

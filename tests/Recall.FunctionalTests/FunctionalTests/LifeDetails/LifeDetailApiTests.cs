@@ -192,6 +192,7 @@ public class LifeDetailApiTests : TestBase
     [Property("Rule", "LD-5")]
     [Arguments("I cannot help with that.")]
     [Arguments("""{"changes": [{"change": "add", "text": "I live in Ohio."}]}""")]
+    [Arguments("""{"lifeDetailChanges": {"change": "add", "text": "I live in Ohio."}}""")]
     public async Task an_update_with_an_answer_that_has_no_list_of_changes_gives_422_and_stores_nothing(string answer)
     {
         // Arrange

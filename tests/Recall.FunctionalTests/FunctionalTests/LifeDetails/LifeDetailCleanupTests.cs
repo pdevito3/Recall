@@ -7,6 +7,7 @@ using Recall.FunctionalTests.FunctionalTests.Summaries;
 using Recall.Server.Domain.LifeDetails;
 using Recall.Server.Domain.LifeDetails.Dtos;
 using Recall.Server.Domain.Summaries;
+using Serilog.Events;
 using Shouldly;
 using TestUtilities;
 
@@ -53,6 +54,34 @@ public class LifeDetailCleanupTests : TestBase
         ], ignoreOrder: true);
         list.Proposals.ShouldAllBe(p => p.SourceSessionId == started.Id && p.SourceJournalingDay == session.JournalingDay);
         list.Details.Select(d => d.Text).ShouldBe(["I work at Mercy.", "I drive a red car."], ignoreOrder: true);
+    }
+
+    [Test]
+    [Property("Rule", "LD-8")]
+    [Arguments("""{"cleanedMarkdown": "The new words.", "synopsis": "A day."}""", false)]
+    [Arguments("""{"cleanedMarkdown": "The new words.", "synopsis": "A day.", "lifeDetailChanges": {"change": "add", "text": "I sold my car."}}""", true)]
+    public async Task a_cleanup_answer_with_no_list_of_changes_completes_the_cleanup_with_no_proposals(string answer, bool logsAWarning)
+    {
+        // Arrange
+        var logs = TestingWebApplicationFactory.Instance.CapturedLogs;
+        await using var scenario = await CleanupScenario.StartAsync(FactoryClient);
+        var started = await scenario.SessionWithRunningCleanupAsync(Words);
+        scenario.Fake.Behavior.Reply = LifeDetailScenario.CleanupReplyWith(Words, new { change = "add", text = "I work at Acme." });
+        await scenario.RunJobAsync(started.Id);
+        (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldHaveSingleItem();
+        var again = await FactoryClient.PostAsync(ApiRoutes.Sessions.Cleanup(started.Id), null);
+        again.StatusCode.ShouldBe(HttpStatusCode.Accepted, await again.Content.ReadAsStringAsync());
+        scenario.Fake.Behavior.Reply = answer;
+
+        // Act
+        await scenario.RunJobAsync(started.Id);
+
+        // Assert
+        (await scenario.ReadAsync(started.Id)).CleanedText.ShouldContain("The new words.");
+        (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldBeEmpty();
+        var warnings = logs.Holding(started.Id).Where(e => e.Level == LogEventLevel.Warning).ToList();
+        warnings.Count.ShouldBe(logsAWarning ? 1 : 0);
+        logs.Holding("I sold my car").ShouldBeEmpty();
     }
 
     [Test]
