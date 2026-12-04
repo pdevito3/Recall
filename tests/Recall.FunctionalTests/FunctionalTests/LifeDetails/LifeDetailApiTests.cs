@@ -300,11 +300,12 @@ public class LifeDetailApiTests : TestBase
             (await FactoryClient.AcceptAsync(proposal.Id)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         // Assert
+        (KindOn(add), KindOn(change), KindOn(remove)).ShouldBe(("Add", "Change", "Remove"));
+
         string? KindOn(LifeDetailProposal proposal) => AllExportedSpans()
             .Where(s => s.GetTagItem("app.life_detail_proposal_id") as string == proposal.Id)
             .Select(s => s.GetTagItem("app.life_detail_proposal.kind") as string)
             .FirstOrDefault(kind => kind is not null);
-        (KindOn(add), KindOn(change), KindOn(remove)).ShouldBe(("Add", "Change", "Remove"));
     }
 
     [Test]
