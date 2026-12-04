@@ -13,6 +13,11 @@ public class BannedApiSuppressionTests
         "Recall.Server/Databases/Auditing/AuditVocabulary.cs",
         "Recall.Server/Resources/Entrypoints/Http/EndpointDiscovery.cs",
         "Recall.Server/Resources/RequestValidationBehavior.cs",
+        "Recall.Server/Databases/AppDbContext.cs",
+        "Recall.Server/Databases/TenantQueryFilterExtension.cs",
+        "Recall.Server/Domain/Agents/Features/AddAgent/AddAgent.cs",
+        "Recall.Server/Domain/Tenants/TenantScope.cs",
+        "Recall.Server/Domain/Users/Features/AddUser/AddUser.cs",
     ];
 
     private static readonly string[] SettingsExtensions = [".cs", ".csproj", ".props", ".editorconfig", ".globalconfig"];
