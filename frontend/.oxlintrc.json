@@ -33,7 +33,9 @@
         { "name": "@tanstack/react-router", "importNames": ["Link"], "message": "Use Link from @/components/ui/link. It has the React Aria focus and press behavior." }
       ],
       "patterns": [
-        { "group": ["formik", "formik/*", "react-final-form", "final-form", "@tanstack/react-form", "@tanstack/react-form/*", "@conform-to/*", "react-form"], "message": "Build a form with react-hook-form and the zodResolver of its schema (docs/frontend.md, section \"Forms\")." }
+        { "group": ["formik", "formik/*", "react-final-form", "final-form", "@tanstack/react-form", "@tanstack/react-form/*", "@conform-to/*", "react-form"], "message": "Build a form with react-hook-form and the zodResolver of its schema (docs/frontend.md, section \"Forms\")." },
+        { "group": ["zustand", "zustand/*", "jotai", "jotai/*", "redux", "@reduxjs/toolkit", "@reduxjs/toolkit/*", "react-redux", "mobx", "mobx-react*", "valtio", "valtio/*", "recoil"], "message": "Do not add a global store. Keep server data in TanStack Query, and client state in useState, the URL, or a React context (docs/frontend/client-state.md)." },
+        { "group": ["@mui/*", "antd", "antd/*", "@chakra-ui/*"], "message": "Do not add a second UI library. Use the components of @/components/ui, which build on React Aria." }
       ]
     }]
   },

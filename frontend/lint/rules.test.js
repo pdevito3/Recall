@@ -647,3 +647,15 @@ describe('recall/date-strings and recall/test-today', () => {
     expect(messagesOf(read)).toEqual(expected)
   })
 })
+
+describe('no global store and no second UI library', () => {
+  it.each([
+    "import { create } from 'zustand'",
+    "import { atom } from 'jotai'",
+    "import { configureStore } from '@reduxjs/toolkit'",
+    "import { Button } from '@mui/material'",
+    "import { Button } from 'antd'",
+  ].map((code) => [code, addCase(`${code}\nexport const a = [${code.match(/\{ (\w+) \}/)[1]}]\n`, 'src/domain/rooms/components/a.tsx')]))('refuses %s', (_, read) => {
+    expect(read().map((d) => d.rule)).toEqual(['no-restricted-imports'])
+  })
+})
