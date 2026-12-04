@@ -24,16 +24,7 @@ Preconditions:
 
 - `doctor.sh` exits with 0.
 - The database has no tenant, so `login()` makes an Admin.
-- The recipe starts `tests/Recall.FakeModelProvider` with a key that it makes at run time, and stops it at the end. Build the solution first. No real provider and no real key are necessary.
 - The SPA has no page to write a Session in this map yet. The recipe adds a Session and its draft with `fetch` in the page.
-
-- **Connect.** Choose `Model providers`. Fill `Name`, `Base URL`, and `API key`. Choose `Connect`. The level 3 heading of the provider shows, and `API key` is empty. The provider is the first of the tenant, and it has no badge `Active`. The card says `A Cleanup does not use this model provider. Pick a model, then make it active.` A sweep gives each name in an answer a long value, so the recipe reads the name of the heading from the answer to `Connect`, and finds each card by the id of its provider.
-- **Model.** Choose `Test connection` on the provider. The status starts with `Connected.`. Choose `Model of <name>`, then an option. The hint `Test the connection, then pick a model.` goes away. The provider still has no badge `Active`, and the card says `A Cleanup does not use this model provider until you make it active.` The list of `/api/v1/model-providers` has no active provider, and `/api/v1/model-providers/active` gives no name.
-- **Make active.** Choose `Make active`. The badge `Active` shows, and the button goes away. The list of `/api/v1/model-providers` gives this provider as active, and `/api/v1/model-providers/active` gives a name.
-- **Second provider.** Connect a second provider with the same key, test it, and pick a model. The second provider has no badge `Active`, and the first provider keeps it. The list still gives the first provider as active.
-- **Bad key.** Connect a third provider with another key, and choose `Test connection`. The alert holds the words of the fake, and the card says that the provider needs a model.
-- **Cleanup.** Open `/sessions/<id>`, and choose `Run Cleanup` in the `Cleanup` section. The status shows `You can close this page`, then `Cleaned is current.` with no reload. The `Cleaned` tab shows the result. A reload shows the same status, and `Your words` still shows the words of the draft.
-- **Proof.** Run `node $S/scripts/browse.mjs $S/recipes/model-providers.mjs`. The captures `connected`, `tested`, `second-provider`, `bad-key`, `running`, and `cleaned` show each state.
 
 ## Gotchas
 

@@ -5,46 +5,18 @@ description: Launches the Recall stack (Aspire, Server, React SPA) in isolation,
 
 # Verify Recall
 
-The primary surface is the React SPA in a browser. All browser traffic goes through the Vite dev server to the Server (`/auth/*`, `/api/*`, `/backwave`, `/mcp`). With `--preview`, the browser talks to the Server directly, because the Server serves the build. See [Production build](#production-build). The Server runs the login with the provider and keeps the session in its own database. Login uses ZeroFactor by default. ZeroFactor is [0factor](https://github.com/c4l3b/0factor), a mock OIDC provider that runs in the stack. Its login page lists the users (`admin@example.com` and `user@example.com`), and one click signs in. To test an interaction with a real IdP, start the stack with `--auth-provider <Name>`. `login()` supports `ZeroFactor` and `DuendeDemo`. For another provider, drive its login form from `frontend/e2e/idps/<name>.json`.
-
 Other surfaces, not in the feature map yet:
 
 - Swagger UI on the server at `<server https URL>/swagger`. The Playwright spec `frontend/e2e/auth-flows.spec.ts` drives it. This spec runs against the provider of the stack, usually Keycloak. To run it, start a stack with `AuthProvider=Keycloak` (not `launch.sh`), and run `pnpm test:e2e:stack` in `frontend`. See the "E2E tests" section of `docs/authentication.md`.
 - The JSON API (`/api/v1/users`, `/api/v1/tenants`). It has no UI. Call it from a logged-in page with `fetch` and the `X-CSRF: 1` header.
 
-All helpers are in `.agents/skills/verify-recall/scripts/`. Run them from the checkout root. Below, `$S` means that directory:
-
-```bash
-S=.agents/skills/verify-recall
-```
+Below, `$S` is `.agents/skills/verify-recall`. Run the scripts in `$S/scripts/` from the checkout root. Each script gives its use in its first lines: `launch.sh` starts the stack, `browse.mjs` runs one recipe, `run-twice.sh` runs each recipe two times, `sweep.sh` runs the sweep, and `cleanup.sh` stops the stack.
 
 ## Isolation
 
-- `launch.sh` always starts an `--isolated` stack: random ports, an empty database, and a copy of the user secrets. A stack in another worktree does not conflict.
-- Each checkout can run one stack for its AppHost path. If a stack runs for this checkout and this skill did not start it, `launch.sh` stops with an error. Do not drive that stack and do not stop it. It belongs to the user. Ask the user, or work in a git worktree.
-- Each recipe run gets a new Chromium context. No cookies or `localStorage` carry over between recipes.
-- Each recipe run gets the database of the run before it. `browse.mjs` puts back the rows that a recipe wrote. See [Data](#data).
 - If you use `--auth-provider DuendeDemo`, the IdP is shared and public. Use only the demo users. Do not change data on it.
 
 ## Launch
-
-1. Start the stack. The command blocks until `server` and `webfrontend` are healthy and an anonymous `GET /api/v1/users/me` gets the 401 of the Server at the `web` URL: through Vite, or directly with `--preview`. A cold start takes about 1 to 3 minutes.
-
-   ```bash
-   $S/scripts/launch.sh            # or: $S/scripts/launch.sh <RUN_ID>
-   ```
-
-   The stack uses ZeroFactor. To test an interaction with a real IdP, give the provider:
-
-   ```bash
-   $S/scripts/launch.sh --auth-provider DuendeDemo
-   ```
-
-   To drive the production build of the SPA, give `--preview`. See [Production build](#production-build).
-
-2. Read the last lines of the output. They give `RUN_DIR`, the `authProvider`, the `build` (`dev` or `production`), the `web` URL (the app), the `server` URL, and the `dashboard` URL.
-
-The stack is ready when the output ends with `launch: ready.` and the URLs. The run state is in `artifacts/verify/<RUN_ID>/stack.json`. The file `artifacts/verify/.current` holds the RUN_ID of the live stack.
 
 If a resource fails to start or stops, `launch.sh` stops at once and prints the last log lines of that resource. If `launch.sh` fails, run `$S/scripts/cleanup.sh` before you try again. For more log lines, run `dotnet aspire logs <resource> -n 100 --apphost Recall.AppHost` (see the `aspire-cli` skill).
 
@@ -58,39 +30,7 @@ Run the doctor first, and again each time something looks wrong. It is read-only
 $S/scripts/doctor.sh
 ```
 
-Each line starts with `ok` or `FAIL`. Exit code 0 means the stack is worth driving. The doctor examines these items:
-
-- The current run and its `stack.json` exist.
-- The AppHost pid of this checkout is the pid that `launch.sh` recorded. Thus the stack is ours.
-- Each resource is `Running` and `Healthy`.
-- The web URL is unchanged, an anonymous `/api/v1/users/me` is 401, `/auth/me` is 204 or 200, and the server `/health` is 200.
-- If the stack uses `DuendeDemo`, the Duende demo IdP is reachable. If it is not, no login recipe can pass. A local provider, such as ZeroFactor, is a resource of the stack, so the health check above examines it.
-- `HEAD` is the commit of the launch. If it moved, the doctor prints `warn`. Frontend code hot-reloads. For server code, run `dotnet aspire resource server rebuild --apphost Recall.AppHost`.
-
 ## Drive
-
-The harness is `scripts/browse.mjs`. It loads Playwright from `frontend/node_modules`, opens Chromium at the `web` URL, runs one recipe, and saves the evidence. It hides the TanStack Router Devtools button of the dev build, because the production build has no devtools. In a narrow window, the button covers the right end of the header, and a tap on the current page fails with `intercepts pointer events`.
-
-```bash
-node $S/scripts/browse.mjs $S/recipes/<feature>.mjs [--headed] [--label <name>] [--keep-data] [--fake-mic <file.wav>]
-```
-
-A recipe that exports `needsMic = true` runs in the full Chromium build with a fake mic, and the mic is allowed for the `web` URL. The fake mic beeps. With `--fake-mic`, it plays the WAV file in a loop.
-
-The command prints `ok` or `FAIL` for each step, then `PASSED` or `FAILED` and the evidence path. The exit code is 0 only when the recipe does not throw, the page has no uncaught error or console error, and the recipe has no unhandled promise rejection. A step error that the recipe catches logs `FAIL` but does not fail the run.
-
-An uncaught error in the page (a Playwright `pageerror`) fails the run, even if all steps pass. A browser console error also fails the run, because an error boundary catches a render crash and only logs it. The one exception is `Failed to load resource`: `network.log` records those responses. After the `FAILED` line, the command prints each error on a line that starts with `[pageerror]`. A recipe does not need its own page-error check.
-
-An unhandled promise rejection in the recipe also fails the run. An example is a `page.waitForResponse` that the recipe did not await and that never got its response. `steps.log` records each rejection on a line that starts with `unhandled rejection:`. If a step fails while such a promise waits, the run still writes `result.json` with the error of the step.
-
-To prove a feature in the map, run its recipe. To prove the whole map, run each recipe two times in a row:
-
-```bash
-$S/scripts/run-twice.sh                       # each recipe in recipes/ and its folders
-$S/scripts/run-twice.sh <recipe.mjs> ...      # only these recipes
-```
-
-`run-twice.sh` ends with a table of each run: the status, the rows that the run wrote, and whether the restore put them back. It ends with `run-twice: PASSED` only when each run passed. Run it on each recipe that you add or change.
 
 To prove a new change, write a new recipe in the scratch folder of your run (for example `artifacts/verify/<RUN_ID>/recipes/my-change.mjs`).
 
@@ -101,34 +41,6 @@ Recipe rules. Each rule stops a recipe that passes one time and fails on the nex
 - Take "today" from the time zone of the data, never from the clock of the machine. A recipe that needs a day books its own data for that day. It does not walk from today, because the seed data does not cover each day, and a time after local midnight may not have come yet at the place.
 - Wait for a named ready state with `expect(...)`: a heading, a row, a response, or a button that is enabled again. Never wait a fixed time.
 - After an action that changes a row, read the row again before the next edit. The response or a reload gives the new `version`.
-
-A recipe is an ES module with a default export. `browse.mjs` gives it these values:
-
-| Value | What it is |
-|---|---|
-| `page`, `context` | The Playwright page and its browser context. `page.goto('/')` uses the `web` URL. |
-| `expect` | The Playwright `expect` with web-first assertions. |
-| `step(name, fn)` | Runs `fn` and logs `ok` or `FAIL` with the name. Put each user action and its assertion in one step. If `fn` fails, the step captures the page as `failure` before the error leaves the step, so a `finally` block of the recipe (for example, a `logout()`) does not change the capture. This capture shows only the viewport, so that an open overlay stays open. A step error that the recipe catches also makes this capture. |
-| `capture(name, { fullPage })` | Waits for `settle()`, then saves a screenshot and an ARIA snapshot. The screenshot is full-page by default. For an open overlay, give `{ fullPage: false }`, because the resize for a full-page screenshot closes a Drawer. For a page taller than the window, the full-page screenshot sets the window to the page height, takes the shot, then puts back the window size and the scroll position. Thus the fixed sidebar fills the image as it fills a window: the brand at the top, the user menu at the bottom. A box sized from the window height, such as the bounded editor (`max-h-[60svh]`), shows at the size of the tall window. To see it at its real size, give `{ fullPage: false }`. Do not call `page.screenshot({ fullPage: true })` in a recipe. It keeps the window layout, so the fixed sidebar shows at the scroll offset, in the middle of the image. |
-| `settle()` | Waits two frames, then waits for all finite animations to end, and for the page to stop asking for animation frames, as a Motion animation of a value does, such as the draw of a checkbox tick. Call it before a click in an animated overlay. Playwright retries a click on a moving element with a scroll, and React Aria closes a popover on scroll. |
-| `login(user)` | Logs in through the Server and the IdP of the stack. It returns `{ name }`, the `name` claim of the session. Compare the screen with this name. Without `user`, the first user of the IdP signs in: `admin@example.com` (`Admin User`) for ZeroFactor, `bob` (`Bob Smith`) for DuendeDemo. The other users are `user@example.com` and `alice`. The first login of a new database makes that user the Owner, an Admin of the tenant `Recall`. With signup closed, each other person gets the refusal page of the Server, so `login()` fails for them. |
-| `signIn(user)` | Signs in at the login page of the IdP and does not wait for the app. Use it to check a sign-in that the Server refuses, where `login()` fails. |
-| `logout()` | Logs out of the app and the IdP. The page ends on the signed-out page of the Server, `/auth/login?signedOut=1`. |
-| `stack` | The content of `stack.json` (`stack.urls.web`, `stack.urls.server`, and more). |
-| `speech` | The path of the WAV file of `--fake-mic`, or `null`. With `null`, the fake mic of a `needsMic` recipe beeps. |
-
-Minimal recipe:
-
-```js
-export default async ({ page, step, capture, expect }) => {
-  await step('open About', async () => {
-    await page.goto('/')
-    await page.getByRole('link', { name: 'About' }).click()
-    await expect(page.getByRole('navigation', { name: 'breadcrumb' })).toHaveText('About')
-  })
-  await capture('about')
-}
-```
 
 Selector rules:
 
@@ -143,53 +55,19 @@ For interactive exploration, the Playwright MCP server in `.mcp.json` also works
 
 ## Data
 
-`browse.mjs` keeps the database of the stack the same across recipe runs:
-
-1. Before the recipe, it copies each table of the data file (`recall.db`), with the exception of the `backwave_*` tables of the job engine, in `artifacts/verify/<RUN_ID>/data/` to `artifacts/verify/<RUN_ID>/db-snapshot.json`.
-2. After the recipe, also after a failed step or a page error, it deletes and inserts only the rows that differ from the copy. Then it reads the tables again. If one still differs, the run fails with `the restore left these tables different`.
-3. `result.json` gives the rows that the run wrote in `data.changes`, for example `"appdb.tenants": { "added": 1, "changed": 0, "deleted": 0 }`. If the restore failed, `data.restored` is `false`, and `data.changes` gives the rows that the run wrote. Some of them can still be in the database. If the restore failed before it read the rows, `data.changes` is `null` and `run-twice.sh` prints `unknown`.
-
 A row that the restore put back has its old values again, also its `version`. The next recipe reads its rows from the page, so it gets that version.
 
 The copy, the restore, and `data.changes` leave out the `backwave_*` tables, because the job server writes them on its own clock. A job row that a recipe queues stays after the restore, also when the restore removes its Session. Do not assert a count of job rows across runs.
 
-If a run stops before the restore (Ctrl-C, a killed process, a restore that failed), `db-snapshot.json` stays. The next `browse.mjs` run restores it first and prints `data: an earlier run did not restore the database`. The doctor prints a `warn` line while the file is there. If that restore also fails, for example after a migration changed a table, `browse.mjs` stops. Delete `db-snapshot.json` to keep the rows as they are, or launch a new stack.
-
 The restore changes only rows. The server keeps a cache of the tenant of each user for up to 30 minutes. A login on a restored database makes a new user ID, so the next run reads no old answer from that cache. A recipe that keeps the same user with `--keep-data` and changes its tenant can still read an old answer. Run `dotnet aspire resource server restart --apphost Recall.AppHost` after such a recipe.
 
-Only one recipe runs on a stack at a time. A restore would delete the rows of a second run. Do not drive the stack with the Playwright MCP server while a recipe runs, for the same reason. `browse.mjs` holds `recipe.lock` in the run directory, and a second run stops with `browse: the recipe run with pid <pid> drives this stack`.
-
-To look at the rows after a recipe, give `--keep-data`. The run then takes no copy and restores nothing, so the rows stay until the stack stops.
+Do not drive the stack with the Playwright MCP server while a recipe runs, because the restore of the recipe deletes the rows that it did not write.
 
 ## Production build
-
-The dev server compiles each module on request, and React runs in its development mode. Some faults show only in the production build, for example a React Aria collection that keeps old rows, or a missing chunk of a lazy route. To find them, drive the production build:
-
-```bash
-$S/scripts/launch.sh --preview
-```
-
-`--preview` builds the SPA with `vite build` into `artifacts/verify/<RUN_ID>/spa/`. The Server serves that build from its web root, as a published Server serves `wwwroot`, so `web` is the Server https URL and the session cookie is `__Host-recall`. Recipes, `login()`, and `run-twice.sh` work the same way. A frontend change needs a new launch, because the build does not reload. The Server still runs in the `Development` environment.
 
 Before a release, and after a change to a shared component in `frontend/src/components/ui/`, launch with `--preview` and run `run-twice.sh`.
 
 ## Evidence
-
-Each recipe run writes to `artifacts/verify/<RUN_ID>/<label>/`. The label is the recipe file name, or the value of `--label`. If that directory exists, the run writes to `<label>-2/`, then `<label>-3/`, and so on. The output line `evidence:` gives the directory.
-
-| File | Content |
-|---|---|
-| `steps.log` | Each step with `ok` or `FAIL` and its duration. Each capture with its URL. |
-| `NN-<name>.png` | A full-page screenshot. |
-| `NN-<name>.aria.txt` | The ARIA snapshot of the page, with the URL on the first line. |
-| `console.log` | Browser console errors and warnings, and page errors. Each page error starts with `[pageerror]`. |
-| `network.log` | Each response with status 400 or more. |
-| `trace.zip` | The Playwright trace. Open it with `pnpm --dir frontend exec playwright show-trace <path>`. |
-| `result.json` | `passed` or `failed`, with the error message. `pageErrors` lists the message of each page error and each console error. One entry or more makes the status `failed`. `data` gives the rows that the restore put back. |
-| `NN-failure.png` | A capture of the page at the time of the failure. A failed step makes the capture before the cleanup of the recipe runs. A failure outside a step gets its capture after the recipe ends. |
-| `sweep.md`, `sweep.json`, `sweep-NN.png` | With `--sweep` only. Each layout and focus fault, the captures and configs where it showed, and a screenshot with a red outline on the element. See [Sweep](#sweep). |
-
-`artifacts/` is in `.gitignore`. The evidence stays after cleanup.
 
 Proof standards:
 
@@ -201,62 +79,22 @@ Proof standards:
 - Run the sweep on each recipe that your change touches. Then look at the screenshots with [ui-review.md](ui-review.md). Report each fault, even if it is not part of your change.
 - Read each message on the screen: each alert, toast, field error, and dialog text. Report a message that breaks a rule of [docs/messages.md](../../../docs/messages.md), for example one that shows a code such as `manage_users`, an ID, or a 24-hour time next to a 12-hour field.
 - Do not mock the app. ZeroFactor is a mock IdP, but it gives real OIDC tokens. The Server validates them as it validates the tokens of any other provider. The Duende demo IdP is the only external system.
-- At the end of a slice of a spec in `docs/specs/`, run `SpecRuleTests` (see `docs/specs/TEMPLATE.md`, section "Rules"). Each rule of the slice needs a test that names its ID.
 
 ## Sweep
 
-The sweep finds the layout and focus faults that a 1280x800 screenshot does not show. Run it on each recipe that your change touches, or on all recipes:
-
-```bash
-$S/scripts/sweep.sh                          # each recipe in recipes/ and its folders
-$S/scripts/sweep.sh $S/recipes/<recipe>.mjs  # one recipe
-```
-
-`sweep.sh` runs each recipe two times: with `--sweep`, and with `--sweep --no-web-font`. The second run blocks the font files, so the page shows the fallback font, as before the web font loads. It prints `sweep: PASSED` or `sweep: FAILED`. A fault fails the run. To run the sweep on one run of a recipe, give `--sweep` to `browse.mjs`.
-
-With `--sweep`, `browse.mjs` does these things:
-
-- It gives long values to the text that the server sends. The fields are in `nameKeys` and `emailKeys` of `sweep.mjs`: `name`, `title`, `summary`, `description`, `label`, `firstName`, `lastName`, `fullName`, `tenantName`, `requestedBy`, `given_name`, `family_name`, `fileName`, `canonicalTerm`, and `email`, in an `/api/` answer and in the `/auth/me` answer. Each value becomes a 100-character name with no spaces, or a long email address with a hyphen. Each different value gets a different long value, and a value that came once gets the same long value each time, so that a recipe that compares the screen with the API still passes. An empty value stays empty. In each JSON request body, the sweep puts back the value of the Server in place of a long value, because the page sends some names back as keys, such as the label of a People proposal. So a form that saves a long value saves the value of the Server. Add a key when a new field shows a name or a text that the user writes. This also changes each `/api/` answer that the recipe reads, with `page.waitForResponse` or with a `fetch`. A recipe that compares an API answer with a literal value that it sent, such as the name of a tenant that it made, fails under the sweep. In a recipe for the sweep, find a row by its ID and compare the screen with the API answer, not with the literal. A request with a body over 30 MB, the request limit of the Server, is not changed: the browser sends it itself, because the Server closes the connection after its 413, and Node, which sends a changed request, then often gets no answer.
-- At each full-page `capture()`, it measures the page at 320, 390, and 1280 px wide, in the light and the dark theme, and with a 24 px default font at 320, 390, and 1280 px. Then it puts back the viewport size of the recipe, the light theme, the scroll position, and the focus. If a resize removed the focused element, the next focus check does not report it.
-- At each `capture()` with `{ fullPage: false }`, which holds an open dialog, sheet, drawer, popover, or menu, it measures the page at the window size of the recipe, in the light and the dark theme. A resize or a new font size can close an overlay, such as a submenu, so these captures get no other width and no 24 px font. Give the overlay capture the width that you want to check, for example 1280 px for a dialog, because at 320 px a dialog shows as a bottom sheet.
-- At the end of each `step()`, it checks the focus.
-
-The checks:
-
-| Fault | What the sweep finds |
-|---|---|
-| Page scrolls sideways | The page is wider than the window. The report names the outermost elements, or the text, that go past the right edge. If it finds none, it names the page. |
-| Text is cut | Text that is wider or taller than its box, which hides the overflow, with no ellipsis. Text that runs out of a parent that hides the overflow. Text that ends with an ellipsis, with no element that shows the full value. That element is the text or its ancestor. It can get the focus (a tab index of 0 or more, or -1 in a tab list, menu, list box, grid, toolbar, or tree), it is not disabled or `aria-disabled`, and its `title` or its accessible name (`aria-label`, `aria-labelledby`, or its text) holds the full text. The sweep cannot tell whether a press or a focus shows that text. When it passes an ellipsis, press the element and look. Text in a scroll container is not cut. Text that is all outside its clip is hidden on purpose, for example the label of a collapsed sidebar item. |
-| Heading text runs past its box | A heading (`h1` to `h6`, or `role=heading`) whose text is wider than its content box. A heading shows its overflow, so a long word can run past the heading and over the gutter, but stay inside the window. The report gives the overrun in px. Text that a box in the heading clips, such as a title that ends with an ellipsis, counts only up to the edges of that box. A heading that hides or scrolls its own overflow, and an inline heading, are not checked. |
-| Overlay goes past the window | A dialog, alert dialog, menu, list box, tooltip, or popover that goes past the left or the right edge of the window. |
-| List grows past its max height | An element whose inline `max-height` lets it grow taller than the `max-height` in pixels of its class. React Aria sets an inline `max-height` on a popover from the space on the page, and an inline style wins over a class. Give the React Aria `Popover` a `maxHeight` instead. |
-| Fixed-height bar wraps | A `header` or a `[role=toolbar]` whose height does not come from its content, with its text on more than one line, or with text that runs out of its height. A bar whose height comes from its content can wrap. |
-| Focus goes to the body | The focus is on the body, and the element that had it last was removed, disabled, hidden, or made inert. |
+Add a key to `nameKeys` of `sweep.mjs` when a new field shows a name or a text that the user writes. A recipe that compares an API answer with a literal value that it sent fails under the sweep. In a recipe for the sweep, find a row by its ID and compare the screen with the API answer, not with the literal.
 
 The sweep checks the focus only at the end of each step. Make a step for each action that can move the focus.
 
 ## Provider lab
 
-`lab/lab.sh` starts real OIDC providers in containers, for a change that needs more than the mock IdP of the stack: Keycloak in two realms (a and b, ports 28180 and 28181), Authelia on TLS with a private CA (port 29191), Pocket ID (port 29411), and a Caddy TLS proxy from `https://recall.localhost:24443` to port 24000. It runs on macOS, because it reads the LAN address with `route` and `ipconfig`. It makes each secret at run time under `LAB_DIR`, by default `/tmp/recall-r3-lab`, and it never changes the trust store of the machine.
-
-| Command | What it does |
-|---|---|
-| `$S/lab/lab.sh up` | Makes the secrets on the first run, starts the Compose project `recall-r3-lab`, waits for each provider, and prints the variables of the next command. |
-| `$S/lab/lab.sh env` | Prints `export` lines for a Server on port 24000, with the four providers as `Auth__Providers__0` to `3`, and `LAB_PASSWORD` and `LAB_LAN_IP`. The output holds secrets, so do not save it in the repository. |
-| `$S/lab/lab.sh pocket-login-url <username>` | Prints a one-time login URL of Pocket ID, which has no passwords. The user `alice` exists. |
-| `$S/lab/lab.sh down` | Deletes the containers, the volumes, and `LAB_DIR`. |
+`$S/lab/lab.sh` starts real OIDC providers in containers, for a change that needs more than the mock IdP of the stack.
 
 Keycloak has `alice` and `bob`, and Authelia has `alice`. Their password is `LAB_PASSWORD`. Stop the lab with `down` before you finish. Authelia needs the name `auth.recall.localhost`, and `recall.localhost` is a loopback name in Chromium.
 
 ## Cleanup
 
-Stop the stack before you finish, also after a failed attempt:
-
-```bash
-$S/scripts/cleanup.sh
-```
-
-The script stops only the AppHost whose pid `launch.sh` recorded, and deletes `artifacts/verify/.current`. It never stops a stack that it did not start. It does not delete `artifacts/verify/<RUN_ID>/`. Cleanup is complete when the script prints `cleanup: stopped.` and `dotnet aspire ps` does not show this checkout.
+Stop the stack with `$S/scripts/cleanup.sh` before you finish, also after a failed attempt.
 
 Do not kill processes by name (`dotnet`, `node`, `vite`, `aspire`, `Recall.AppHost`). Other worktrees and the user run the same processes.
 

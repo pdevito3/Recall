@@ -5,16 +5,6 @@ description: Regenerates and checks the Kubb API contract of the SPA. Use when y
 
 # API contract
 
-Kubb makes the SPA client from the OpenAPI document that a Debug build of the Server writes. The contract is the document in `Recall.Server/openapi/` and the Kubb output in `frontend/src/api/generated*/`. Both are committed. See `docs/adr/0001-commit-generated-api-contract.md`. The layout of the output is in `docs/frontend.md#api-contract`.
-
-Regenerate after a change to any of these:
-
-- An endpoint route, its name (`.WithName`), its tag (`.WithTags`), or its statuses
-- A request DTO or a response DTO
-- An attribute that a transformer reads, such as `[NamesOf<T>]`, `[SchemaMaxLength]`, `[SchemaMinimum]`, or `[SchemaMaximum]`
-- A transformer in `Recall.Server/Resources/Entrypoints/Http/OpenApi/`
-- `SupportedVersions`. To add or remove a version, also follow `docs/backend.md#api-versioning`
-
 ## Procedure
 
 1. From the repository root, build the Server: `dotnet build Recall.Server --no-incremental`. The build must end with 0 errors. It writes one document for each API version: `Recall.Server.json` for v1, and `Recall.Server_v<n>.json` for each later version.
@@ -28,8 +18,6 @@ Regenerate after a change to any of these:
 
 ## Fix the cause on the Server
 
-Do not edit a file in `frontend/src/api/generated*/` or `Recall.Server/openapi/`. These files are output. Kubb writes them again on each run, so change only the Server and regenerate.
-
 - **A generated type is wrong.** Find the property in the document. Find the transformer or the attribute that sets it in `docs/frontend.md#a-generated-type-is-wrong`. Fix the DTO, the attribute, or the transformer. A transformer can read attributes with reflection. Use the `source-generators` skill for the RS0030 rule. Add a test in `OpenApiTransformerTests` (unit) or `OpenApiDocumentTests` (functional). Then do the procedure.
 - **A generated file has a merge conflict.** Take either side of each generated file and of the document. Then do the procedure.
 - **The `api-contract` job fails.** Do the procedure on your branch and commit the result. The job deletes the committed contract, builds the Server, runs `pnpm generate:api`, and fails on a diff.
@@ -40,9 +28,7 @@ The rules are in `docs/frontend/server-state.md` and `docs/frontend.md`.
 
 - Call a generated client only in a hand-written hook in `domain/[area]/apis/`, with its key factory. Do not write an API function or a DTO type by hand.
 - Give the `signal` of the query function to the client.
-- A list client (an operation name that ends in `List`) returns the full response. The hook reads the `X-Pagination` header with `parsePagination`.
 - Pick `throwOnError` by the error mode that `docs/frontend.md#api-client` gives.
-- A form takes each limit from the generated Zod schema of its DTO, with `stringWithMaxLengthOf`, `maxLengthOf`, `minimumOf`, or `maximumOf` from `lib/api-contract.ts`. If a function throws because the contract has no limit, add `[SchemaMaxLength]`, `[SchemaMinimum]`, or `[SchemaMaximum]` to the request DTO on the Server and regenerate. See `docs/frontend.md#forms`.
 
 ## Review the result
 

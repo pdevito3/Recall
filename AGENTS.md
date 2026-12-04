@@ -6,31 +6,6 @@ Guidance for coding agents that work in this repository.
 
 Recall is a self-hosted journal. A person opens the phone, dictates, and the entry is captured with no friction. Read [CONTEXT.md](CONTEXT.md) for its language and [docs/adr/](docs/adr/) for its decisions. ADRs 0013 to 0016 give the target shape, and the code moves to it PR by PR.
 
-Today this is a .NET Aspire application with a React frontend. The Server runs the login and owns the sessions (ADR 0014). It has multi-tenancy, a CQRS architecture, and a configurable auth provider. The `AuthProvider` setting of the AppHost selects it for a local run. See [docs/authentication.md](docs/authentication.md).
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Aspire AppHost                           │
-│                 (Orchestration Layer)                       │
-└─────────────────────────────────────────────────────────────┘
-         │                                         │
-    ┌───────────┐                            ┌──────────┐
-    │  Server   │◄──────────────────────────►│ Frontend │
-    │(API, auth)│    (cookie, X-CSRF: 1)     │  (React) │
-    └───────────┘                            └──────────┘
-       │     │
-┌────────┐ ┌──────────────┐
-│ SQLite │ │Auth Provider │
-└────────┘ └──────────────┘
-```
-
-| Project | Purpose |
-|---------|---------|
-| `Recall.AppHost` | Aspire orchestration. Defines all resources in `AppHost.cs` |
-| `Recall.Server` | Backend API and login (.NET 10, app sessions, CQRS, multi-tenant). Serves the SPA in production |
-| `frontend` | React SPA (React 19, TanStack Router, TanStack Query, Tailwind v4) |
-| `tests/` | Unit, integration, and functional tests |
-
 ## Docs
 
 Read the doc for an area before you change code in that area.
@@ -63,13 +38,7 @@ To add a Server feature, use the `backend-feature` skill. To add the SPA pages o
 
 ## Run the application
 
-The Aspire CLI is a local tool in `dotnet-tools.json`. Run `dotnet tool restore` once, then use `dotnet aspire`.
-
-```bash
-dotnet aspire start --isolated --non-interactive --apphost Recall.AppHost
-```
-
-This command starts the Aspire dashboard, the server, the Vite dev server, and the auth provider in the background. `--isolated` gives the stack random ports and its own empty database, so that each worktree can run a stack at the same time. The `aspire-cli` skill gives the commands to wait for, inspect, restart, and stop the stack.
+`dotnet aspire start --isolated` gives the stack random ports and its own empty database, so that each worktree can run a stack at the same time. The `aspire-cli` skill gives the commands to start, wait for, inspect, restart, and stop the stack.
 
 1. Before you make changes, start the stack and make sure that all resources are healthy.
 2. If you change `AppHost.cs`, restart the stack. Other code changes hot-reload.
@@ -93,16 +62,9 @@ pnpm test:e2e
 
 ## Rules
 
-- Put each entrypoint (HTTP, MCP) in the folder of its feature, not in a separate project. Each entrypoint is optional. Add only the entrypoints that the callers of the feature need. See [docs/backend/endpoints.md](docs/backend/endpoints.md).
-- Use pnpm for the frontend. Do not use npm.
-- Do not run Prettier. This repo has no Prettier config, so Prettier rewrites whole files. `.claude/settings.json` refuses the command in a Claude Code session that starts at the repo root. Keep the style of the file that you edit, and run `pnpm lint`.
-- Put all NuGet versions in `Directory.Packages.props`.
-- Warnings fail the build: `TreatWarningsAsErrors` in `Directory.Build.props` and `--max-warnings=0` in `pnpm lint`. Correct the cause of a warning. To accept a .NET warning, add its code to `NoWarn` with a comment that gives the reason. `pnpm lint` fails on each `oxlint-disable`, `eslint-disable`, or other lint comment (`frontend/lint/inline-config.mjs`). To turn a rule off for a file, add an override for that file to `frontend/.oxlintrc.json` with a comment that gives the reason. The C# style rules are in `.editorconfig`, and `EnforceCodeStyleInBuild` runs them in the build, so a style break also fails it.
 - Use `docker compose` with a space. Do not use `docker-compose`.
 - Do not install the Aspire workload. It is obsolete.
 - Do not use persistent containers early in development. They keep state between restarts.
-- Do not edit generated files, such as `frontend/src/routeTree.gen.ts`, `frontend/src/api/generated*/`, `Recall.Server/openapi/`, and the EF migration snapshots.
-- If you change the Server API, use the `api-contract` skill.
 
 ## Aspire
 

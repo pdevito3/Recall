@@ -26,15 +26,6 @@ Preconditions:
 - `doctor.sh` exits with 0.
 - The database has no tenant, so `login()` makes the Owner, an Admin with each permission, and no token.
 
-- **Empty.** Choose `Personal access tokens` in the sidebar after `waitForResponse` on `GET /api/v1/personal-access-tokens`. The empty text shows.
-- **Form.** Choose `New token`. The dialog shows `See the users` and no permission code such as `manage_users`, and `Expires` reads `In 90 days, on <date>`.
-- **Create.** Fill `Name` with a long word with no spaces, check `Change my journal`, and choose `Create token` after `waitForResponse` on `POST /api/v1/personal-access-tokens`. The answer is 201, `Read my journal` is checked, and the dialog shows the `value` of the answer. `Copy token` shows `Token copied`.
-- **Use.** From Node, `fetch` `/api/v1/sessions` at the `web` URL with `Authorization: Bearer <value>`. The answer is 200.
-- **Reload.** Choose `Done` and reload. The list item named after the `name` of the `GET` answer shows `Active`, and the page has no text `rcl_pat_`.
-- **Admin section.** Open `/users/<id>` of the Owner. The list `Personal access tokens of <full name>` has the token and the button `Revoke <name>`.
-- **Revoke.** Choose `Revoke <name>`, then `Revoke token` after `waitForResponse` on `POST /api/v1/personal-access-tokens/{id}/revoke`. The answer is 204, the item shows `Revoked`, the heading has the focus, and the same `fetch` gets 401.
-- **Proof.** Run `node $S/scripts/browse.mjs $S/recipes/personal-access-tokens.mjs`. The captures `empty`, `form`, `created`, `list-after-reload`, `admin-section`, and `revoked` show each state.
-
 ## Gotchas
 
 - The sweep gives `name` a long value in each answer, so the recipe finds a row by the `name` of the answer, not by the typed name.
