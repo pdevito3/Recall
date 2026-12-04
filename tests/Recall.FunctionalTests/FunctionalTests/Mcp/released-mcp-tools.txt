@@ -1,0 +1,15 @@
+# The name and the parameters of each released MCP tool of the Server, one tool on each line:
+# name required:type optional?:type
+# A released tool keeps its name and its parameters, and gets no new required parameter. See ReleasedMcpToolTests.
+accept_import_batch id:string version:integer
+add_tenant name:string
+discard_import_batch id:string
+get_tenant id:string
+list_import_batches
+list_import_entries from?:null|string id:string to?:null|string
+list_journal_days from:string to:string
+list_tenants filters?:null|string pageNumber?:integer|null pageSize?:integer|null sortOrder?:null|string
+open_import_batch name:string timeZone:string
+put_import_entries entries:array id:string
+remove_import_entries clientSessionIds:array id:string
+update_tenant id:string name:string version:integer
