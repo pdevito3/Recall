@@ -351,7 +351,7 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
                 .AnyAsync(s => s.Period == key.Period && s.StartDate == key.Start && s.RunState == SummaryRunState.Ready && s.SourceFingerprint == state.Fingerprint, cancellationToken);
         }
 
-        /// <summary>Each Session reads Cleaned when it has words, and Raw when it has not.</summary>
+        /// <summary>One read for the whole run, because the Life details are the same context for each call.</summary>
         private async Task<IReadOnlyList<LifeDetail>> LifeDetailsAsync(CancellationToken cancellationToken)
         {
             if (_lifeDetails is null)
@@ -363,6 +363,7 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
             return _lifeDetails;
         }
 
+        /// <summary>Each Session reads Cleaned when it has words, and Raw when it has not.</summary>
         private async Task<IReadOnlyList<SummarySourceText>> ReadSessionTextsAsync(PeriodKey key, CancellationToken cancellationToken)
         {
             var stubs = sources.SessionsIn(key);
