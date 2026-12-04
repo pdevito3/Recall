@@ -132,6 +132,52 @@ public class EntrypointBoundaryTests
     }
 
     [Test]
+    public void a_command_that_runs_again_saves_once()
+    {
+        // Act & Assert
+        Server.Value.RunAgainHandlersThatSaveMoreThanOnce().ShouldBeEmpty(
+            "Make each change of the command, then call SaveChangesAsync one time at the end of the handler. A run again " +
+            "discards the tracked changes, so a first save that committed runs again.");
+    }
+
+    [Test]
+    public void a_handler_takes_at_most_one_root_lock()
+    {
+        // Act & Assert
+        Server.Value.HandlersThatTakeMoreThanOneLock().ShouldBeEmpty(
+            "Do all the work that needs the lock in one RootLock.Tenant.RunSharedAsync or RunExclusiveAsync call.");
+    }
+
+    [Test]
+    public void only_an_entrypoint_creates_a_command_whose_handler_takes_a_lock()
+    {
+        // Act & Assert
+        Server.Value.CoreThatCreatesALockingRequest().ShouldBeEmpty(
+            "MediatR runs the handler in the scope of the sender, so a sender that holds a lock or a transaction waits " +
+            "on itself. Send the command from an entrypoint, or call the domain method in the handler.");
+    }
+
+    [Test]
+    public void a_command_that_runs_again_has_no_effect_before_the_save()
+    {
+        // Act & Assert
+        Server.Value.RunAgainHandlersWithAnEffectBeforeTheSave().ShouldBeEmpty(
+            "Move the log, the metric, the HTTP call, or the enqueue after the save, or enqueue in the callback of " +
+            "SaveAndEnqueueAsync. A lost race runs the handler again from the start, so an effect before the save runs " +
+            "one time for each run.");
+    }
+
+    [Test]
+    public void a_save_hook_does_not_write()
+    {
+        // Act & Assert
+        Server.Value.SaveHooksThatWrite().ShouldBeEmpty(
+            "Do not save, ExecuteUpdate, or ExecuteDelete in a SavingChanges or SavedChanges hook. The hook runs in the " +
+            "turn of the save in the writer line, so the second write waits on the first. Track the change in the same " +
+            "save, or write after the save returns.");
+    }
+
+    [Test]
     public void each_kind_of_server_type_is_found()
     {
         // Act
@@ -193,6 +239,7 @@ public class EntrypointBoundaryTests
         [
             "Recall.ArchitectureFixtures.Core.CoreWithAsyncRunAgainCommand",
             "Recall.ArchitectureFixtures.Core.CoreWithRunAgainCommand",
+            "Recall.ArchitectureFixtures.Core.CoreWithRunAgainCopy",
             "Recall.ArchitectureFixtures.Core.CoreWithRunAgainStructInPlace",
             "Recall.ArchitectureFixtures.Core.CoreWithRunAgainStructOfDefault",
             "Recall.ArchitectureFixtures.Core.RunAgainCommandWithFactory",
@@ -274,6 +321,53 @@ public class EntrypointBoundaryTests
             "Recall.ArchitectureFixtures.Adapters.Rules.EndpointWithBareCatch",
             "Recall.ArchitectureFixtures.Adapters.Rules.EndpointWithCatch",
             "Recall.ArchitectureFixtures.Adapters.Rules.ToolWithFilter",
+        ]);
+    }
+
+    [Test]
+    public void rule_11_finds_a_command_that_runs_again_and_saves_twice()
+    {
+        // Act & Assert
+        Fixtures.Value.RunAgainHandlersThatSaveMoreThanOnce().ShouldBe(
+        [
+            "Recall.ArchitectureFixtures.Core.Handlers.SaveInALoop/Handler",
+            "Recall.ArchitectureFixtures.Core.Handlers.SaveThenAHelperThatSaves/Handler",
+            "Recall.ArchitectureFixtures.Core.Handlers.SaveTwice/Handler",
+        ]);
+    }
+
+    [Test]
+    public void rule_12_finds_a_handler_with_two_locks()
+    {
+        // Act & Assert
+        Fixtures.Value.HandlersThatTakeMoreThanOneLock()
+            .ShouldBe(["Recall.ArchitectureFixtures.Core.Handlers.TwoLocks/Handler"]);
+    }
+
+    [Test]
+    public void rule_13_finds_core_that_creates_a_locking_command()
+    {
+        // Act & Assert
+        Fixtures.Value.CoreThatCreatesALockingRequest()
+            .ShouldBe(["Recall.ArchitectureFixtures.Core.Handlers.CoreWithLockingCommand"]);
+    }
+
+    [Test]
+    public void rule_14_finds_an_effect_before_the_save_of_a_command_that_runs_again()
+    {
+        // Act & Assert
+        Fixtures.Value.RunAgainHandlersWithAnEffectBeforeTheSave()
+            .ShouldBe(["Recall.ArchitectureFixtures.Core.Handlers.LogBeforeTheSave/Handler: ILogger.Information"]);
+    }
+
+    [Test]
+    public void rule_15_finds_a_save_hook_that_writes()
+    {
+        // Act & Assert
+        Fixtures.Value.SaveHooksThatWrite().ShouldBe(
+        [
+            "Recall.ArchitectureFixtures.Core.Handlers.SaveInSavedChanges.OnSaved",
+            "Recall.ArchitectureFixtures.Core.Handlers.WriteInSavingChanges.SavingChangesAsync",
         ]);
     }
 

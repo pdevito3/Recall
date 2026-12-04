@@ -122,6 +122,12 @@ namespace Recall.ArchitectureFixtures.Core
         }
     }
 
+    // Rule 4: core copies a command that runs again with a with expression
+    public static class CoreWithRunAgainCopy
+    {
+        public static object Copy(CleanRunAgainCommand command) => command with { Value = 2 };
+    }
+
     // Not rule 4: a struct command that its own code does not create
     public readonly record struct RunAgainStructCommand(int Value) : IRequest<int>, IRunsAgainWhenRaced;
 
@@ -147,6 +153,8 @@ namespace Recall.ArchitectureFixtures.Core
 
     // RunAgainRequestTests: a version on the command, in a DTO of the command, and in a list of DTOs
     public sealed record RunAgainCommandWithVersion(string Id, uint Version) : IRunsAgainWhenRaced;
+
+    public sealed record RunAgainCommandWithParentVersion(string Id, uint TenantVersion) : IRunsAgainWhenRaced;
 
     public sealed record RunAgainCommandWithVersionInDto(string Id, VersionedBody Body) : IRunsAgainWhenRaced;
 

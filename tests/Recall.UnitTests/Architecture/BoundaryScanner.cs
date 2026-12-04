@@ -258,6 +258,95 @@ public sealed class BoundaryScanner(
             .Order(StringComparer.Ordinal)
             .ToArray();
 
+    /// <summary>
+    /// Rule 11: the handlers of an <see cref="IRunsAgainWhenRaced"/> request that can save more than one time in a run.
+    /// A run again discards the tracked changes of the lost run, so a first save that committed would run again with
+    /// the second. The handler makes each change, then saves one time. A save counts when the control flow can reach
+    /// another save after it, also in a loop, and a call of a method or a lambda of the handler that saves counts as a
+    /// save. Saves on separate paths are one save in a run. A save inside a try whose catch takes each exception
+    /// cannot run the command again, so it does not count.
+    /// </summary>
+    public string[] RunAgainHandlersThatSaveMoreThanOnce()
+        => RequestHandlers()
+            .Where(handler => HandledRequests(handler).Any(r => RunAgainRequest(r) is not null))
+            .Where(SavesMoreThanOnceInARun)
+            .Select(handler => handler.FullName)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
+    /// Rule 12: the handlers that take a root lock more than one time. A second lock while the first is held can
+    /// deadlock with a request that takes them in the other order, and a second lock after the first is free loses
+    /// what the first one guarded.
+    /// </summary>
+    public string[] HandlersThatTakeMoreThanOneLock()
+        => RequestHandlers()
+            .Where(handler => CallSites(handler, TakesARootLock) > 1)
+            .Select(handler => handler.FullName)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
+    /// Rule 13: the core types that create a request whose handler takes a root lock. MediatR runs the handler in the
+    /// scope and the transaction of the sender, so a sender that holds a lock or an open transaction waits on itself.
+    /// Only an entrypoint sends such a request. The request type itself, such as its copy method, does not count.
+    /// </summary>
+    public string[] CoreThatCreatesALockingRequest()
+    {
+        var locking = RequestHandlers()
+            .Where(handler => CallSites(handler, TakesARootLock) > 0)
+            .SelectMany(HandledRequests)
+            .Select(r => r.FullName)
+            .ToHashSet(StringComparer.Ordinal);
+        return CoreTypes()
+            .Where(type => type.Methods
+                .Where(method => method.HasBody && method.Name != "<Clone>$")
+                .SelectMany(method => method.Body.Instructions)
+                .Any(i => CreatedType(i) is { } created && locking.Contains(created.FullName)
+                    && created.Resolve() is { } request && Outermost(request) != Outermost(type)))
+            .Select(type => Outermost(type).FullName)
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Rule 14: the effects that leave the process before the save of an <see cref="IRunsAgainWhenRaced"/> handler: a
+    /// Serilog write, a metric, an <c>HttpClient</c> call, or an enqueue of a job. A lost race runs the handler again
+    /// from the start, so each such effect runs one time for each run. An effect counts when a save can follow it in
+    /// the same method, so a log on a path that returns with no save is fine. Each result is the handler and the call.
+    /// </summary>
+    public string[] RunAgainHandlersWithAnEffectBeforeTheSave()
+        => RequestHandlers()
+            .Where(handler => HandledRequests(handler).Any(r => RunAgainRequest(r) is not null))
+            .SelectMany(handler => MethodsOf(handler)
+                .Select(BodyOf)
+                .SelectMany(EffectsBeforeASave)
+                .Select(effect => $"{handler.FullName}: {effect.DeclaringType.Name}.{effect.Name}"))
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
+    /// Rule 15: a <c>SavingChanges</c> or <c>SavedChanges</c> hook, of a <c>SaveChangesInterceptor</c> or of a handler of
+    /// the events of a context, that saves or runs <c>ExecuteUpdate</c> or <c>ExecuteDelete</c>. The hook runs inside
+    /// the turn of the save in the writer line, so a second write waits on the first, and both fail when the time
+    /// limit ends. A method of the same type that the hook calls counts too. Each result is the type and the hook.
+    /// </summary>
+    public string[] SaveHooksThatWrite()
+    {
+        var hooks = AllTypes()
+            .SelectMany(type => type.Methods
+                .Where(m => m.HasBody && IsInterceptor(type) && IsSaveHookName(m.Name))
+                .Concat(type.Methods.Where(m => m.HasBody).SelectMany(SubscribedSaveHooks)));
+        return hooks
+            .Where(hook => ReachableInType(hook).Any(method => BodyOf(method).Any(IsWrite)))
+            .Select(hook => $"{Outermost(hook.DeclaringType).FullName}.{hook.Name}")
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+    }
+
     /// <summary>The top-level adapter types.</summary>
     public HashSet<string> AdapterNames()
         => AllTypes()
@@ -375,9 +464,12 @@ public sealed class BoundaryScanner(
             || reflected.IsDefined(typeof(McpServerToolTypeAttribute));
     }
 
-    // A struct is also built in place, with call .ctor or initobj. A class calls the .ctor of its base with call.
+    // A struct is also built in place, with call .ctor or initobj. A class calls the .ctor of its base with call. A
+    // with expression calls the copy method of the record.
     private static bool CreatesARunAgainRequest(Instruction instruction) => instruction switch
     {
+        { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference { Name: "<Clone>$" } clone }
+            => RunAgainRequest(clone.DeclaringType) is not null,
         { OpCode.Code: Code.Newobj, Operand: MethodReference constructor }
             => RunAgainRequest(constructor.DeclaringType) is not null,
         { OpCode.Code: Code.Call, Operand: MethodReference { Name: ".ctor" } constructor }
@@ -448,12 +540,196 @@ public sealed class BoundaryScanner(
     /// <summary>The instructions of a method. The body of an async method is the <c>MoveNext</c> of its state machine.</summary>
     private static Mono.Collections.Generic.Collection<Instruction> BodyOf(MethodDefinition method)
     {
-        var machine = method.CustomAttributes
-            .FirstOrDefault(a => a.AttributeType.FullName == "System.Runtime.CompilerServices.AsyncStateMachineAttribute")
-            ?.ConstructorArguments[0].Value as TypeReference;
-        var body = machine?.Resolve()?.Methods.FirstOrDefault(m => m.Name == "MoveNext") ?? method;
+        var body = BodyMethodOf(method);
         return body.HasBody ? body.Body.Instructions : [];
     }
+
+    // The type that an instruction builds: a new object, a struct in place, or a copy of a record
+    private static TypeReference? CreatedType(Instruction instruction) => instruction switch
+    {
+        { OpCode.Code: Code.Newobj, Operand: MethodReference constructor } => constructor.DeclaringType,
+        { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference { Name: "<Clone>$" } clone } => clone.DeclaringType,
+        { OpCode.Code: Code.Initobj, Operand: TypeReference type } => type,
+        _ => null,
+    };
+
+    private IEnumerable<TypeDefinition> RequestHandlers() => AllTypes().Where(IsRequestHandler);
+
+    // The request types of the IRequestHandler interfaces of a handler
+    private static IEnumerable<TypeReference> HandledRequests(TypeDefinition handler)
+        => handler.Interfaces
+            .Select(i => i.InterfaceType)
+            .OfType<GenericInstanceType>()
+            .Where(i => i.ElementType.FullName.StartsWith("MediatR.IRequestHandler`", StringComparison.Ordinal))
+            .Select(i => i.GenericArguments[0]);
+
+    // The call sites in the methods of a type and of its nested types, such as its lambdas and its state machines
+    private static bool SavesMoreThanOnceInARun(TypeDefinition handler)
+    {
+        var methods = MethodsOf(handler).ToList();
+        var saving = new HashSet<MethodDefinition>();
+        for (var added = true; added;)
+        {
+            added = false;
+            foreach (var method in methods.Where(m => !saving.Contains(m)))
+                if (SaveSites(method, saving).Any())
+                    added |= saving.Add(method);
+        }
+
+        return methods.Any(method =>
+        {
+            var sites = SaveSites(method, saving).ToHashSet();
+            return sites.Any(site => Reachable(site).Any(sites.Contains));
+        });
+    }
+
+    // The saves of the body of a method whose exception can leave the handler, and the calls and delegates of the
+    // methods of the handler that save
+    private static IEnumerable<Instruction> SaveSites(MethodDefinition method, HashSet<MethodDefinition> saving)
+    {
+        var body = BodyMethodOf(method);
+        return BodyOf(method).Where(i =>
+            IsSave(i) && !IsInATryThatTakesEachException(body, i)
+            || i is { OpCode.Code: Code.Call or Code.Callvirt or Code.Ldftn or Code.Ldvirtftn, Operand: MethodReference called }
+               && called.Resolve() is { } target && target != method && saving.Contains(target));
+    }
+
+    private static bool IsInATryThatTakesEachException(MethodDefinition body, Instruction instruction)
+        => body.HasBody && body.Body.ExceptionHandlers.Any(handler =>
+            handler.TryStart.Offset <= instruction.Offset && instruction.Offset < handler.TryEnd.Offset
+            && !IsAsyncMachineCatch(handler)
+            && (handler.HandlerType == ExceptionHandlerType.Filter
+                || handler.HandlerType == ExceptionHandlerType.Catch
+                   && handler.CatchType.FullName is "System.Exception" or "System.Object"));
+
+    private static MethodDefinition BodyMethodOf(MethodDefinition method)
+        => (method.CustomAttributes
+                .FirstOrDefault(a => a.AttributeType.FullName == "System.Runtime.CompilerServices.AsyncStateMachineAttribute")
+                ?.ConstructorArguments[0].Value as TypeReference)
+            ?.Resolve()?.Methods.FirstOrDefault(m => m.Name == "MoveNext") ?? method;
+
+    private static int CallSites(TypeDefinition type, Func<Instruction, bool> matches)
+        => type.Methods.Where(m => m.HasBody).Sum(m => m.Body.Instructions.Count(matches))
+           + type.NestedTypes.Sum(nested => CallSites(nested, matches));
+
+    private static bool IsSave(Instruction instruction)
+        => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference { Name: "SaveChanges" or "SaveChangesAsync" or "SaveAndEnqueueAsync" } method }
+           && IsContext(method.DeclaringType);
+
+    private static bool TakesARootLock(Instruction instruction)
+        => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
+           && method.Name.StartsWith("Run", StringComparison.Ordinal)
+           && method.DeclaringType.FullName == "Recall.Server.Databases.RootLock";
+
+    // The methods of a type and of its nested types, such as its lambdas and its state machines
+    private static IEnumerable<MethodDefinition> MethodsOf(TypeDefinition type)
+        => type.Methods.Where(m => m.HasBody).Concat(type.NestedTypes.SelectMany(MethodsOf));
+
+    // The effect calls of a body from which the control flow can reach a save of the same body
+    private static IEnumerable<MethodReference> EffectsBeforeASave(Mono.Collections.Generic.Collection<Instruction> body)
+    {
+        var saves = body.Where(IsSave).ToHashSet();
+        if (saves.Count == 0)
+            return [];
+        return body
+            .Where(i => i.Operand is MethodReference method && IsEffect(method))
+            .Where(effect => Reachable(effect).Any(saves.Contains))
+            .Select(effect => (MethodReference)effect.Operand);
+    }
+
+    // The instructions after an instruction along the branches of its method
+    private static IEnumerable<Instruction> Reachable(Instruction start)
+    {
+        var seen = new HashSet<Instruction>();
+        var next = new Stack<Instruction>(Successors(start));
+        while (next.TryPop(out var instruction))
+        {
+            if (!seen.Add(instruction))
+                continue;
+            yield return instruction;
+            foreach (var successor in Successors(instruction))
+                next.Push(successor);
+        }
+    }
+
+    private static IEnumerable<Instruction> Successors(Instruction instruction)
+    {
+        IEnumerable<Instruction> targets = instruction.Operand switch
+        {
+            Instruction target => [target],
+            Instruction[] cases => cases,
+            _ => [],
+        };
+        return instruction.OpCode.FlowControl switch
+        {
+            FlowControl.Branch => targets,
+            FlowControl.Cond_Branch => instruction.Next is null ? targets : targets.Append(instruction.Next),
+            FlowControl.Return or FlowControl.Throw => [],
+            _ => instruction.Next is null ? [] : [instruction.Next],
+        };
+    }
+
+    // A call whose work leaves the process: a log, a metric, an HTTP call, or an enqueue of a job
+    private static bool IsEffect(MethodReference method)
+    {
+        var type = method.DeclaringType.GetElementType().FullName;
+        return type == "Serilog.ILogger"
+               || type.StartsWith("System.Diagnostics.Metrics.", StringComparison.Ordinal) && method.Name is "Add" or "Record"
+               || method.DeclaringType.Name.EndsWith("Metrics", StringComparison.Ordinal) && method.DeclaringType.Namespace.StartsWith("Recall.", StringComparison.Ordinal)
+               || type.StartsWith("System.Net.Http.HttpClient", StringComparison.Ordinal)
+               || method.Name.StartsWith("Enqueue", StringComparison.Ordinal);
+    }
+
+    private static bool IsInterceptor(TypeDefinition type)
+    {
+        for (var current = type; current is not null; current = current.BaseType?.Resolve())
+            if (current.FullName == "Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor"
+                || current.Interfaces.Any(i => i.InterfaceType.FullName == "Microsoft.EntityFrameworkCore.Diagnostics.ISaveChangesInterceptor"))
+                return true;
+        return false;
+    }
+
+    private static bool IsSaveHookName(string name) => name.StartsWith("SavingChanges", StringComparison.Ordinal)
+                                                       || name.StartsWith("SavedChanges", StringComparison.Ordinal);
+
+    // The methods that a body subscribes to the SavingChanges or SavedChanges event of a context, with ldftn before add_
+    private static IEnumerable<MethodDefinition> SubscribedSaveHooks(MethodDefinition method)
+    {
+        MethodDefinition? pending = null;
+        foreach (var instruction in BodyOf(method))
+        {
+            if (instruction is { OpCode.Code: Code.Ldftn or Code.Ldvirtftn, Operand: MethodReference target })
+                pending = target.Resolve();
+            else if (instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference { Name: "add_SavingChanges" or "add_SavedChanges" } }
+                     && pending is not null)
+                yield return pending;
+        }
+    }
+
+    // A method and each method of its outermost type that it calls, at any depth
+    private static IEnumerable<MethodDefinition> ReachableInType(MethodDefinition start)
+    {
+        var outer = Outermost(start.DeclaringType);
+        var seen = new HashSet<MethodDefinition>();
+        var next = new Stack<MethodDefinition>([start]);
+        while (next.TryPop(out var method))
+        {
+            if (!seen.Add(method))
+                continue;
+            yield return method;
+            foreach (var called in BodyOf(method)
+                         .Select(i => (i.Operand as MethodReference)?.Resolve())
+                         .OfType<MethodDefinition>()
+                         .Where(m => m.HasBody && Outermost(m.DeclaringType) == outer))
+                next.Push(called);
+        }
+    }
+
+    private static bool IsWrite(Instruction instruction)
+        => IsSave(instruction)
+           || instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
+           && (method.Name.StartsWith("ExecuteUpdate", StringComparison.Ordinal) || method.Name.StartsWith("ExecuteDelete", StringComparison.Ordinal))
+           && method.DeclaringType.Namespace == "Microsoft.EntityFrameworkCore";
 
     private bool IsSharedPlumbing(TypeDefinition outer)
         => outer.Namespace == _sharedPlumbing || outer.Namespace.StartsWith(_sharedPlumbing + ".", StringComparison.Ordinal);
