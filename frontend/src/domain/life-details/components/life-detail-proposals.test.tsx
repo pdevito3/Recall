@@ -251,6 +251,33 @@ test('@LD-11 an accept of a proposal that is no longer open says so, and the lis
   await expect.element(screen.getByRole('heading', { level: 1, name: 'Life details' })).toHaveFocus()
 })
 
+test('@LD-11 a reject of a proposal that is no longer open says so in one toast, and the list drops it', async () => {
+  // Arrange
+  const notFound = 'The life detail proposal was not found.'
+  const { screen } = await renderLifeDetails([dog])
+  const reject = screen.getByRole('button', { name: 'Reject the new life detail “I have a dog.”' })
+  await expect.element(reject).toBeVisible()
+  await commands.answerRequests([
+    ...signedInMember,
+    overviewOf([nurse], []),
+    {
+      method: 'DELETE',
+      path: '/api/v1/life-detail-proposals/ldp_2',
+      status: 404,
+      body: { title: 'The specified resource was not found.', status: 404, detail: notFound },
+    },
+  ])
+
+  // Act
+  await userEvent.click(reject)
+
+  // Assert
+  await expect.element(screen.getByText('This proposal is no longer open. The list shows the proposals that are open now.')).toBeVisible()
+  await expect.element(screen.getByRole('list', { name: 'Proposed changes' })).not.toBeInTheDocument()
+  expect(document.body.textContent).not.toContain(notFound)
+  expect(screen.getByRole('alertdialog').elements()).toHaveLength(1)
+})
+
 test('@LD-19 the buttons of a proposal of a long life detail name it by its start, not by all of its words', async () => {
   // Arrange
   const long: LifeDetailDto = { id: 'lif_3', text: `I work as a nurse at Mercy Hospital on the night shift, ${'and more '.repeat(50)}`.trim(), version: 1 }

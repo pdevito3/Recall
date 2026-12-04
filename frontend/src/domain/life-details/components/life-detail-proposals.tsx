@@ -21,7 +21,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { useServerErrors } from '@/hooks/use-server-errors'
 import { focusFirstError } from '@/lib/focus-first-error'
-import { isProblemDetailsError } from '@/lib/problem-details'
+import { faultTraceIdOf, isProblemDetailsError } from '@/lib/problem-details'
 import { formatDate } from '@/lib/zoned-time'
 
 import { useAcceptLifeDetailProposal, useLifeDetails, useRejectLifeDetailProposal } from '../apis/life-details'
@@ -270,12 +270,18 @@ function AcceptHeader({ proposal }: { proposal: LifeDetailProposalDto }) {
 function RejectProposal({ proposal, onSettled }: ProposalActionProps) {
   const reject = useRejectLifeDetailProposal()
 
-  // The awaited reject, as for the accept.
+  // The awaited reject, as for the accept. The client shows no toast for it, so a gone proposal gets the words of the
+  // accept, and each other failure gets the toast that the client would show.
   const handleReject = async () => {
     try {
       await reject.mutateAsync(proposal.id)
     } catch (error) {
-      if (isGone(error)) onSettled(proposal.id)
+      if (isGone(error)) {
+        Notification.error(goneMessage)
+        onSettled(proposal.id)
+      } else if (error instanceof Error) {
+        Notification.error(error.message, { traceId: faultTraceIdOf(error) ?? undefined })
+      }
       return
     }
     Notification.success('Proposal rejected')

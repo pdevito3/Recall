@@ -79,7 +79,7 @@ export function useAcceptLifeDetailProposal() {
 export function useRejectLifeDetailProposal() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => rejectLifeDetailProposal({ path: { id } }),
+    mutationFn: (id: string) => rejectLifeDetailProposal({ path: { id }, options: { suppressErrorToast: true } }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: LifeDetailKeys.overview() }),
   })
 }
