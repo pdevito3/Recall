@@ -138,6 +138,35 @@ public class LifeDetailApiTests : TestBase
     }
 
     [Test]
+    [Property("Rule", "LD-3")]
+    public async Task a_user_at_100_life_details_can_still_accept_a_change_and_a_remove()
+    {
+        // Arrange
+        var (_, member) = await JournalScenario.AddPeopleAsync();
+        FactoryClient.SignInAsAppUser(member.Identifier);
+        var details = Enumerable.Range(1, LifeDetail.MaxCount)
+            .Select(n => LifeDetail.Create(member.TenantId, member.Id, LifeDetailText.Of($"Fact {n}", "text"), 0))
+            .ToArray();
+        await InsertAsync(details);
+        var change = LifeDetailProposal.Create(member.TenantId, member.Id, new ProposedChange.Change(details[0].Id, LifeDetailText.Of("A new fact", "text")), null);
+        var remove = LifeDetailProposal.Create(member.TenantId, member.Id, new ProposedChange.Remove(details[1].Id), null);
+        await InsertAsync(change, remove);
+
+        // Act
+        var changed = await FactoryClient.AcceptAsync(change.Id);
+        var removed = await FactoryClient.AcceptAsync(remove.Id);
+
+        // Assert
+        changed.StatusCode.ShouldBe(HttpStatusCode.NoContent, await changed.Content.ReadAsStringAsync());
+        removed.StatusCode.ShouldBe(HttpStatusCode.NoContent, await removed.Content.ReadAsStringAsync());
+        var list = await FactoryClient.LifeDetailsAsync();
+        list.Details.Count.ShouldBe(LifeDetail.MaxCount - 1);
+        list.Details.ShouldContain(d => d.Id == details[0].Id && d.Text == "A new fact");
+        list.Details.ShouldNotContain(d => d.Id == details[1].Id);
+        list.Proposals.ShouldBeEmpty();
+    }
+
+    [Test]
     [Property("Rule", "LD-5")]
     public async Task an_update_sends_the_words_and_each_life_detail_and_stores_the_answer_as_proposals_only()
     {

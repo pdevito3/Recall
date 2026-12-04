@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using Recall.FunctionalTests.FunctionalTests.ModelProviders;
 using Recall.FunctionalTests.FunctionalTests.Summaries;
 using Recall.Server.Domain.LifeDetails;
+using Recall.Server.Domain.LifeDetails.Dtos;
 using Recall.Server.Domain.Summaries;
 using Shouldly;
 using TestUtilities;
@@ -23,11 +24,14 @@ public class LifeDetailCleanupTests : TestBase
         await using var scenario = await CleanupScenario.StartAsync(FactoryClient);
         var work = await FactoryClient.AddLifeDetailAsync("I work at Mercy.");
         var car = await FactoryClient.AddLifeDetailAsync("I drive a red car.");
+        // Two adds in one millisecond can take either order, and the prompt numbers the Life details in the order of the list.
+        var inPrompt = (await FactoryClient.LifeDetailsAsync()).Details.Select(d => d.Id).ToList();
+        int NumberOf(LifeDetailDto detail) => inPrompt.IndexOf(detail.Id) + 1;
         var started = await scenario.SessionWithRunningCleanupAsync(Words);
         scenario.Fake.Behavior.Reply = LifeDetailScenario.CleanupReplyWith(
             Words,
-            new { change = "change", detail = 1, text = "I work at Acme." },
-            new { change = "remove", detail = 2 },
+            new { change = "change", detail = NumberOf(work), text = "I work at Acme." },
+            new { change = "remove", detail = NumberOf(car) },
             new { change = "add", text = "I am looking for a new car." });
 
         // Act
@@ -37,7 +41,8 @@ public class LifeDetailCleanupTests : TestBase
 
         // Assert
         var prompt = scenario.Fake.RequestBodies.ShouldHaveSingleItem();
-        prompt.ShouldContain("1. I work at Mercy.\\n2. I drive a red car.");
+        prompt.ShouldContain($"{NumberOf(work)}. I work at Mercy.");
+        prompt.ShouldContain($"{NumberOf(car)}. I drive a red car.");
         prompt.ShouldContain("keeps the meaning of the Raw text");
         session.RawText.ShouldBe(started.RawText);
         list.Proposals.Select(p => (p.Kind, p.TargetId, p.Text)).ShouldBe(
@@ -62,13 +67,16 @@ public class LifeDetailCleanupTests : TestBase
         scenario.Fake.Behavior.Reply = LifeDetailScenario.CleanupReplyWith(
             Words,
             new { change = "add", text = " i work at ACME. " },
-            new { change = "add", text = "I HAVE A DOG." });
+            new { change = "add", text = "I HAVE A DOG." },
+            new { change = "add", text = "I sold my car." });
 
         // Act
         await scenario.RunJobAsync(started.Id);
 
         // Assert
-        (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldHaveSingleItem().SourceSessionId.ShouldBeNull();
+        var proposals = (await FactoryClient.LifeDetailsAsync()).Proposals;
+        proposals.ShouldContain(p => p.SourceSessionId == started.Id && p.Text == "I sold my car.");
+        proposals.Select(p => (p.Text, p.SourceSessionId)).ShouldBe([("I have a dog.", null), ("I sold my car.", started.Id)], ignoreOrder: true);
     }
 
     [Test]
@@ -128,6 +136,7 @@ public class LifeDetailCleanupTests : TestBase
         await scenario.RunJobAsync(started.Id);
         scenario.Fake.Behavior.Reply = null;
         await FactoryClient.ProposeUpdateAsync("I have a dog.");
+        (await FactoryClient.LifeDetailsAsync()).Proposals.Select(p => p.SourceSessionId).ShouldBe([started.Id, null], ignoreOrder: true);
 
         // Act
         var deleted = await FactoryClient.DeleteAsync(ApiRoutes.Sessions.GetRecord(started.Id));
