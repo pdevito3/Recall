@@ -27,6 +27,6 @@ describe('the limits of the life detail forms', () => {
     // Arrange, Act, and Assert
     expect(messagesOf(updateSchema, { words: 'a'.repeat(4000) })).toEqual([])
     expect(messagesOf(updateSchema, { words: 'a'.repeat(4001) })).toEqual(['Use 4000 characters or fewer.'])
-    expect(messagesOf(updateSchema, { words: ' ' })).toEqual(['Please say or type what changed.'])
+    expect(messagesOf(updateSchema, { words: ' ' })).toEqual(['Please type what changed.'])
   })
 })

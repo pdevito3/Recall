@@ -142,7 +142,7 @@ test('@LD-5 an empty update asks for the words and sends nothing', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Propose changes' }))
 
   // Assert
-  await expect.element(screen.getByText('Please say or type what changed.')).toBeVisible()
+  await expect.element(screen.getByText('Please type what changed.')).toBeVisible()
   expect(await commands.takeSentRequests()).toEqual([])
 })
 

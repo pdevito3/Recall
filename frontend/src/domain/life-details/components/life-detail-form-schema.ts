@@ -38,7 +38,7 @@ export type AcceptFormValues = z.infer<typeof acceptSchema>
 export const updateSchema = z.object({
   words: z
     .string()
-    .refine(hasWords, 'Please say or type what changed.')
+    .refine(hasWords, 'Please type what changed.')
     .refine(fits(wordsMaxLength), `Use ${wordsMaxLength} characters or fewer.`),
 })
 
