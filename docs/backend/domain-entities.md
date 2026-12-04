@@ -5,7 +5,7 @@ A domain entity holds its data and its business rules. Code outside the entity c
 ## Rules
 
 1. Give each property a private setter.
-2. Create the entity with a static `Create` method that takes a creation model. Do not use a public constructor.
+2. Create the entity with a static `Create` method that takes a creation model, or with a static factory that has a name of the domain, such as `ImportBatch.Open`. Do not use a public constructor.
 3. Add one public method for each change, for example `Update`, `AddRole`, or `AddPermission`. Each method returns `this`, except a method that adds or removes child rows of a navigation with field access. That method returns the rows that it changed, such as the `RoleChange` of `AddRole`, so that the handler tells the context about them.
 4. Validate in the entity. Throw a `ValidationException` when a rule fails. Give it the name of the request field in camelCase, for example `"firstName"`. This name is the key in the `errors` of the problem.
 5. Queue a domain event in each method that changes the state. See [domain-events.md](domain-events.md).
