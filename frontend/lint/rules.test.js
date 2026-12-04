@@ -577,3 +577,17 @@ describe('the rules of a verify recipe', () => {
     expect(messagesOf(read)).toEqual(expected)
   })
 })
+
+describe('the query and form rules of server-state.md', () => {
+  const client = "import { useQuery } from '@tanstack/react-query'\nimport { useForm } from 'react-hook-form'\n\nimport { getSession } from '@/api/generated/sessions/clients/get-session'\n\nimport { SessionKeys } from './session.keys'\n"
+  it.each([
+    ['useQuery({ queryKey: SessionKeys.detail(id), queryFn: () => getSession({ path: { id } }) })', ['query-fn-passes-signal']],
+    ['useQuery({ queryKey: SessionKeys.detail(id), queryFn: getSession })', ['query-fn-passes-signal']],
+    ['useQuery({ queryKey: SessionKeys.detail(id), queryFn: ({ signal }) => getSession({ path: { id }, signal }) })', []],
+    ["useQuery({ queryKey: ['sessions', id], queryFn: ({ signal }) => getSession({ path: { id }, signal }) })", ['query-rules']],
+    ['useForm({ values: { id } })', ['query-rules']],
+    ['useForm({ defaultValues: { id } })', []],
+  ].map(([code, expected]) => [code, addCase(`${client}export const useA = (id) => ${code}\n`, 'src/domain/sessions/apis/get-a.ts'), expected]))('reads %s', (_, read, expected) => {
+    expect(read().map((d) => d.rule).filter((rule) => rule !== 'no-unused-vars')).toEqual(expected)
+  })
+})

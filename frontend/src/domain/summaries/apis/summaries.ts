@@ -18,7 +18,7 @@ export function useSummary(params: SummaryParams) {
     queryKey: SummaryKeys.detail(params),
     queryFn: ({ client, queryKey, signal }) =>
       client.getQueryData(queryKey) === undefined
-        ? // No signal: the open must not end when React mounts the page twice, or the page sends a second POST.
+        ? // oxlint-disable-next-line server-state/query-fn-passes-signal -- the open must not end when React mounts the page twice, or the page sends a second POST
           generateSummary({ path: params, options: { suppressErrorToast: true } })
         : getSummary({ path: params, signal, options: { suppressErrorToast: true } }),
     refetchInterval: (query) => (query.state.data?.status === 'Generating' ? pollWhileGeneratingMs : false),
