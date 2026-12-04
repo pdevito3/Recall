@@ -1,0 +1,13 @@
+namespace Recall.Server.Domain.LifeDetails;
+
+/// <summary>What the answer of a Cleanup says about the Life details of the person.</summary>
+public abstract record LifeDetailReading
+{
+    private LifeDetailReading() { }
+
+    /// <summary>A Cleanup on a device. It never read the Life details, so it keeps the open proposals of its Session.</summary>
+    public sealed record NotRead : LifeDetailReading;
+
+    /// <summary>A Cleanup that read the Life details. Its changes replace the open proposals of its Session (LD-10).</summary>
+    public sealed record Read(IReadOnlyList<ProposedChange> Changes) : LifeDetailReading;
+}

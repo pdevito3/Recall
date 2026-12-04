@@ -1,6 +1,7 @@
 namespace Recall.UnitTests.Domain.Sessions.Cleanup;
 
 using Recall.Server.Domain.Corrections;
+using Recall.Server.Domain.LifeDetails;
 using Recall.Server.Domain.Sessions;
 using Recall.Server.Domain.Sessions.Cleanup;
 using Shouldly;
@@ -77,28 +78,28 @@ public class CleanupOutputTests
     public void a_word_with_a_null_character_is_no_output_so_it_cannot_vanish_in_the_database()
     {
         // Arrange & Act & Assert
-        CleanupOutput.Checked("clean\0words", "recap", [], [], [], []).ShouldBeNull();
+        CleanupOutput.Checked("clean\0words", "recap", [], [], [], new LifeDetailReading.NotRead()).ShouldBeNull();
     }
 
     [Test]
     public void cleaned_words_above_the_limit_are_no_output()
     {
         // Arrange & Act & Assert
-        CleanupOutput.Checked(new string('x', Session.DraftMaxLength + 1), "recap", [], [], [], []).ShouldBeNull();
+        CleanupOutput.Checked(new string('x', Session.DraftMaxLength + 1), "recap", [], [], [], new LifeDetailReading.NotRead()).ShouldBeNull();
     }
 
     [Test]
     public void a_synopsis_above_the_limit_is_no_output()
     {
         // Arrange & Act & Assert
-        CleanupOutput.Checked("clean", new string('x', Session.SynopsisMaxLength + 1), [], [], [], []).ShouldBeNull();
+        CleanupOutput.Checked("clean", new string('x', Session.SynopsisMaxLength + 1), [], [], [], new LifeDetailReading.NotRead()).ShouldBeNull();
     }
 
     [Test]
     public void each_list_drops_a_value_that_it_cannot_store()
     {
         // Act
-        var output = CleanupOutput.Checked("clean", "recap", ["  ", null, "work", new string('x', Session.MetadataValueMaxLength + 1)], ["bad\0name", "Sam"], ["calm", "Calm"], []);
+        var output = CleanupOutput.Checked("clean", "recap", ["  ", null, "work", new string('x', Session.MetadataValueMaxLength + 1)], ["bad\0name", "Sam"], ["calm", "Calm"], new LifeDetailReading.NotRead());
 
         // Assert
         output.ShouldNotBeNull();

@@ -28,7 +28,7 @@ public class LifeDetailAnswerTests
         var output = CleanupOutput.Parse(answer, InPrompt).ShouldNotBeNull();
 
         // Assert
-        output.LifeDetailChanges.ShouldBe(
+        output.LifeDetails.ShouldBeOfType<LifeDetailReading.Read>().Changes.ShouldBe(
         [
             new ProposedChange.Add(TextOf("I have a dog.")),
             new ProposedChange.Change("lfd_second", TextOf("I work at Acme.")),
@@ -61,7 +61,7 @@ public class LifeDetailAnswerTests
 
         // Assert
         output.CleanedMarkdown.ShouldBe("Clean");
-        output.LifeDetailChanges.ShouldBe([new ProposedChange.Remove("lfd_second")]);
+        output.LifeDetails.ShouldBeOfType<LifeDetailReading.Read>().Changes.ShouldBe([new ProposedChange.Remove("lfd_second")]);
     }
 
     [Test]
@@ -69,8 +69,8 @@ public class LifeDetailAnswerTests
     public void a_cleanup_answer_with_no_changes_or_changes_that_are_not_a_list_gives_none()
     {
         // Act & Assert
-        CleanupOutput.Parse("""{"cleanedMarkdown": "Clean", "synopsis": "Recap"}""", InPrompt)!.LifeDetailChanges.ShouldBeEmpty();
-        CleanupOutput.Parse("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": {"change": "add"}}""", InPrompt)!.LifeDetailChanges.ShouldBeEmpty();
+        CleanupOutput.Parse("""{"cleanedMarkdown": "Clean", "synopsis": "Recap"}""", InPrompt)!.LifeDetails.ShouldBeOfType<LifeDetailReading.Read>().Changes.ShouldBeEmpty();
+        CleanupOutput.Parse("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": {"change": "add"}}""", InPrompt)!.LifeDetails.ShouldBeOfType<LifeDetailReading.Read>().Changes.ShouldBeEmpty();
     }
 
     [Test]

@@ -7,6 +7,7 @@ using Cleanup;
 using Databases;
 using Dtos;
 using Exceptions;
+using LifeDetails;
 using Mappings;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -38,7 +39,7 @@ public static class RecordCleanupResult
             ValidationException.Must(dto.BaseRawRevision >= 1 && dto.BaseRawRevision <= session.Raw.LatestRevision, BaseField, "The base Raw Revision is not a Revision of this Session.");
             ValidationException.Must(dto.BaseCleanedRevision <= session.Cleaned.LatestRevision, CleanedBaseField, "The base Cleaned Revision is not a Revision of this Session.");
 
-            var output = CleanupOutput.Checked(dto.CleanedMarkdown, dto.Synopsis, dto.TopicSuggestions, dto.PeopleProposal, dto.MoodSuggestions, []);
+            var output = CleanupOutput.Checked(dto.CleanedMarkdown, dto.Synopsis, dto.TopicSuggestions, dto.PeopleProposal, dto.MoodSuggestions, new LifeDetailReading.NotRead());
             ValidationException.Must(output is not null, CleanedField, UnusableText);
 
             // A repeat of a result gets the stored Session and writes nothing. A later hand edit, tag, or Cleanup stays, and the

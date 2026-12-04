@@ -1,6 +1,7 @@
 namespace Recall.FunctionalTests.FunctionalTests.LifeDetails;
 
 using System.Net;
+using System.Net.Http.Json;
 using Recall.FunctionalTests.FunctionalTests.ModelProviders;
 using Recall.FunctionalTests.FunctionalTests.Summaries;
 using Recall.Server.Domain.LifeDetails;
@@ -88,6 +89,32 @@ public class LifeDetailCleanupTests : TestBase
 
         // Assert
         (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldHaveSingleItem().Text.ShouldBe("I sold my car.");
+    }
+
+    [Test]
+    [Property("Rule", "LD-10")]
+    public async Task a_device_cleanup_keeps_the_open_proposals_of_its_session()
+    {
+        // Arrange
+        await using var scenario = await CleanupScenario.StartAsync(FactoryClient);
+        var started = await scenario.SessionWithRunningCleanupAsync(Words);
+        scenario.Fake.Behavior.Reply = LifeDetailScenario.CleanupReplyWith(Words, new { change = "add", text = "I work at Acme." });
+        await scenario.RunJobAsync(started.Id);
+        var cleaned = await scenario.ReadAsync(started.Id);
+        (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldHaveSingleItem().SourceSessionId.ShouldBe(started.Id);
+
+        // Act
+        var device = await FactoryClient.PostAsJsonAsync(ApiRoutes.Sessions.CleanupResult(started.Id), new
+        {
+            cleanedMarkdown = "The words of the device.",
+            baseRawRevision = cleaned.RawLatestRevision,
+            baseCleanedRevision = cleaned.CleanedDraftRevision,
+        });
+
+        // Assert
+        device.StatusCode.ShouldBe(HttpStatusCode.OK, await device.Content.ReadAsStringAsync());
+        (await scenario.ReadAsync(started.Id)).CleanedText.ShouldContain("The words of the device.");
+        (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldHaveSingleItem().Text.ShouldBe("I work at Acme.");
     }
 
     [Test]

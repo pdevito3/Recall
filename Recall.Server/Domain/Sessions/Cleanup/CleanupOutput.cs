@@ -11,14 +11,14 @@ public sealed class CleanupOutput
     private const int MaxSuggestions = 10;
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    private CleanupOutput(string cleanedMarkdown, string synopsis, IReadOnlyList<string> topics, IReadOnlyList<string> people, IReadOnlyList<string> moods, IReadOnlyList<ProposedChange> lifeDetailChanges)
+    private CleanupOutput(string cleanedMarkdown, string synopsis, IReadOnlyList<string> topics, IReadOnlyList<string> people, IReadOnlyList<string> moods, LifeDetailReading lifeDetails)
     {
         CleanedMarkdown = cleanedMarkdown;
         Synopsis = synopsis;
         TopicSuggestions = topics;
         PersonNames = people;
         MoodSuggestions = moods;
-        LifeDetailChanges = lifeDetailChanges;
+        LifeDetails = lifeDetails;
     }
 
     public string CleanedMarkdown { get; }
@@ -31,7 +31,7 @@ public sealed class CleanupOutput
 
     public IReadOnlyList<string> MoodSuggestions { get; }
 
-    public IReadOnlyList<ProposedChange> LifeDetailChanges { get; }
+    public LifeDetailReading LifeDetails { get; }
 
     private sealed record Wire(string? CleanedMarkdown, string? Synopsis, string[]? TopicSuggestions, string[]? PeopleProposal, string[]? MoodSuggestions, JsonElement? LifeDetailChanges);
 
@@ -51,7 +51,7 @@ public sealed class CleanupOutput
         {
             return JsonSerializer.Deserialize<Wire>(modelText[start..(end + 1)], Web) is { } wire
                 ? Checked(wire.CleanedMarkdown, wire.Synopsis, wire.TopicSuggestions, wire.PeopleProposal, wire.MoodSuggestions,
-                    LifeDetailAnswer.ChangesOf(wire.LifeDetailChanges, lifeDetailIdsInPrompt))
+                    new LifeDetailReading.Read(LifeDetailAnswer.ChangesOf(wire.LifeDetailChanges, lifeDetailIdsInPrompt)))
                 : null;
         }
         catch (JsonException)
@@ -62,7 +62,7 @@ public sealed class CleanupOutput
 
     public static CleanupOutput? Checked(
         string? cleanedMarkdown, string? synopsis, IEnumerable<string?>? topics, IEnumerable<string?>? people, IEnumerable<string?>? moods,
-        IReadOnlyList<ProposedChange> lifeDetailChanges)
+        LifeDetailReading lifeDetails)
     {
         if (cleanedMarkdown is null || string.IsNullOrWhiteSpace(cleanedMarkdown) || cleanedMarkdown.Length > Session.DraftMaxLength || !StorableText.CanStore(cleanedMarkdown))
             return null;
@@ -77,7 +77,7 @@ public sealed class CleanupOutput
             Values(topics, Session.MetadataValueMaxLength),
             Values(people, People.Person.LabelMaxLength),
             Values(moods, Session.MetadataValueMaxLength).Where(Mood.IsKnown).Select(Mood.Canonical).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-            lifeDetailChanges);
+            lifeDetails);
     }
 
     private static List<string> Values(IEnumerable<string?>? values, int maxLength) => (values ?? [])
