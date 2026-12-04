@@ -251,6 +251,28 @@ test('@LD-11 an accept of a proposal that is no longer open says so, and the lis
   await expect.element(screen.getByRole('heading', { level: 1, name: 'Life details' })).toHaveFocus()
 })
 
+test('@LD-5 the result line of an update is a live region before its words come, and it says the result', async () => {
+  // Arrange
+  const { screen } = await renderLifeDetails()
+  const update = screen.getByRole('region', { name: 'Tell Recall what changed' })
+  const result = update.getByRole('status')
+  await expect.element(result).toBeInTheDocument()
+  const regionBefore = result.element()
+  await commands.answerRequests([
+    ...signedInMember,
+    overviewOf([nurse], []),
+    { method: 'POST', path: '/api/v1/life-details/updates', body: { proposals: [] } },
+  ])
+  await userEvent.fill(update.getByRole('textbox', { name: 'Tell Recall what changed' }), 'I still work at Mercy Hospital.')
+
+  // Act
+  await userEvent.click(update.getByRole('button', { name: 'Propose changes' }))
+
+  // Assert
+  await expect.element(result).toHaveTextContent('Recall found nothing new in your update, so it proposes no change.')
+  expect(result.element()).toBe(regionBefore)
+})
+
 test('@LD-5 the result of an update goes when its proposals are gone', async () => {
   // Arrange
   const { screen } = await renderLifeDetails()

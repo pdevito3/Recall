@@ -12,6 +12,8 @@ import { useLifeDetails, useProposeLifeDetailUpdate } from '../apis/life-details
 import { FieldMessage } from './field-message'
 import { UPDATE_FIELDS, updateSchema, type UpdateFormValues } from './life-detail-form-schema'
 
+const readingMessage = 'Recall is reading your update. This can take a few seconds.'
+
 /** The result of an update counts only its proposals that are still open, so an accept or a reject leaves no old count. */
 function outcomeOf(proposedIds: readonly string[], openIds: ReadonlySet<string>): string {
   if (proposedIds.length === 0) return 'Recall found nothing new in your update, so it proposes no change.'
@@ -64,13 +66,10 @@ export function LifeDetailUpdate() {
         />
         <FieldMessage id="life-detail-update-error" message={errors.words?.message} />
         <RefusedSaveAlert problem={serverErrors.problem} />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button type="submit" isPending={propose.isPending}>Propose changes</Button>
-          {propose.isPending && (
-            <p role="status" className="text-sm text-muted-foreground">Recall is reading your update. This can take a few seconds.</p>
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p role="status" className="min-w-0 text-sm text-muted-foreground">{propose.isPending ? readingMessage : outcome}</p>
+          <Button type="submit" className="ml-auto" isPending={propose.isPending}>Propose changes</Button>
         </div>
-        <p role="status" className="text-sm text-muted-foreground empty:hidden">{outcome}</p>
       </form>
     </section>
   )

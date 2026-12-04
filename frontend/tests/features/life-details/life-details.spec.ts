@@ -101,6 +101,16 @@ test.describe('the life details page', () => {
     expect(api.last('post', lifeDetailsPaths.updates)?.body).toEqual({ words: 'I moved to St. Luke last week.' })
   })
 
+  test('Propose changes ends at the right edge of the field, as Done of the journal does', { tag: '@LD-5' }, async ({ page }) => {
+    const lifeDetails = lifeDetailsPage(page)
+
+    await lifeDetails.open()
+
+    const field = (await lifeDetails.at.update.boundingBox())!
+    const button = (await lifeDetails.at.propose.boundingBox())!
+    expect(button.x + button.width).toBeCloseTo(field.x + field.width, 0)
+  })
+
   test('with no model provider, an update tells the person to ask an Admin and keeps the words', { tag: '@LD-6' }, async ({ page, api }) => {
     api.mock(lifeDetailsApi.updateIsRefused(noModelProviderMessage))
     const lifeDetails = lifeDetailsPage(page)
