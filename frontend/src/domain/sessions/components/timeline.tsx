@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { parseDate } from '@internationalized/date'
 
 import type { SessionSummaryDto } from '@/api/generated/models/types/session-summary-dto'
@@ -8,6 +8,7 @@ import { QueryError } from '@/components/query-error'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Link } from '@/components/ui/link'
+import { useLifeDetails } from '@/domain/life-details/apis/life-details'
 import { usePeopleDirectory } from '@/domain/people/apis/people'
 import { formatInstant, todayAt, type TimeZone } from '@/lib/zoned-time'
 
@@ -67,7 +68,8 @@ export function Timeline({ zone, hiddenSessionId }: TimelineProps) {
     return <QueryError title="Your entries did not load." error={timeline.error} onRetry={() => timeline.refetch()} />
   }
   if (groups.length === 0) {
-    return <EmptyState art={<FirstEntryArt />} title="No entries yet" description="Your entries show here. Write your first one above." />
+    const hasSession = hiddenSessionId !== null || timeline.data.pages.some((page) => page.items.length > 0)
+    return hasSession ? <NoEntries /> : <NoSession />
   }
 
   const today = todayAt(zone, new Date())
@@ -84,6 +86,31 @@ export function Timeline({ zone, hiddenSessionId }: TimelineProps) {
         )}
       </div>
     </div>
+  )
+}
+
+function NoEntries({ invitation }: { invitation?: ReactNode }) {
+  return <EmptyState art={<FirstEntryArt />} title="No entries yet" description="Your entries show here. Write your first one above." action={invitation} />
+}
+
+/** LD-18: a User with no Session and no Life detail gets an invitation to tell Recall about their life. */
+function NoSession() {
+  const lifeDetails = useLifeDetails()
+  if (lifeDetails.data?.details.length !== 0) return <NoEntries />
+  return (
+    <NoEntries
+      invitation={
+        <div className="flex flex-col items-center gap-3">
+          <p className="max-w-sm text-sm text-muted-foreground">
+            Recall understands your entries better when it knows where you work, where you live, and who is close to you.
+          </p>
+          {/* The words wrap in a narrow window with a large font, as the page must not scroll sideways. */}
+          <Link to="/life-details" className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-8 max-w-full py-1.5 text-center whitespace-normal' })}>
+            Tell Recall about your life
+          </Link>
+        </div>
+      }
+    />
   )
 }
 

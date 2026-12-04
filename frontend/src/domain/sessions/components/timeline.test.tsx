@@ -4,8 +4,10 @@ import { expect, onTestFinished, test, vi } from 'vitest'
 import { commands, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
+import type { LifeDetailDto } from '@/api/generated/models/types/life-detail-dto'
 import type { SessionPageDto } from '@/api/generated/models/types/session-page-dto'
 import type { SessionSummaryDto } from '@/api/generated/models/types/session-summary-dto'
+import { LifeDetailKeys } from '@/domain/life-details/apis/life-detail.keys'
 import { PersonKeys } from '@/domain/people/apis/person.keys'
 import { parseTimeZone, todayAt } from '@/lib/zoned-time'
 
@@ -42,12 +44,22 @@ const page: SessionPageDto = {
   ],
 }
 
-async function renderJournal(answer: SessionPageDto = page) {
-  await commands.answerRequests([{ method: 'GET', path: '/api/v1/sessions', body: answer }])
+interface JournalOptions {
+  /** The Life details of the person. The empty journal reads them for its invitation (LD-18). */
+  lifeDetails?: LifeDetailDto[]
+  /** The entry of the composer, which the timeline does not show. */
+  hiddenSessionId?: string | null
+}
+
+async function renderJournal(answer: SessionPageDto = page, { lifeDetails = [], hiddenSessionId = null }: JournalOptions = {}) {
+  await commands.answerRequests([
+    { method: 'GET', path: '/api/v1/sessions', body: answer },
+    { method: 'GET', path: '/api/v1/life-details', body: { details: lifeDetails, proposals: [] } },
+  ])
   const rootRoute = createRootRoute({
     component: () => (
       <>
-        <Timeline zone={zone} hiddenSessionId={null} />
+        <Timeline zone={zone} hiddenSessionId={hiddenSessionId} />
         <Outlet />
       </>
     ),
@@ -55,13 +67,16 @@ async function renderJournal(answer: SessionPageDto = page) {
   const journalRoute = createRoute({ getParentRoute: () => rootRoute, path: '/' })
   const summariesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/summaries', component: () => <h1>Summaries</h1> })
   const entryRoute = createRoute({ getParentRoute: () => rootRoute, path: '/sessions/$id' })
+  const lifeDetailsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/life-details', component: () => <h1>Life details</h1> })
   const router = createRouter({
-    routeTree: rootRoute.addChildren([journalRoute, summariesRoute, entryRoute]),
+    routeTree: rootRoute.addChildren([journalRoute, summariesRoute, entryRoute, lifeDetailsRoute]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   // The directory gives the names of the people of a tag, and no entry here has one.
   client.setQueryData(PersonKeys.directory(), [])
+  // The first render already knows the Life details, so a test of no invitation cannot pass before they load.
+  client.setQueryData(LifeDetailKeys.overview(), { details: lifeDetails, proposals: [] })
   const screen = await render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -155,4 +170,37 @@ test('a person with no entries sees that none exist yet, and where to write the 
   // Assert
   await expect.element(screen.getByText('No entries yet', { exact: true })).toBeVisible()
   await expect.element(screen.getByText('Your entries show here. Write your first one above.', { exact: true })).toBeVisible()
+})
+
+const invitation = 'Tell Recall about your life'
+
+test('@LD-18 a person with no entry and no life detail is invited to tell Recall about their life', async () => {
+  // Arrange
+  const { screen, router } = await renderJournal({ items: [] })
+  await expect.element(screen.getByText('No entries yet', { exact: true })).toBeVisible()
+
+  // Act
+  await userEvent.click(screen.getByRole('link', { name: invitation }))
+
+  // Assert
+  await expect.element(screen.getByRole('heading', { name: 'Life details' })).toBeVisible()
+  expect(router.state.location.pathname).toBe('/life-details')
+})
+
+test('@LD-18 a person with a life detail and no entry sees no invitation', async () => {
+  // Act
+  const { screen } = await renderJournal({ items: [] }, { lifeDetails: [{ id: 'lif_1', text: 'I work as a nurse.', version: 1 }] })
+
+  // Assert
+  await expect.element(screen.getByText('No entries yet', { exact: true })).toBeVisible()
+  await expect.element(screen.getByRole('link', { name: invitation })).not.toBeInTheDocument()
+})
+
+test('@LD-18 a person whose first entry is open in the composer sees no invitation', async () => {
+  // Act
+  const { screen } = await renderJournal({ items: [entry({})] }, { hiddenSessionId: 'ses_1' })
+
+  // Assert
+  await expect.element(screen.getByText('No entries yet', { exact: true })).toBeVisible()
+  await expect.element(screen.getByRole('link', { name: invitation })).not.toBeInTheDocument()
 })

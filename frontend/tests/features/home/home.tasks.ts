@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { lifeDetailsPaths } from '@tests/support/api/life-details-api'
 import { home } from './home.locators'
 
 export function homePage(page: Page) {
@@ -15,6 +16,13 @@ export function homePage(page: Page) {
     async openWithNoEntries() {
       await this.open()
       await expect(at.emptyTimeline).toBeVisible()
+    },
+
+    /** Opens the empty journal and waits for the read of the life details, which decides on the invitation (LD-18). */
+    async openWithNoEntriesAndReadTheLifeDetails() {
+      const read = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === lifeDetailsPaths.list)
+      await this.openWithNoEntries()
+      await read
     },
 
     async openWhileTheEntriesLoad() {
