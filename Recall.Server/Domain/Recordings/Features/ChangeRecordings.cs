@@ -67,6 +67,7 @@ public static class DeleteRecording
 
         public async Task Handle(Command request, CancellationToken cancellationToken)
         {
+            dbContext.RequireJournalWriter();
             Activity.Current?.SetTag("app.recording_id", request.Id);
 
             var recording = await dbContext.Recordings

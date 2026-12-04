@@ -22,6 +22,7 @@ public static class DeleteSession
 
         public async Task Handle(Command request, CancellationToken cancellationToken)
         {
+            dbContext.RequireJournalWriter();
             Activity.Current?.SetTag("app.session_id", request.Id);
 
             var session = await dbContext.Sessions

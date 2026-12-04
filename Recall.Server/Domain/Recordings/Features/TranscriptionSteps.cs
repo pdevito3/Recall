@@ -312,6 +312,7 @@ public static class RemoveEndedWorkAudio
 
         public async Task Handle(Command request, CancellationToken cancellationToken)
         {
+            dbContext.RequireJournalWriter();
             var recording = await dbContext.Recordings
                 .TagWithOperationCallSite("recordings.transcribe.ended")
                 .AsNoTracking()
@@ -362,6 +363,7 @@ public static class RemoveKeptAudio
 
         public async Task Handle(Command request, CancellationToken cancellationToken)
         {
+            dbContext.RequireJournalWriter();
             Activity.Current?.SetTag("app.recording_id", request.Id);
 
             var recording = await dbContext.Recordings
