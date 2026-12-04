@@ -48,7 +48,6 @@ export function lifeDetailsPage(page: Page) {
       await deleted
     },
 
-    /** Types the update and sends it. It does not wait for the answer, so a test can see the wait. */
     async sendUpdate(words: string) {
       await at.update.fill(words)
       await at.propose.click()
@@ -60,7 +59,6 @@ export function lifeDetailsPage(page: Page) {
       await proposed
     },
 
-    /** Accepts an Add or a Change, with the words of the User in place of the proposed words when the test gives them. */
     async accept(id: string, name: string, words?: string) {
       await at.accept(name).click()
       if (words !== undefined) await at.acceptedText.fill(words)

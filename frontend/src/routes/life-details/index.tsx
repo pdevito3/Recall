@@ -18,7 +18,6 @@ function LifeDetailsRoute() {
   return (
     <Page>
       <PageHeading ref={headingRef}>Life details</PageHeading>
-      {/* LD-17: the facts go to the model provider. */}
       <p className="max-w-prose text-muted-foreground">
         These are facts about your life, such as where you work, where you live, and who is close to you. Cleanup and
         Summaries read them to understand your entries, so each one goes to the model provider that an Admin connected.

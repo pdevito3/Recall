@@ -2,12 +2,10 @@ namespace Recall.Server.Domain.LifeDetails;
 
 using Exceptions;
 
-/// <summary>One fact of the life of a User, in their words. Cleanup and Summaries read it as context.</summary>
 public class LifeDetail : BaseEntity, ITenantable, IJournalOwned
 {
     public const string IdPrefix = "lfd";
 
-    /// <summary>LD-3: the context of a model call stays small.</summary>
     public const int MaxCount = 100;
 
     public const string TextField = "text";
@@ -20,7 +18,6 @@ public class LifeDetail : BaseEntity, ITenantable, IJournalOwned
 
     [Sensitive] public string Text { get; private set; } = default!;
 
-    /// <summary>A new fact. <c>heldCount</c> is the count of the Life details that the User keeps now, read in the lock of their Life details.</summary>
     public static LifeDetail Create(string tenantId, string userId, LifeDetailText text, int heldCount, string? id = null)
     {
         ValidationException.Must(heldCount < MaxCount, TextField, TooManyMessage);
@@ -30,7 +27,6 @@ public class LifeDetail : BaseEntity, ITenantable, IJournalOwned
         return detail;
     }
 
-    /// <summary>An edit on the Life details page, from the version that the User saw.</summary>
     public void Rewrite(LifeDetailText text, uint version)
     {
         GuardVersion(version);
@@ -43,7 +39,6 @@ public class LifeDetail : BaseEntity, ITenantable, IJournalOwned
             GuardVersion(version);
     }
 
-    /// <summary>The accept of a <see cref="ProposedChange.Change"/>. The User chose the words, so no version applies.</summary>
     internal void Take(LifeDetailText text) => Text = text.Value;
 
     protected LifeDetail() : base(IdPrefix) { }

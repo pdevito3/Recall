@@ -14,7 +14,6 @@ export const lifeDetailsPaths = {
 
 export const aLifeDetail = (id: string, text: string, version = 1): LifeDetailDto => ({ id, text, version })
 
-/** A proposal of an update on the page. `from` names the source Session and its Journaling day, for a proposal of Cleanup. */
 export const aProposal = {
   add: (id: string, text: string, from?: { sessionId: string; day: string }): LifeDetailProposalDto => ({
     id,
@@ -78,7 +77,6 @@ export const lifeDetailsApi = {
     return { method: 'post', path: lifeDetailsPaths.updates, status: 200, body: { proposals } }
   },
 
-  /** The 422 of an update, such as with no active model provider (LD-6). */
   updateIsRefused(message: string): MockRoute {
     return { method: 'post', path: lifeDetailsPaths.updates, status: 422, body: aProblem().invalid({ words: [message] }).build() }
   },
@@ -97,6 +95,5 @@ export const lifeDetailsApi = {
   },
 }
 
-/** The message of the Server for an update with no active model provider. */
 export const noModelProviderMessage =
   'No model provider is active, so Recall cannot read your update. Ask an Admin to connect a model provider, pick a model, and make it active.'

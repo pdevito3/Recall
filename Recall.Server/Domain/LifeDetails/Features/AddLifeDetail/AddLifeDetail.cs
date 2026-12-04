@@ -22,7 +22,6 @@ public static class AddLifeDetail
             var owner = dbContext.RequireJournalOwner();
             var text = LifeDetailText.Of(request.Dto.Text, LifeDetail.TextField);
 
-            // LD-3 counts the Life details of the User, so two adds in one lock cannot both pass at the limit.
             var detail = await RootLock.LifeDetails.RunExclusiveAsync(dbContext, owner.UserId, async ct =>
             {
                 var held = await dbContext.LifeDetails

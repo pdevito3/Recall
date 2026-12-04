@@ -44,7 +44,6 @@ const goneMessage = 'This proposal is no longer open. The list shows the proposa
 
 const isGone = (error: unknown) => isProblemDetailsError(error) && error.status === 404
 
-/** The words that name a proposal to a screen reader, such as `the change to “I work at Acme”`. */
 function nameOf(proposal: LifeDetailProposalDto): string {
   switch (proposal.kind) {
     case 'Add':
@@ -56,7 +55,6 @@ function nameOf(proposal: LifeDetailProposalDto): string {
   }
 }
 
-/** LD-19: each open proposal with its source and its words, and an accept or a reject of each one. */
 export function LifeDetailProposals({ headingRef }: { headingRef: RefObject<HTMLHeadingElement | null> }) {
   const overview = useLifeDetails()
   // An accept or a reject takes away the row, its buttons, and an open dialog. The dialog keeps the focus while it is
@@ -155,7 +153,6 @@ function AcceptProposal({ proposal, onSettled }: ProposalActionProps) {
   )
 }
 
-/** LD-13: an Add or a Change takes the words of the User before the accept. A Remove has no words, so it asks first. */
 function AcceptForm({ proposal, onDone }: { proposal: LifeDetailProposalDto; onDone: () => void }) {
   const accept = useAcceptLifeDetailProposal()
   const hasWords = proposal.kind !== 'Remove'
@@ -267,7 +264,7 @@ function AcceptHeader({ proposal }: { proposal: LifeDetailProposalDto }) {
 function RejectProposal({ proposal, onSettled }: ProposalActionProps) {
   const reject = useRejectLifeDetailProposal()
 
-  // The awaited reject, as for the accept. The client shows a refusal in a toast.
+  // The awaited reject, as for the accept.
   const handleReject = async () => {
     try {
       await reject.mutateAsync(proposal.id)

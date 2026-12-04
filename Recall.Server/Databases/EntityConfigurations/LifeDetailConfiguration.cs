@@ -43,10 +43,6 @@ public sealed class LifeDetailProposalConfiguration : IEntityTypeConfiguration<L
         builder.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.ClientNoAction);
         builder.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.ClientNoAction);
 
-        // LD-12: the delete of a Life detail and the delete of a Session remove their proposals in their save. Neither key
-        // cascades: a cascade key would make the Life detail the owner of the proposal in the audit log, and a proposal is a
-        // root of its own. A save that leaves a proposal, as a Cleanup that saved after the load of the delete does, fails on
-        // the key as a stale version (DatabaseConflict).
         builder.HasOne<LifeDetail>().WithMany().HasForeignKey(e => e.TargetId).OnDelete(DeleteBehavior.ClientNoAction);
         builder.HasOne<Session>().WithMany().HasForeignKey(e => e.SourceSessionId).OnDelete(DeleteBehavior.ClientNoAction);
 

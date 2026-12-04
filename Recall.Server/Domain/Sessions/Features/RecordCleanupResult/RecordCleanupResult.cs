@@ -38,7 +38,6 @@ public static class RecordCleanupResult
             ValidationException.Must(dto.BaseRawRevision >= 1 && dto.BaseRawRevision <= session.Raw.LatestRevision, BaseField, "The base Raw Revision is not a Revision of this Session.");
             ValidationException.Must(dto.BaseCleanedRevision <= session.Cleaned.LatestRevision, CleanedBaseField, "The base Cleaned Revision is not a Revision of this Session.");
 
-            // A device cannot read Life details until the Sync feed carries them (LD-20), so its result proposes no change.
             var output = CleanupOutput.Checked(dto.CleanedMarkdown, dto.Synopsis, dto.TopicSuggestions, dto.PeopleProposal, dto.MoodSuggestions, []);
             ValidationException.Must(output is not null, CleanedField, UnusableText);
 

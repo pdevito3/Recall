@@ -167,7 +167,6 @@ public sealed class CleanupJob(
         public string? Text { get; } = text;
         public int RawRevision { get; } = rawRevision;
 
-        /// <summary>The IDs of the Life details in the order of the prompt. A change of the answer names a fact by its number.</summary>
         public IReadOnlyList<string> LifeDetailIds { get; } = lifeDetailIds;
 
         public static Work Without(CleanupStep step) => new(step, null, null, null, null, 0, []);

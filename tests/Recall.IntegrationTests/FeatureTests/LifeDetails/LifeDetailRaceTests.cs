@@ -12,7 +12,6 @@ using Recall.SharedTestHelpers.EntityGraphs;
 using Recall.SharedTestHelpers.Utilities;
 using Shouldly;
 
-/// <summary>An add and an accept of an Add count the Life details of the User under one lock, so a race cannot pass the limit (LD-3).</summary>
 public class LifeDetailRaceTests : TestBase
 {
     [Test]

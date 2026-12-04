@@ -45,9 +45,7 @@ const page: SessionPageDto = {
 }
 
 interface JournalOptions {
-  /** The Life details of the person. The empty journal reads them for its invitation (LD-18). */
   lifeDetails?: LifeDetailDto[]
-  /** The entry of the composer, which the timeline does not show. */
   hiddenSessionId?: string | null
 }
 
@@ -75,7 +73,6 @@ async function renderJournal(answer: SessionPageDto = page, { lifeDetails = [], 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   // The directory gives the names of the people of a tag, and no entry here has one.
   client.setQueryData(PersonKeys.directory(), [])
-  // The first render already knows the Life details, so a test of no invitation cannot pass before they load.
   client.setQueryData(LifeDetailKeys.overview(), { details: lifeDetails, proposals: [] })
   const screen = await render(
     <QueryClientProvider client={client}>

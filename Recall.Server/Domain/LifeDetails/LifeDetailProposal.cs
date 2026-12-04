@@ -3,10 +3,6 @@ namespace Recall.Server.Domain.LifeDetails;
 using System.Diagnostics;
 using Exceptions;
 
-/// <summary>
-/// A change to the Life details that AI proposes. It waits for the User: an accept applies it and a reject drops it, and
-/// either one deletes it (LD-11).
-/// </summary>
 public class LifeDetailProposal : BaseEntity, ITenantable, IJournalOwned
 {
     public const string IdPrefix = "lfdp";
@@ -19,12 +15,10 @@ public class LifeDetailProposal : BaseEntity, ITenantable, IJournalOwned
 
     public LifeDetailProposalKind Kind { get; private set; }
 
-    /// <summary>The Life detail that a <see cref="ProposedChange.Change"/> or a <see cref="ProposedChange.Remove"/> is about.</summary>
     public string? TargetId { get; private set; }
 
     [Sensitive] public string? Text { get; private set; }
 
-    /// <summary>The Session that the Cleanup read, or null for an update on the Life details page.</summary>
     public string? SourceSessionId { get; private set; }
 
     public ProposedChange Change => Kind switch
@@ -55,11 +49,6 @@ public class LifeDetailProposal : BaseEntity, ITenantable, IJournalOwned
         };
     }
 
-    /// <summary>
-    /// LD-11 and LD-13: applies the proposal, with the words that the User edited, if any. <paramref name="target"/> is the
-    /// Life detail of <see cref="TargetId"/>, and <paramref name="heldCount"/> is the count of Life details that the User
-    /// keeps now. The caller saves the result and deletes this proposal in the same save.
-    /// </summary>
     public Acceptance Accept(string? editedText, LifeDetail? target, int heldCount)
     {
         if (target?.Id != TargetId)
@@ -88,7 +77,6 @@ public class LifeDetailProposal : BaseEntity, ITenantable, IJournalOwned
     protected LifeDetailProposal() : base(IdPrefix) { }
 }
 
-/// <summary>What an accept did to the Life details. The handler adds an added one and deletes a removed one.</summary>
 public abstract record Acceptance
 {
     private Acceptance(LifeDetail detail) => Detail = detail;

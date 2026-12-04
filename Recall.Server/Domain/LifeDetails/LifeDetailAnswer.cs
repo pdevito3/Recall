@@ -2,19 +2,11 @@ namespace Recall.Server.Domain.LifeDetails;
 
 using System.Text.Json;
 
-/// <summary>
-/// Reads the changes that a model gives as <c>lifeDetailChanges</c>. A change names a Life detail by its number in the
-/// prompt, and the IDs in the order of the prompt turn the number into a target. Each change that does not fit is
-/// dropped: an unknown kind, a number that the prompt did not give, or words that a Life detail cannot hold.
-/// </summary>
 public static class LifeDetailAnswer
 {
     public const int MaxChanges = 10;
 
-    /// <summary>
-    /// The changes of an answer whose object has only <c>lifeDetailChanges</c>, or null when the words hold no object. A model
-    /// can put words around the object, so this reads from the first brace to the last one.
-    /// </summary>
+    /// <summary>A model can put words around the object, so this reads from the first brace to the last one.</summary>
     public static IReadOnlyList<ProposedChange>? Parse(string modelText, IReadOnlyList<string> detailIdsInPrompt)
     {
         var start = modelText.IndexOf('{');

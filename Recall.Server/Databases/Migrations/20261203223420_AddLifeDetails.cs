@@ -107,7 +107,6 @@ namespace Recall.Server.Databases.Migrations
                 table: "life_details",
                 columns: new[] { "user_id", "id" });
 
-            // LD-20 adds the Sync feed later, so these tables get the guard of a deleted owner and no sync triggers.
             migrationBuilder.AddOwnerGuard("life_details");
             migrationBuilder.AddOwnerGuard("life_detail_proposals");
             migrationBuilder.AddOwnerPurgeWithLifeDetails();

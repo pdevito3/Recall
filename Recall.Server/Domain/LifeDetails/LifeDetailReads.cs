@@ -5,10 +5,8 @@ using Dtos;
 using Microsoft.EntityFrameworkCore;
 using Sessions;
 
-/// <summary>The reads that the Life details page and the answers of its commands share.</summary>
 public static class LifeDetailReads
 {
-    /// <summary>Each Life detail of the owner, oldest first. The prompts number them in this order.</summary>
     public static Task<List<LifeDetail>> DetailsAsync(AppDbContext dbContext, string operationName, CancellationToken cancellationToken)
         => dbContext.LifeDetails
             .TagWithOperationCallSite(operationName)
@@ -16,7 +14,6 @@ public static class LifeDetailReads
             .OrderBy(d => d.Id)
             .ToListAsync(cancellationToken);
 
-    /// <summary>The DTOs of the proposals, with the words of each target and the Journaling day of each source.</summary>
     public static async Task<List<LifeDetailProposalDto>> ProposalDtosAsync(
         AppDbContext dbContext, IReadOnlyList<LifeDetailProposal> proposals, CancellationToken cancellationToken)
     {

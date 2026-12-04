@@ -18,7 +18,6 @@ export function homePage(page: Page) {
       await expect(at.emptyTimeline).toBeVisible()
     },
 
-    /** Opens the empty journal and waits for the read of the life details, which decides on the invitation (LD-18). */
     async openWithNoEntriesAndReadTheLifeDetails() {
       const read = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === lifeDetailsPaths.list)
       await this.openWithNoEntries()

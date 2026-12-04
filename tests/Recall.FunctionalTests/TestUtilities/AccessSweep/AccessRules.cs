@@ -13,10 +13,6 @@ public enum SweepCall
 public sealed record SweepTarget(string Key, string Label, bool NamesARecord);
 
 /// <param name="Anonymous">A call with no user does not get the code of a missing token.</param>
-/// <param name="RefusedPastTheCheck">
-/// A code that a member also gets after the access check passed, such as the 422 of a route that calls a model provider
-/// that the sweep cannot reach.
-/// </param>
 public sealed record Open(string Reason, bool Anonymous = false, bool OwnerOnly = false, string? RefusedPastTheCheck = null);
 
 public sealed record Outcome(string Code, string Detail);

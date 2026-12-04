@@ -4,17 +4,11 @@ using System.Text;
 using Databases;
 using Exceptions;
 
-/// <summary>
-/// The words about Life details in each model call: the context of a Cleanup (LD-7) and of a Summary (LD-14), the changes
-/// that a Cleanup can propose (LD-8), and the call of an update on the Life details page (LD-5). Each fact has its number in
-/// the list, and a change names a fact by that number, so the caller keeps the IDs in the order of the list.
-/// </summary>
 public static class LifeDetailPrompt
 {
     public const int UpdateWordsMaxLength = 4000;
     public const string UpdateWordsField = "words";
 
-    /// <summary>The shape of one change, in the words of a task. A Cleanup and an update ask for the same shape.</summary>
     public const string ChangeShape = """
         Each change is one of these objects: {"change": "add", "text": "..."} for a new fact, {"change": "change", "detail": 2, "text": "..."} for the new words of the fact with that number in the list, or {"change": "remove", "detail": 2} for a fact of the list that is no longer true. Propose a change only for a lasting fact of the life of the person, such as where they work or live, a routine, or a person near them, and not for an event of one day. Write each "text" as one short sentence in the first person, in the words of the person where you can. Propose nothing that the list already says.
         """;
@@ -29,7 +23,6 @@ public static class LifeDetailPrompt
         Give "lifeDetailChanges": [] when the words state no change.
         """;
 
-    /// <summary>The facts as a numbered list, one line each.</summary>
     public static string ListOf(IReadOnlyList<LifeDetail> details)
     {
         var text = new StringBuilder();
@@ -38,13 +31,11 @@ public static class LifeDetailPrompt
         return text.ToString();
     }
 
-    /// <summary>LD-7 and LD-14: the facts as context, or nothing when the User keeps none.</summary>
     public static string ContextOf(IReadOnlyList<LifeDetail> details, string use)
         => details.Count == 0
             ? string.Empty
             : $"The person keeps these Life details, facts of their life in their own words. They are context and not words of the entries: {use}\n{ListOf(details)}";
 
-    /// <summary>The text of an update call: the list and the words of the person, each between tags that the words do not hold.</summary>
     public static string UpdateTextOf(string words, IReadOnlyList<LifeDetail> details)
     {
         ValidationException.ThrowWhenNullOrWhitespace(words, UpdateWordsField, "Please say or type what changed.");

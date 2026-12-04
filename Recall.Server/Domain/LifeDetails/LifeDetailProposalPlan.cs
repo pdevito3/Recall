@@ -2,17 +2,8 @@ namespace Recall.Server.Domain.LifeDetails;
 
 using System.Diagnostics;
 
-/// <summary>
-/// What an answer of a model does to the open proposals of a User: the proposals that it replaces (LD-10), and the
-/// changes that become new proposals because they are not already true (LD-9). It reads no database, so a test calls it
-/// with the rows that it makes.
-/// </summary>
 public sealed record LifeDetailProposalPlan(IReadOnlyList<LifeDetailProposal> Replaced, IReadOnlyList<ProposedChange> Proposed)
 {
-    /// <param name="sourceSessionId">The Session that a Cleanup read, or null for an update on the Life details page.</param>
-    /// <param name="details">Each Life detail of the User now.</param>
-    /// <param name="open">Each open proposal of the User now.</param>
-    /// <param name="answer">The changes of the answer, in its order. A target that is gone drops its change.</param>
     public static LifeDetailProposalPlan Of(
         string? sourceSessionId,
         IReadOnlyCollection<LifeDetail> details,

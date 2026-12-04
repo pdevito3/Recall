@@ -31,7 +31,6 @@ public sealed class CleanupOutput
 
     public IReadOnlyList<string> MoodSuggestions { get; }
 
-    /// <summary>LD-8: the changes to the Life details that the text states. A result of a device has none until LD-20.</summary>
     public IReadOnlyList<ProposedChange> LifeDetailChanges { get; }
 
     private sealed record Wire(string? CleanedMarkdown, string? Synopsis, string[]? TopicSuggestions, string[]? PeopleProposal, string[]? MoodSuggestions, JsonElement? LifeDetailChanges);
@@ -39,8 +38,7 @@ public sealed class CleanupOutput
     /// <summary>
     /// Null when the words are not usable. A model can put words around the object, so this reads from the first brace to the
     /// last one. Each list loses each hidden character, and drops a value that the app cannot store, a value that is blank or too
-    /// long, and a Mood outside the list of the app. <paramref name="lifeDetailIdsInPrompt"/> are the IDs of the Life details in
-    /// the order of the prompt, which turn the number of a change into its target.
+    /// long, and a Mood outside the list of the app.
     /// </summary>
     public static CleanupOutput? Parse(string modelText, IReadOnlyList<string> lifeDetailIdsInPrompt)
     {

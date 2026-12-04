@@ -5,7 +5,6 @@ import { lifeDetailsPage } from './life-details.tasks'
 const nurse = aLifeDetail('lif_1', 'I work as a nurse at Mercy Hospital.', 3)
 const flat = aLifeDetail('lif_2', 'I live in a flat on Elm Street.', 1)
 const fromAnEntry = { sessionId: 'ses_7', day: '2026-03-03' }
-/** The text of a row of the list: the fact, then its buttons. */
 const rowOf = (text: string) => `${text}EditDelete`
 
 test.describe('the life details page', () => {

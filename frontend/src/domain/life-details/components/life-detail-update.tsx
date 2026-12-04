@@ -17,10 +17,6 @@ function outcomeOf(count: number): string {
   return count === 1 ? 'Recall proposes 1 change. Accept or reject it below.' : `Recall proposes ${count} changes. Accept or reject each one below.`
 }
 
-/**
- * LD-5 and LD-6: the User says what changed, and the model provider proposes changes. A failure keeps the words in the
- * field with the reason, so the User can send them again.
- */
 export function LifeDetailUpdate() {
   const propose = useProposeLifeDetailUpdate()
   const form = useForm<UpdateFormValues>({

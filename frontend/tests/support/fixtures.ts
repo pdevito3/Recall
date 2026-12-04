@@ -49,7 +49,6 @@ export const test = base.extend<{ actor: Identity; api: Api }>({
         recordingsApi.jobsRun(),
         recordingsApi.noneForAnyEntry(),
         sessionsApi.timelineIs([]),
-        // The empty journal reads the life details to decide on its invitation (LD-18).
         lifeDetailsApi.are([]),
         peopleApi.listIs([]),
         modelProvidersApi.activeIs(null),

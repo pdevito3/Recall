@@ -11,10 +11,6 @@ using ModelProviders.Clients;
 using Resources;
 using Serilog;
 
-/// <summary>
-/// LD-5: the words of an update and each Life detail go to the model provider, and its answer becomes proposals. No Life
-/// detail changes before an accept. The call runs with no transaction open.
-/// </summary>
 public static class ProposeLifeDetailUpdate
 {
     public const string NoModelProviderMessage = "No model provider is active, so Recall cannot read your update. Ask an Admin to connect a model provider, pick a model, and make it active.";
@@ -62,7 +58,6 @@ public static class ProposeLifeDetailUpdate
             var added = await LifeDetailProposals.StoreAsync(dbContext, owner, null, changes, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            // An update makes 0 to 10 proposals. The span names the first, and the count tells whether there are more.
             Activity.Current?.SetTag("app.life_detail_proposal_id", added.Count > 0 ? added[0].Id : null);
             Activity.Current?.SetTag("app.life_detail.update.proposals", added.Count);
             _logger.Here().Information("Life detail update made {ProposalCount} proposals", added.Count);

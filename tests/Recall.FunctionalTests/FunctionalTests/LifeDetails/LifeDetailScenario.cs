@@ -6,7 +6,6 @@ using Recall.Server.Domain.LifeDetails.Dtos;
 using Shouldly;
 using TestUtilities;
 
-/// <summary>The calls of the Life details page, each with the status that a working call gives.</summary>
 internal static class LifeDetailScenario
 {
     public static async Task<LifeDetailDto> AddLifeDetailAsync(this HttpClient client, string text)
@@ -29,7 +28,6 @@ internal static class LifeDetailScenario
     public static Task<HttpResponseMessage> AcceptAsync(this HttpClient client, string proposalId, string? text = null)
         => client.PostAsJsonAsync(ApiRoutes.LifeDetails.Accept(proposalId), new { text });
 
-    /// <summary>The answer of a Cleanup that keeps the words and proposes these changes to the Life details.</summary>
     public static string CleanupReplyWith(string words, params object[] lifeDetailChanges)
         => System.Text.Json.JsonSerializer.Serialize(new
         {

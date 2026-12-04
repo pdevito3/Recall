@@ -42,10 +42,6 @@ public static class CleanupPrompt
 
     private const string LifeDetailUse = """Use them to understand the names, places, and routines of the text, and to spell a name as a Life detail spells it. "cleanedMarkdown" keeps the meaning of the Raw text, so add no fact from this list to it.""";
 
-    /// <summary>
-    /// LD-7 and LD-8: each Life detail goes as context with its number, in the order of <paramref name="lifeDetails"/>, and a
-    /// change in the answer names a fact by that number.
-    /// </summary>
     public static string InstructionsWith(IEnumerable<Correction> corrections, IReadOnlyList<LifeDetail> lifeDetails, bool removeFillerWords, bool writeNumbersAsDigits)
     {
         var instructions = string.Join(

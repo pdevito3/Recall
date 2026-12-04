@@ -93,7 +93,6 @@ function NoEntries({ invitation }: { invitation?: ReactNode }) {
   return <EmptyState art={<FirstEntryArt />} title="No entries yet" description="Your entries show here. Write your first one above." action={invitation} />
 }
 
-/** LD-18: a User with no Session and no Life detail gets an invitation to tell Recall about their life. */
 function NoSession() {
   const lifeDetails = useLifeDetails()
   if (lifeDetails.data?.details.length !== 0) return <NoEntries />
@@ -104,7 +103,6 @@ function NoSession() {
           <p className="max-w-sm text-sm text-muted-foreground">
             Recall understands your entries better when it knows where you work, where you live, and who is close to you.
           </p>
-          {/* The words wrap in a narrow window with a large font, as the page must not scroll sideways. */}
           <Link to="/life-details" className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-8 max-w-full py-1.5 text-center whitespace-normal' })}>
             Tell Recall about your life
           </Link>

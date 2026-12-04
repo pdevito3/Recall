@@ -93,7 +93,6 @@ public class EndpointAccessSweepTests : TestBase
         ["AddLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
         ["UpdateLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
         ["DeleteLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
-        // The sweep connects a model provider with no key at a closed port, so the call refuses past the access check.
         ["ProposeLifeDetailUpdate"] = new(JournalOfEachMember, OwnerOnly: true, RefusedPastTheCheck: "422"),
         ["AcceptLifeDetailProposal"] = new(JournalOfEachMember, OwnerOnly: true),
         ["RejectLifeDetailProposal"] = new(JournalOfEachMember, OwnerOnly: true),

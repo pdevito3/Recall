@@ -14,7 +14,6 @@ import { retryUnlessRefused } from '@/lib/problem-details'
 
 import { LifeDetailKeys } from './life-detail.keys'
 
-/** Each Life detail and each open proposal of the User, oldest first. The page shows a failed load itself. */
 export function useLifeDetails() {
   return useQuery({
     queryKey: LifeDetailKeys.overview(),
@@ -52,7 +51,6 @@ export function useUpdateLifeDetail() {
   })
 }
 
-/** A refused delete also refetches: after a 409 the list shows the words of the edit, and after a 404 it drops the row. */
 export function useDeleteLifeDetail() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -61,7 +59,6 @@ export function useDeleteLifeDetail() {
   })
 }
 
-/** LD-5: the model provider reads the words and proposes changes. The proposals show once the list has them. */
 export function useProposeLifeDetailUpdate() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -70,7 +67,6 @@ export function useProposeLifeDetailUpdate() {
   })
 }
 
-/** LD-11 and LD-13: `text` replaces the proposed words of an Add or a Change. A Remove sends none. */
 export function useAcceptLifeDetailProposal() {
   const queryClient = useQueryClient()
   return useMutation({

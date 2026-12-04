@@ -31,12 +31,10 @@ export const EMPTY_LIFE_DETAIL: LifeDetailFormValues = { text: '', version: 0 }
 
 export const valuesOf = (detail: LifeDetailDto): LifeDetailFormValues => ({ text: detail.text, version: detail.version })
 
-/** The words of an Add or a Change, as the User edits them before the accept (LD-13). */
 export const acceptSchema = z.object({ text: lifeDetailText(acceptedTextMaxLength) })
 
 export type AcceptFormValues = z.infer<typeof acceptSchema>
 
-/** The words of an update (LD-5). */
 export const updateSchema = z.object({
   words: z
     .string()

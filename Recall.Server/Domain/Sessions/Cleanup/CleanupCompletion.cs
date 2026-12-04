@@ -11,8 +11,7 @@ using System.Text;
 
 /// <summary>
 /// Turns an output into what a Session stores, the same way for a model on the server and a model on a device. It reads the
-/// rows of the owner. With approval off, it adds a Person for a new name to a result that fits. A result that fits also replaces
-/// the open Life detail proposals of the Session (LD-10) with the changes of the output that are new (LD-9). The caller saves.
+/// rows of the owner. With approval off, it adds a Person for a new name to a result that fits, and the caller saves the Person.
 /// </summary>
 public sealed class CleanupCompletion(AppDbContext dbContext)
 {

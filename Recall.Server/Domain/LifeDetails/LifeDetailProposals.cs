@@ -3,13 +3,8 @@ namespace Recall.Server.Domain.LifeDetails;
 using Databases;
 using Microsoft.EntityFrameworkCore;
 
-/// <summary>The shell of <see cref="LifeDetailProposalPlan"/>: it reads the rows of the owner and gives the plan to the context.</summary>
 public static class LifeDetailProposals
 {
-    /// <summary>
-    /// Removes each open proposal that the answer replaces and adds each new one. The caller saves, so the proposals change
-    /// in the save of the Cleanup or of the update. It returns the added proposals.
-    /// </summary>
     public static async Task<IReadOnlyList<LifeDetailProposal>> StoreAsync(
         AppDbContext dbContext,
         JournalOwner owner,

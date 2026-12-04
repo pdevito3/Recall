@@ -25,7 +25,6 @@ public static class DeleteLifeDetail
                 .GetById(request.Id, cancellationToken);
             detail.GuardDelete(request.IfVersion);
 
-            // LD-12: a proposal about a fact that is gone has nothing to apply.
             var proposals = await dbContext.LifeDetailProposals
                 .TagWithOperationCallSite("life_details.delete.proposals")
                 .Where(p => p.TargetId == detail.Id)

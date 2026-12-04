@@ -352,7 +352,6 @@ public sealed class SummaryJobs(IServiceScopeFactory scopeFactory, IModelProvide
         }
 
         /// <summary>Each Session reads Cleaned when it has words, and Raw when it has not.</summary>
-        /// <summary>The Life details at the first call of the claim. Each call of a roll-up reads the same context.</summary>
         private async Task<IReadOnlyList<LifeDetail>> LifeDetailsAsync(CancellationToken cancellationToken)
         {
             if (_lifeDetails is null)

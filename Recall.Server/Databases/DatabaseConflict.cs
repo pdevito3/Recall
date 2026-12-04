@@ -48,11 +48,6 @@ public static class DatabaseConflict
         };
     }
 
-    // A Session is hard-deleted, and a Revision inserts before the version check of its Session. So a save that lost to a
-    // delete fails on the key of its parent, and the next run finds no row. A Life detail proposal names a Life detail that a
-    // delete can remove after the read of a Cleanup, so the next run drops the proposal. A delete of a Life detail fails on a
-    // proposal that a Cleanup saved after its load, so the caller gets a stale version and deletes again. A foreign key of any
-    // other row is a server fault.
     private static bool LostToAHardDelete(DbUpdateException exception)
         => exception.InnerException is SqliteException { SqliteExtendedErrorCode: ForeignKeyViolation }
             && exception.Entries.Any(entry => entry.Entity is RawRevision or CleanedRevision or LifeDetailProposal or LifeDetail);
