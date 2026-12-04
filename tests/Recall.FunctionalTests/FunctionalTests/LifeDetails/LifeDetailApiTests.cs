@@ -2,10 +2,17 @@ namespace Recall.FunctionalTests.FunctionalTests.LifeDetails;
 
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Recall.FakeModelProvider;
 using Recall.FunctionalTests.FunctionalTests.ModelProviders;
 using Recall.FunctionalTests.FunctionalTests.Sessions;
+using Recall.Server.Databases;
 using Recall.Server.Domain.LifeDetails;
+using Recall.Server.Domain.LifeDetails.Dtos;
 using Recall.Server.Domain.LifeDetails.Features;
+using Recall.Server.Domain.ModelProviders.Clients;
+using Recall.Server.Domain.Tenants;
+using Recall.Server.Exceptions;
 using Shouldly;
 using TestUtilities;
 
@@ -185,6 +192,27 @@ public class LifeDetailApiTests : TestBase
         // Assert
         update.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await update.Content.ReadAsStringAsync()).ShouldContain(ProposeLifeDetailUpdate.NoModelProviderMessage);
+        (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldBeEmpty();
+    }
+
+    [Test]
+    [Property("Rule", "LD-6")]
+    public async Task an_update_that_the_model_provider_does_not_answer_in_time_gives_422_that_says_so()
+    {
+        // Arrange
+        await using var scenario = await CleanupScenario.StartAsync(FactoryClient);
+        scenario.Fake.Behavior.Mode = FakeMode.Hold;
+        scenario.Fake.Behavior.DelayMs = 30_000;
+        await using var journal = TestingWebApplicationFactory.Instance.Services.GetRequiredService<IServiceScopeFactory>()
+            .CreateJournalScope(new JournalOwner(scenario.Member.Id, scenario.Member.TenantId));
+        var handler = ActivatorUtilities.CreateInstance<ProposeLifeDetailUpdate.Handler>(
+            journal.ServiceProvider, new ProviderLimits { LifeDetailUpdate = TimeSpan.FromSeconds(1) });
+
+        // Act
+        var update = () => handler.Handle(new ProposeLifeDetailUpdate.Command(new LifeDetailUpdateForCreationDto { Words = "I moved to Ohio." }), CancellationToken.None);
+
+        // Assert
+        (await Should.ThrowAsync<ValidationException>(update)).Message.ShouldBe(ProposeLifeDetailUpdate.TooSlowMessage);
         (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldBeEmpty();
     }
 

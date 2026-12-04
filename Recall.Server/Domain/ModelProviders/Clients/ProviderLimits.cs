@@ -18,6 +18,9 @@ public sealed record ProviderLimits
     /// <summary>A call for the list of models. A person waits for it, and no model runs.</summary>
     public TimeSpan Listing { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>A call for the changes of an update of the Life details. A person waits on the page for it, and its answer is short.</summary>
+    public TimeSpan LifeDetailUpdate { get; init; } = TimeSpan.FromSeconds(90);
+
     public TimeSpan Connect { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>A wait for one read of the answer to a part of audio, also for its headers. A provider sends no byte until it heard the whole part, and a speech server on a CPU can take minutes for one.</summary>

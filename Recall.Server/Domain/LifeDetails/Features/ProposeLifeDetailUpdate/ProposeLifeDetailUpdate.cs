@@ -15,11 +15,13 @@ public static class ProposeLifeDetailUpdate
 {
     public const string NoModelProviderMessage = "No model provider is active, so Recall cannot read your update. Ask an Admin to connect a model provider, pick a model, and make it active.";
 
+    public const string TooSlowMessage = "The model provider took too long to answer, so Recall stopped the update. Send it again, or ask an Admin to pick a faster model.";
+
     public const string BadAnswerMessage = "The model provider sent an answer that Recall cannot use. Send the update again, or ask an Admin to pick a stronger model.";
 
     public sealed record Command(LifeDetailUpdateForCreationDto Dto) : IRequest<LifeDetailUpdateDto>;
 
-    public sealed class Handler(AppDbContext dbContext, IModelProviderClient client, ApiKeyProtector keys) : IRequestHandler<Command, LifeDetailUpdateDto>
+    public sealed class Handler(AppDbContext dbContext, IModelProviderClient client, ApiKeyProtector keys, ProviderLimits limits) : IRequestHandler<Command, LifeDetailUpdateDto>
     {
         private const string Field = LifeDetailPrompt.UpdateWordsField;
 
@@ -41,7 +43,22 @@ public static class ProposeLifeDetailUpdate
             if (keys.Read(provider!.ProtectedApiKey) is not ProtectedKeyRead.Readable key)
                 throw new ValidationException(Field, "The server cannot read the key of the model provider. Ask an Admin to enter the key again.");
 
-            var reply = await client.CompleteAsync(new ModelEndpoint(provider.Kind, provider.BaseUrl, key.ApiKey), provider.Model!, LifeDetailPrompt.UpdateInstructions, text, cancellationToken);
+            ProviderReply<string> reply;
+            using (var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                limit.CancelAfter(limits.LifeDetailUpdate);
+                try
+                {
+                    reply = await client.CompleteAsync(new ModelEndpoint(provider.Kind, provider.BaseUrl, key.ApiKey), provider.Model!, LifeDetailPrompt.UpdateInstructions, text, limit.Token);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    Activity.Current?.SetTag("app.life_detail.update.failure", "TooSlow");
+                    _logger.Here().Warning("Life detail update: the model provider did not answer within {Limit}", limits.LifeDetailUpdate);
+                    throw new ValidationException(Field, TooSlowMessage);
+                }
+            }
+
             if (reply is ProviderReply<string>.Failed { Failure: var failure })
             {
                 Activity.Current?.SetTag("app.life_detail.update.failure", failure.Kind.ToString());
