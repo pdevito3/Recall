@@ -5,7 +5,7 @@ using Aspire.Hosting.Testing;
 using Recall.AppHost;
 using Shouldly;
 
-[NotInParallel(TestConstraints.HostEnvironment)]
+[NotInParallel([TestConstraints.HostEnvironment, TestConstraints.StaticLogger])]
 public class PublishModelTests
 {
     [Test]

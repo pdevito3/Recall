@@ -26,7 +26,7 @@ using Serilog.Events;
 using Shouldly;
 
 /// <summary>A watch that finds no ended job sends no span and no line, and a store that stays down gives one warning.</summary>
-[NotInParallel([nameof(JobWatchTelemetryTests), "static-logger"])]
+[NotInParallel([nameof(JobWatchTelemetryTests), TestConstraints.StaticLogger])]
 public class JobWatchTelemetryTests : IDisposable
 {
     private readonly ConcurrentQueue<Activity> _spans = new();

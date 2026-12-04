@@ -8,7 +8,7 @@ using Recall.AppHost.AuthProviders;
 using Shouldly;
 
 // The port table in README.md is the list that developers read, so the test holds the AppHost model to it.
-[NotInParallel(TestConstraints.HostEnvironment)]
+[NotInParallel([TestConstraints.HostEnvironment, TestConstraints.StaticLogger])]
 public partial class PortTableTests
 {
     private static readonly HashSet<(string Provider, string Resource, string Endpoint)> NoFixedPort =
