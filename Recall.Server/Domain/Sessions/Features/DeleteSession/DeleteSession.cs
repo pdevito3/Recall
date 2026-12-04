@@ -31,7 +31,12 @@ public static class DeleteSession
                 .TagWithOperationCallSite("sessions.delete.recordings")
                 .Where(r => r.SessionId == session.Id)
                 .ToListAsync(cancellationToken);
+            var proposals = await dbContext.LifeDetailProposals
+                .TagWithOperationCallSite("sessions.delete.life_detail_proposals")
+                .Where(p => p.SourceSessionId == session.Id)
+                .ToListAsync(cancellationToken);
             await dbContext.RemoveSummariesThatCanHoldAsync(session.Id, cancellationToken);
+            dbContext.LifeDetailProposals.RemoveRange(proposals);
             dbContext.Recordings.RemoveRange(recordings);
             dbContext.Sessions.Remove(session);
             await dbContext.SaveChangesAsync(cancellationToken);

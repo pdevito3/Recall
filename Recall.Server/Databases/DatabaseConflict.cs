@@ -1,6 +1,7 @@
 namespace Recall.Server.Databases;
 
 using System.Diagnostics;
+using Domain.LifeDetails;
 using Domain.Sessions;
 using Exceptions;
 using Microsoft.Data.Sqlite;
@@ -47,11 +48,11 @@ public static class DatabaseConflict
         };
     }
 
-    // A Session is hard-deleted, and a Revision inserts before the version check of its Session. So a save that lost to a
-    // delete fails on the key of its parent, and the next run finds no row. A foreign key of any other row is a server fault.
     private static bool LostToAHardDelete(DbUpdateException exception)
         => exception.InnerException is SqliteException { SqliteExtendedErrorCode: ForeignKeyViolation }
-            && exception.Entries.Any(entry => entry.Entity is RawRevision or CleanedRevision);
+            && exception.Entries.Any(entry => entry.Entity is RawRevision or CleanedRevision
+                || entry is { Entity: LifeDetail, State: EntityState.Deleted }
+                || entry is { Entity: LifeDetailProposal, State: EntityState.Added });
 
     /// <summary>
     /// SQLite names the columns of the violated index, as <c>UNIQUE constraint failed: users.tenant_id, users.email</c>,

@@ -58,6 +58,11 @@ public sealed class PersonInput
     public string? Notes { get; set; }
 }
 
+public sealed class LifeDetailInput
+{
+    public string? Text { get; set; }
+}
+
 public sealed class CorrectionInput
 {
     public string? CanonicalTerm { get; set; }

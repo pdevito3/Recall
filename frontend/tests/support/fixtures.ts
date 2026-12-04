@@ -1,5 +1,6 @@
 import { test as base, expect, type Request, type Route } from '@playwright/test'
 import { authApi } from './api/auth-api'
+import { lifeDetailsApi } from './api/life-details-api'
 import { membershipApi } from './api/membership-api'
 import { modelProvidersApi } from './api/model-providers-api'
 import { peopleApi } from './api/people-api'
@@ -48,6 +49,7 @@ export const test = base.extend<{ actor: Identity; api: Api }>({
         recordingsApi.jobsRun(),
         recordingsApi.noneForAnyEntry(),
         sessionsApi.timelineIs([]),
+        lifeDetailsApi.are([]),
         peopleApi.listIs([]),
         modelProvidersApi.activeIs(null),
         transcriptionEngineApi.isLocal(),

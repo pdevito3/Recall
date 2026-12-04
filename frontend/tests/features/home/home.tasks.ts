@@ -12,6 +12,7 @@ export function homePage(page: Page) {
       await expect(at.heading).toBeVisible()
     },
 
+    /** The empty journal shows only after the Life details load, so the page has also decided on its invitation. */
     async openWithNoEntries() {
       await this.open()
       await expect(at.emptyTimeline).toBeVisible()

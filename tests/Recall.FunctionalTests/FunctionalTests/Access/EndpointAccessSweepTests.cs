@@ -5,13 +5,17 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Recall.FakeModelProvider;
+using Recall.FunctionalTests.FunctionalTests.ModelProviders;
 using Recall.FunctionalTests.FunctionalTests.Recordings;
 using Recall.Server.Auth;
 using Recall.Server.Auth.Entities;
 using Recall.Server.Domain;
 using Recall.Server.Domain.Corrections;
+using Recall.Server.Domain.LifeDetails;
 using Recall.Server.Domain.ImportBatches;
 using Recall.Server.Domain.ModelProviders;
+using Recall.Server.Domain.ModelProviders.Clients;
 using Recall.Server.Domain.People;
 using Recall.Server.Domain.Recordings;
 using Recall.Server.Domain.LoginProviders;
@@ -87,6 +91,14 @@ public class EndpointAccessSweepTests : TestBase
         ["GetCorrectionList"] = new(JournalOfEachMember, OwnerOnly: true),
         ["UpdateCorrection"] = new(JournalOfEachMember, OwnerOnly: true),
         ["DeleteCorrection"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["GetLifeDetails"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["GetLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["AddLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["UpdateLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["DeleteLifeDetail"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["ProposeLifeDetailUpdate"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["AcceptLifeDetailProposal"] = new(JournalOfEachMember, OwnerOnly: true),
+        ["RejectLifeDetailProposal"] = new(JournalOfEachMember, OwnerOnly: true),
         ["GetUserSetting"] = new(JournalOfEachMember, OwnerOnly: true),
         ["ChangeUserSetting"] = new(JournalOfEachMember, OwnerOnly: true),
         ["ReportDeviceTimeZone"] = new(JournalOfEachMember, OwnerOnly: true),
@@ -172,7 +184,7 @@ public class EndpointAccessSweepTests : TestBase
     public async Task each_http_endpoint_denies_a_member_with_no_permission_and_hides_the_records_of_other_tenants()
     {
         // Arrange
-        var scenario = await SweepScenario.AddAsync();
+        await using var scenario = await SweepScenario.AddAsync();
         var document = await OpenApiDocumentTests.LoadDocumentAsync();
         var routes = Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
@@ -215,7 +227,7 @@ public class EndpointAccessSweepTests : TestBase
     public async Task each_mcp_tool_denies_a_member_with_no_permission_and_hides_the_records_of_other_tenants()
     {
         // Arrange
-        var scenario = await SweepScenario.AddAsync();
+        await using var scenario = await SweepScenario.AddAsync();
         var tools = Services.GetRequiredService<IOptions<McpServerOptions>>().Value.ToolCollection ?? [];
         var entrypoints = tools.Select(McpEntrypoint.From).OrderBy(t => t.Target.Key, StringComparer.Ordinal).ToList();
         var registeredMethods = entrypoints.Select(t => t.MethodName).ToHashSet();
@@ -318,14 +330,20 @@ public class EndpointAccessSweepTests : TestBase
 
     private sealed record TenantRecords(User Member, User Admin, RecordIds Ids);
 
-    private sealed record SweepScenario(TenantRecords Own, TenantRecords Other, RecordIds Unknown)
+    /// <summary>Each tenant connects the fake model provider, so a route that calls a model gets a success and not a provider failure.</summary>
+    private sealed record SweepScenario(TenantRecords Own, TenantRecords Other, RecordIds Unknown, ModelEndpoint Provider, FakeModelProvider Fake) : IAsyncDisposable
     {
         public static async Task<SweepScenario> AddAsync()
         {
-            var own = await AddTenantAsync();
-            var other = await AddTenantAsync();
-            return new SweepScenario(own, other, own.Ids.Unknown());
+            var key = CleanupScenario.NewKey();
+            var fake = await FakeModelProvider.StartAsync(key);
+            var provider = new ModelEndpoint(ModelProviderKind.OpenAiCompatible, fake.CompatibleBaseUrl, key);
+            var own = await AddTenantAsync(provider);
+            var other = await AddTenantAsync(provider);
+            return new SweepScenario(own, other, own.Ids.Unknown(), provider, fake);
         }
+
+        public ValueTask DisposeAsync() => Fake.DisposeAsync();
 
         public async Task<(User? Caller, RecordIds Ids)> PartiesOfAsync(SweepCall call)
         {
@@ -343,7 +361,7 @@ public class EndpointAccessSweepTests : TestBase
                     return (Own.Admin, Unknown);
                 case SweepCall.AdminWithOwnTenantIds:
                     // The control call can change or delete its records, so it gets a tenant of its own
-                    var control = await AddTenantAsync();
+                    var control = await AddTenantAsync(Provider);
                     return (control.Admin, control.Ids);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(call), call, null);
@@ -390,7 +408,7 @@ public class EndpointAccessSweepTests : TestBase
         };
     }
 
-    private static async Task<TenantRecords> AddTenantAsync()
+    private static async Task<TenantRecords> AddTenantAsync(ModelEndpoint fakeProvider)
     {
         TestGraph.Start(out _)
             .AddTenant(out var tenant)
@@ -412,8 +430,9 @@ public class EndpointAccessSweepTests : TestBase
         await InsertAsync(session);
         await InsertAsync(person);
         await InsertAsync(correction);
-        var provider = ModelProvider.Connect(tenant.Id, ModelProviderKind.OpenAiCompatible, "Sweep provider", "http://127.0.0.1:9/v1", null);
-        provider.Update("Sweep provider", "http://127.0.0.1:9/v1", null, "sweep-model", provider.Version);
+        var protectedKey = Services.GetRequiredService<ApiKeyProtector>().Protect(fakeProvider.ApiKey);
+        var provider = ModelProvider.Connect(tenant.Id, fakeProvider.Kind, "Sweep provider", fakeProvider.BaseUrl, protectedKey);
+        provider.Update("Sweep provider", fakeProvider.BaseUrl, null, FakeModelProvider.ModelId, provider.Version);
         provider.Activate(DateTimeOffset.UnixEpoch);
         await InsertAsync(provider);
         var recording = Recording.Create(tenant.Id, admin.Id, session.Id, $"sweep-{Guid.NewGuid():N}", RecordingFormat.Webm);
@@ -451,6 +470,10 @@ public class EndpointAccessSweepTests : TestBase
             return db.SaveChangesAsync();
         });
         await InsertAsync(SettingThatLetsANativeSessionAccept(tenant.Id, admin.Id));
+        var lifeDetail = LifeDetail.Create(tenant.Id, admin.Id, LifeDetailText.Of("Sweep fact", "text"), 0);
+        var lifeDetailProposal = LifeDetailProposal.Create(tenant.Id, admin.Id, new ProposedChange.Add(LifeDetailText.Of("Sweep proposal", "text")), null);
+        await InsertAsync(lifeDetail);
+        await InsertAsync(lifeDetailProposal);
         // new-feature:sweep-inserts
 
         var idsByKind = new Dictionary<string, string>
@@ -467,6 +490,8 @@ public class EndpointAccessSweepTests : TestBase
             ["personal-access-tokens"] = token.Id,
             ["login-providers"] = loginProvider.Id,
             ["import-batches"] = batch.Id,
+            ["life-details"] = lifeDetail.Id,
+            ["life-detail-proposals"] = lifeDetailProposal.Id,
             // new-feature:sweep-ids
         };
         return new TenantRecords(member, admin, new RecordIds(idsByKind, otherUser.Identifier));

@@ -91,6 +91,15 @@ public static class ApiRoutes
         public static string GetRecord(string id) => $"{Base}/corrections/{id}";
     }
 
+    public static class LifeDetails
+    {
+        public static string Root => $"{Base}/life-details";
+        public static string GetRecord(string id) => $"{Base}/life-details/{id}";
+        public static string Updates => $"{Base}/life-details/updates";
+        public static string Accept(string proposalId) => $"{Base}/life-detail-proposals/{proposalId}/accept";
+        public static string Proposal(string proposalId) => $"{Base}/life-detail-proposals/{proposalId}";
+    }
+
     public static class Summaries
     {
         public static string Of(string period, DateOnly date) => $"{Base}/summaries/{period}/{date:yyyy-MM-dd}";

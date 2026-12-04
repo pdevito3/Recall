@@ -11,6 +11,7 @@ import {
   TextCheckIcon,
   UserGroupIcon,
   UserMultipleIcon,
+  UserStoryIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
@@ -50,6 +51,11 @@ const navItems = [
     title: "People",
     url: "/people",
     icon: UserMultipleIcon,
+  },
+  {
+    title: "Life details",
+    url: "/life-details",
+    icon: UserStoryIcon,
   },
   {
     title: "Corrections",

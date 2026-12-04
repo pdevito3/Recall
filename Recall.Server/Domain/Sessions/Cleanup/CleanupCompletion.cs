@@ -1,8 +1,10 @@
 namespace Recall.Server.Domain.Sessions.Cleanup;
 
+using System.Diagnostics;
 using Content;
 using Corrections;
 using Databases;
+using LifeDetails;
 using Microsoft.EntityFrameworkCore;
 using People;
 using System.Text;
@@ -81,6 +83,12 @@ public sealed class CleanupCompletion(AppDbContext dbContext)
             return null;
 
         await dbContext.People.AddRangeAsync(added, cancellationToken);
+        if (output.LifeDetails is LifeDetailReading.Read read)
+        {
+            var lifeDetailProposals = await LifeDetailProposals.StageAsync(dbContext, new JournalOwner(session.UserId, session.TenantId), session.Id, read.Changes, cancellationToken);
+            Activity.Current?.SetTag("app.cleanup.life_detail_proposals", lifeDetailProposals.Count);
+        }
+
         return new CleanupOutcome(cleaned, output.Synopsis, output.TopicSuggestions, output.MoodSuggestions, proposals);
     }
 

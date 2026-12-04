@@ -114,6 +114,16 @@ _Avoid_: People suggestion
 An optional single point (latitude and longitude) on a Session from its creation. The User opts in, and the default is off. The User can decline it for one Session.
 _Avoid_: Place, address
 
+### Life details
+
+**Life detail**:
+One fact of the life of a User, in their words, such as "I work as a nurse at Mercy Hospital". Cleanup and Summaries read each Life detail as context, so each one goes to the model provider. Only the User adds, changes, or deletes one, by hand or by an accept. It is not a Person, and a name in it does not add to the directory of People.
+_Avoid_: Profile (the name and the email of a User), memory, fact
+
+**Life detail proposal**:
+A change to the Life details that AI proposes: an add, a change, or a remove of one Life detail. Cleanup makes one from a Session, and an update makes one from the words that the User says on the Life details page. The User accepts or rejects it, and either one deletes it.
+_Avoid_: Life detail suggestion (a Suggestion is a Topic or a Mood)
+
 ### Summaries
 
 **Summary**:

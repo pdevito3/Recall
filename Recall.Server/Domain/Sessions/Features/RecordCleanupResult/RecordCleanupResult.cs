@@ -7,6 +7,7 @@ using Cleanup;
 using Databases;
 using Dtos;
 using Exceptions;
+using LifeDetails;
 using Mappings;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -38,12 +39,12 @@ public static class RecordCleanupResult
             ValidationException.Must(dto.BaseRawRevision >= 1 && dto.BaseRawRevision <= session.Raw.LatestRevision, BaseField, "The base Raw Revision is not a Revision of this Session.");
             ValidationException.Must(dto.BaseCleanedRevision <= session.Cleaned.LatestRevision, CleanedBaseField, "The base Cleaned Revision is not a Revision of this Session.");
 
-            var output = CleanupOutput.Checked(dto.CleanedMarkdown, dto.Synopsis, dto.TopicSuggestions, dto.PeopleProposal, dto.MoodSuggestions);
+            var output = CleanupOutput.Checked(dto.CleanedMarkdown, dto.Synopsis, dto.TopicSuggestions, dto.PeopleProposal, dto.MoodSuggestions, new LifeDetailReading.NotRead());
             ValidationException.Must(output is not null, CleanedField, UnusableText);
 
             // A repeat of a result gets the stored Session and writes nothing. A later hand edit, tag, or Cleanup stays, and the
             // device reads them in this answer, because a copy of the first answer would take them back on the device.
-            var hash = HashOf(output!, dto.BaseRawRevision, dto.BaseCleanedRevision);
+            var hash = DeviceResultHashOf(output!, dto.BaseRawRevision, dto.BaseCleanedRevision);
             var isRepeat = await dbContext.CleanedRevisions
                 .TagWithOperationCallSite("sessions.record_cleanup_result.repeat")
                 .AnyAsync(revision => revision.SessionId == session.Id && revision.DeviceResultHash == hash, cancellationToken);
@@ -59,8 +60,20 @@ public static class RecordCleanupResult
 
             return session.ToSessionDto(await ProposalPeople.LoadAsync(dbContext, [session], cancellationToken));
         }
+    }
 
-        private static string HashOf(CleanupOutput output, int baseRawRevision, int baseCleanedRevision)
-            => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { baseRawRevision, baseCleanedRevision, output })));
+    /// <summary>
+    /// The stored hash of each earlier result has these fields in this order, so a field that a later output adds stays out.
+    /// A device that sends a result again after a deploy then finds it.
+    /// </summary>
+    internal static string DeviceResultHashOf(CleanupOutput output, int baseRawRevision, int baseCleanedRevision)
+    {
+        var hashed = new
+        {
+            baseRawRevision,
+            baseCleanedRevision,
+            output = new { output.CleanedMarkdown, output.Synopsis, output.TopicSuggestions, output.PersonNames, output.MoodSuggestions },
+        };
+        return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(hashed)));
     }
 }

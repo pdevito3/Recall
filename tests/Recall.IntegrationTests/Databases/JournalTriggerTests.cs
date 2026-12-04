@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Recall.Server.Databases;
 using Recall.Server.Domain;
 using Recall.Server.Domain.ImportBatches;
+using Recall.Server.Domain.LifeDetails;
 using Recall.Server.Domain.Recordings;
 using Recall.Server.Domain.Sessions;
 using Recall.Server.Domain.Sessions.Features;
@@ -106,7 +107,11 @@ public class JournalTriggerTests : TestBase
             .AddPerson(out _)
             .Under(owner)
             .AddCorrection(out _)
+            .Under(owner)
+            .AddLifeDetail(out var lifeDetail)
+            .Under(owner)
             .BuildAsync();
+        await scope.InsertAsync(LifeDetailProposal.Create(owner.TenantId, owner.Id, new ProposedChange.Remove(lifeDetail.Id), null));
 
         // Act
         await scope.SendAsync(new DeleteUser.Command(owner.Id));
@@ -117,11 +122,15 @@ public class JournalTriggerTests : TestBase
             Sessions = await db.Sessions.IgnoreQueryFilters().CountAsync(s => s.UserId == owner.Id),
             People = await db.People.IgnoreQueryFilters().CountAsync(p => p.UserId == owner.Id),
             Corrections = await db.Corrections.IgnoreQueryFilters().CountAsync(c => c.UserId == owner.Id),
+            LifeDetails = await db.LifeDetails.IgnoreQueryFilters().CountAsync(d => d.UserId == owner.Id),
+            Proposals = await db.LifeDetailProposals.IgnoreQueryFilters().CountAsync(p => p.UserId == owner.Id),
             Lines = await db.SyncChanges.IgnoreQueryFilters().CountAsync(c => c.UserId == owner.Id),
         });
         left.Sessions.ShouldBe(0);
         left.People.ShouldBe(0);
         left.Corrections.ShouldBe(0);
+        left.LifeDetails.ShouldBe(0);
+        left.Proposals.ShouldBe(0);
         left.Lines.ShouldBe(0);
     }
 
@@ -154,7 +163,7 @@ public class JournalTriggerTests : TestBase
     }
 
     private static readonly Type[] JournalTablesOutsideTheFeed =
-        [typeof(SyncChange), typeof(Recording), typeof(Summary), typeof(ImportBatch), typeof(ImportEntry), typeof(ImportDay)];
+        [typeof(SyncChange), typeof(Recording), typeof(Summary), typeof(ImportBatch), typeof(ImportEntry), typeof(ImportDay), typeof(LifeDetail), typeof(LifeDetailProposal)];
 
     [Test]
     [Property("Rule", "IMP-2")]

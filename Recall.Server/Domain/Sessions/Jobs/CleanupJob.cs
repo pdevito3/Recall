@@ -7,6 +7,7 @@ using Cleanup;
 using Content;
 using Databases;
 using Features;
+using LifeDetails;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using ModelProviders;
@@ -66,9 +67,13 @@ public sealed class CleanupJob(
                 return;
             }
 
+            var output = reply is ProviderReply<string>.Answered answered ? CleanupOutput.Parse(answered.Value, work.LifeDetailIds) : null;
+            if (output?.LifeDetails is LifeDetailReading.NotRead { NotAList: true })
+                _logger.Here().Warning("Cleanup {CleanupRunId} of session {SessionId}: attempt {Attempt}, the Life detail changes of the answer are not a list, so the Cleanup proposes none", runId, sessionId, context.Attempt);
+
             step = reply switch
             {
-                ProviderReply<string>.Answered answered when CleanupOutput.Parse(answered.Value) is { } output
+                ProviderReply<string>.Answered when output is not null
                     => await CompleteAsync(sessionId, userId, tenantId, runId, work.RawRevision, output, cancellationToken),
                 ProviderReply<string>.Answered => new CleanupStep.Fail(CleanupFailure.BadModelOutput),
                 ProviderReply<string>.Failed failed => CleanupAttempt.AfterFailure(failed.Failure, context.Attempt),
@@ -145,17 +150,19 @@ public sealed class CleanupJob(
         var setting = await dbContext.UserSettings.AsNoTracking()
             .TagWithOperationCallSite("sessions.cleanup_job.settings")
             .FirstOrDefaultAsync(cancellationToken) ?? UserSetting.DefaultsFor(tenantId, userId);
+        var lifeDetails = await LifeDetailReads.DetailsAsync(dbContext, "sessions.cleanup_job.life_details", cancellationToken);
 
         return new Work(
             step,
             new ModelEndpoint(provider.Kind, provider.BaseUrl, (read as ProtectedKeyRead.Readable)?.ApiKey),
             provider.Model,
-            CleanupPrompt.InstructionsWith(corrections, setting.RemoveFillerWords, setting.WriteNumbersAsDigits),
+            CleanupPrompt.InstructionsWith(corrections, lifeDetails, setting.RemoveFillerWords, setting.WriteNumbersAsDigits),
             CleanupPrompt.TextOf(ProseMirrorToPlainText.Render(session.Raw.Text)),
-            session.Raw.DraftRevision);
+            session.Raw.DraftRevision,
+            lifeDetails.Select(d => d.Id).ToList());
     }
 
-    private sealed class Work(CleanupStep step, ModelEndpoint? endpoint, string? model, string? instructions, string? text, int rawRevision)
+    private sealed class Work(CleanupStep step, ModelEndpoint? endpoint, string? model, string? instructions, string? text, int rawRevision, IReadOnlyList<string> lifeDetailIds)
     {
         public CleanupStep Step { get; } = step;
         public ModelEndpoint? Endpoint { get; } = endpoint;
@@ -164,6 +171,8 @@ public sealed class CleanupJob(
         public string? Text { get; } = text;
         public int RawRevision { get; } = rawRevision;
 
-        public static Work Without(CleanupStep step) => new(step, null, null, null, null, 0);
+        public IReadOnlyList<string> LifeDetailIds { get; } = lifeDetailIds;
+
+        public static Work Without(CleanupStep step) => new(step, null, null, null, null, 0, []);
     }
 }

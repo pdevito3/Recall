@@ -18,6 +18,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as UsersIndexRouteImport } from './routes/users/index'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as PeopleIndexRouteImport } from './routes/people/index'
+import { Route as LifeDetailsIndexRouteImport } from './routes/life-details/index'
 import { Route as ImportsIndexRouteImport } from './routes/imports/index'
 import { Route as CorrectionsIndexRouteImport } from './routes/corrections/index'
 import { Route as SettingsPersonalAccessTokensRouteImport } from './routes/settings/personal-access-tokens'
@@ -70,6 +71,11 @@ const PeopleIndexRoute = PeopleIndexRouteImport.update({
   path: '/people/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LifeDetailsIndexRoute = LifeDetailsIndexRouteImport.update({
+  id: '/life-details/',
+  path: '/life-details/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ImportsIndexRoute = ImportsIndexRouteImport.update({
   id: '/imports/',
   path: '/imports/',
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/settings/personal-access-tokens': typeof SettingsPersonalAccessTokensRoute
   '/corrections': typeof CorrectionsIndexRoute
   '/imports': typeof ImportsIndexRoute
+  '/life-details': typeof LifeDetailsIndexRoute
   '/people': typeof PeopleIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/users': typeof UsersIndexRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/settings/personal-access-tokens': typeof SettingsPersonalAccessTokensRoute
   '/corrections': typeof CorrectionsIndexRoute
   '/imports': typeof ImportsIndexRoute
+  '/life-details': typeof LifeDetailsIndexRoute
   '/people': typeof PeopleIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/users': typeof UsersIndexRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/settings/personal-access-tokens': typeof SettingsPersonalAccessTokensRoute
   '/corrections/': typeof CorrectionsIndexRoute
   '/imports/': typeof ImportsIndexRoute
+  '/life-details/': typeof LifeDetailsIndexRoute
   '/people/': typeof PeopleIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/users/': typeof UsersIndexRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/settings/personal-access-tokens'
     | '/corrections'
     | '/imports'
+    | '/life-details'
     | '/people'
     | '/settings'
     | '/users'
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/settings/personal-access-tokens'
     | '/corrections'
     | '/imports'
+    | '/life-details'
     | '/people'
     | '/settings'
     | '/users'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/settings/personal-access-tokens'
     | '/corrections/'
     | '/imports/'
+    | '/life-details/'
     | '/people/'
     | '/settings/'
     | '/users/'
@@ -219,6 +231,7 @@ export interface RootRouteChildren {
   SettingsPersonalAccessTokensRoute: typeof SettingsPersonalAccessTokensRoute
   CorrectionsIndexRoute: typeof CorrectionsIndexRoute
   ImportsIndexRoute: typeof ImportsIndexRoute
+  LifeDetailsIndexRoute: typeof LifeDetailsIndexRoute
   PeopleIndexRoute: typeof PeopleIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
   UsersIndexRoute: typeof UsersIndexRoute
@@ -291,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PeopleIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/life-details/': {
+      id: '/life-details/'
+      path: '/life-details'
+      fullPath: '/life-details'
+      preLoaderRoute: typeof LifeDetailsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/imports/': {
       id: '/imports/'
       path: '/imports'
@@ -347,6 +367,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsPersonalAccessTokensRoute: SettingsPersonalAccessTokensRoute,
   CorrectionsIndexRoute: CorrectionsIndexRoute,
   ImportsIndexRoute: ImportsIndexRoute,
+  LifeDetailsIndexRoute: LifeDetailsIndexRoute,
   PeopleIndexRoute: PeopleIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
   UsersIndexRoute: UsersIndexRoute,

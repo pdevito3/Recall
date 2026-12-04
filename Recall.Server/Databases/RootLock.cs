@@ -14,6 +14,8 @@ public sealed class RootLock
     /// </summary>
     public static readonly RootLock Install = new("install");
 
+    public static readonly RootLock LifeDetails = new("life_details");
+
     private readonly string _area;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, RootState> _roots = new(StringComparer.Ordinal);

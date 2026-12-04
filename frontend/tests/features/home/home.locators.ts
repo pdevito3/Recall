@@ -5,6 +5,8 @@ export const home = (page: Page) => ({
   journalComposer: page.getByRole('textbox', { name: 'New entry' }),
   composerSection: page.getByRole('region', { name: 'Write a new entry' }),
   emptyTimeline: page.getByText('Your entries show here. Write your first one above.', { exact: true }),
+  lifeDetailsInvitation: page.getByRole('link', { name: 'Tell Recall about your life', exact: true }),
+  timelineEntry: (preview: string) => page.getByRole('main').getByRole('link').filter({ hasText: preview }),
   timelineLoading: page.getByRole('status', { name: 'Loading your entries' }),
   userMenu: (name: string) => page.getByRole('button', { name: `User menu for ${name}`, exact: true }),
   userMenuName: (name: string) => page.getByRole('menu', { name: 'User menu' }).getByText(name, { exact: true }),

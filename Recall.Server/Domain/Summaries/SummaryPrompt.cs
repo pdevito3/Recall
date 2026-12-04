@@ -2,11 +2,15 @@ namespace Recall.Server.Domain.Summaries;
 
 using System.Globalization;
 using System.Text;
+using LifeDetails;
 
 /// <summary>One source of a Summary: the words of a Session, or the words of a source Summary.</summary>
 public sealed record SummarySourceText(DateOnly Day, string Text);
 
-/// <summary>The request of a Summary to a model provider. The words of each source go in the text, and none in the instructions.</summary>
+/// <summary>
+/// The request of a Summary to a model provider. The words of each source go in the text, and none in the instructions. The
+/// Life details go in the instructions, between tags that their words cannot close.
+/// </summary>
 public static class SummaryPrompt
 {
     public const string Instructions = """
@@ -21,6 +25,11 @@ public static class SummaryPrompt
         - Invent nothing. Use only what the entries say.
         - Respond with only the narrative prose: no preamble, no headings, no bullet lists, and no quotes.
         """;
+
+    private const string LifeDetailUse = "Use them to understand the names, places, and routines of the entries. Write about a fact of this list only where an entry tells of it.";
+
+    public static string InstructionsWith(IReadOnlyList<LifeDetail> lifeDetails)
+        => lifeDetails.Count == 0 ? Instructions : $"{Instructions}\n\n{LifeDetailPrompt.ContextOf(lifeDetails, LifeDetailUse).TrimEnd()}";
 
     public static string TextOf(PeriodKey key, IReadOnlyList<SummarySourceText> sources)
     {

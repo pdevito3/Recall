@@ -11,7 +11,7 @@ public class CleanupPromptTests
     public void with_the_removal_on_the_prompt_removes_speech_noise_but_keeps_a_correct_repeat_and_each_idea()
     {
         // Act
-        var prompt = CleanupPrompt.InstructionsWith([], removeFillerWords: true, writeNumbersAsDigits: true);
+        var prompt = CleanupPrompt.InstructionsWith([], [], removeFillerWords: true, writeNumbersAsDigits: true);
 
         // Assert
         prompt.ShouldContain("Speech noise is not an idea, so remove it");
@@ -29,7 +29,7 @@ public class CleanupPromptTests
     public void with_the_removal_on_the_prompt_removes_the_ellipsis_of_a_pause_and_fixes_the_punctuation()
     {
         // Act
-        var prompt = CleanupPrompt.InstructionsWith([], removeFillerWords: true, writeNumbersAsDigits: true);
+        var prompt = CleanupPrompt.InstructionsWith([], [], removeFillerWords: true, writeNumbersAsDigits: true);
 
         // Assert
         prompt.ShouldContain("Dictation can write a pause or a hesitation as an ellipsis (\"...\" or \"\u2026\"). Remove such an ellipsis");
@@ -45,7 +45,7 @@ public class CleanupPromptTests
     public void with_the_removal_off_the_prompt_keeps_each_filler_stutter_false_start_and_ellipsis()
     {
         // Act
-        var prompt = CleanupPrompt.InstructionsWith([], removeFillerWords: false, writeNumbersAsDigits: true);
+        var prompt = CleanupPrompt.InstructionsWith([], [], removeFillerWords: false, writeNumbersAsDigits: true);
 
         // Assert
         prompt.ShouldContain("Keep each filler word, hesitation sound, stutter, repeated word, and false start where the person said it");
@@ -60,7 +60,7 @@ public class CleanupPromptTests
     public void with_the_number_format_on_the_prompt_writes_a_spoken_number_in_its_written_form_but_keeps_words_where_they_read_better()
     {
         // Act
-        var prompt = CleanupPrompt.InstructionsWith([], removeFillerWords: true, writeNumbersAsDigits: true);
+        var prompt = CleanupPrompt.InstructionsWith([], [], removeFillerWords: true, writeNumbersAsDigits: true);
 
         // Assert
         prompt.ShouldContain("write a number, a date, a time, or an amount of money that the person said in words in its usual written form");
@@ -78,7 +78,7 @@ public class CleanupPromptTests
     public void with_the_number_format_off_the_prompt_keeps_each_number_as_the_person_said_it()
     {
         // Act
-        var prompt = CleanupPrompt.InstructionsWith([], removeFillerWords: true, writeNumbersAsDigits: false);
+        var prompt = CleanupPrompt.InstructionsWith([], [], removeFillerWords: true, writeNumbersAsDigits: false);
 
         // Assert
         prompt.ShouldContain("The person wants \"cleanedMarkdown\" to keep each number as they said it.");
@@ -100,7 +100,7 @@ public class CleanupPromptTests
         Correction[] corrections = [Correction.Create("ten_1", "usr_1", "Kubernetes", ["cooper netties"], hardReplace: false)];
 
         // Act
-        var prompt = CleanupPrompt.InstructionsWith(corrections, removeFillerWords, writeNumbersAsDigits);
+        var prompt = CleanupPrompt.InstructionsWith(corrections, [], removeFillerWords, writeNumbersAsDigits);
 
         // Assert
         prompt.ShouldContain("Answer with ONLY one JSON object");
@@ -116,7 +116,7 @@ public class CleanupPromptTests
         Correction[] corrections = [Correction.Create("ten_1", "usr_1", "Kubernetes", ["cooper netties"], hardReplace: false)];
 
         // Act
-        var prompt = CleanupPrompt.InstructionsWith(corrections, removeFillerWords: true, writeNumbersAsDigits: true);
+        var prompt = CleanupPrompt.InstructionsWith(corrections, [], removeFillerWords: true, writeNumbersAsDigits: true);
 
         // Assert
         prompt.ShouldContain("write the term. For this list, change no other words.");
@@ -137,7 +137,7 @@ public class CleanupPromptTests
         ];
 
         // Act
-        var prompt = CleanupPrompt.InstructionsWith(corrections, removeFillerWords: true, writeNumbersAsDigits: true);
+        var prompt = CleanupPrompt.InstructionsWith(corrections, [], removeFillerWords: true, writeNumbersAsDigits: true);
 
         // Assert
         LinesOf(prompt).TakeLast(5).ShouldBe(
@@ -158,7 +158,7 @@ public class CleanupPromptTests
         Correction[] corrections = [Correction.Create("ten_1", "usr_1", "Kubernetes", ["cooper netties"], hardReplace: false)];
 
         // Act
-        var prompt = CleanupPrompt.InstructionsWith(corrections, removeFillerWords: true, writeNumbersAsDigits: true);
+        var prompt = CleanupPrompt.InstructionsWith(corrections, [], removeFillerWords: true, writeNumbersAsDigits: true);
 
         // Assert
         LinesOf(prompt).TakeLast(2).ShouldBe(
@@ -177,7 +177,7 @@ public class CleanupPromptTests
         Correction[] corrections = [Correction.Create("ten_1", "usr_1", "Radancy", [], hardReplace: true)];
 
         // Act
-        var prompt = CleanupPrompt.InstructionsWith(corrections, removeFillerWords: true, writeNumbersAsDigits: true);
+        var prompt = CleanupPrompt.InstructionsWith(corrections, [], removeFillerWords: true, writeNumbersAsDigits: true);
 
         // Assert
         LinesOf(prompt).TakeLast(2).ShouldBe(
@@ -196,7 +196,7 @@ public class CleanupPromptTests
         Correction[] corrections = [Correction.Create("ten_1", "usr_1", "Kubernetes", ["cooper netties"], hardReplace: true)];
 
         // Act
-        var prompt = CleanupPrompt.InstructionsWith(corrections, removeFillerWords: true, writeNumbersAsDigits: true);
+        var prompt = CleanupPrompt.InstructionsWith(corrections, [], removeFillerWords: true, writeNumbersAsDigits: true);
 
         // Assert
         prompt.ShouldNotContain("Kubernetes");
