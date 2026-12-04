@@ -100,8 +100,21 @@
       "rules": {
         "playwright/no-selector-string": ["error", "app"],
         "playwright/no-position": "error",
-        "playwright/no-wait-for-timeout": "error"
+        "playwright/no-wait-for-timeout": "error",
+        "playwright/no-css-selector": "error"
       }
+    },
+    {
+      "files": ["tests/**/*.tasks.ts"],
+      "rules": { "playwright/tasks-no-locator": "error" }
+    },
+    {
+      "files": ["tests/**/*.locators.ts"],
+      "rules": { "playwright/locators-no-wait": "error" }
+    },
+    {
+      "files": ["tests/support/builders/**"],
+      "rules": { "playwright/builder-no-test-import": "error" }
     },
     {
       "files": ["tests/**/*.spec.ts"],

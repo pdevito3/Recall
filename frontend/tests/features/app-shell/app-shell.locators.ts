@@ -15,6 +15,7 @@ export const appShell = (page: Page) => ({
   mobileSidebarControls: page
     .locator('[data-slot="sidebar"][data-mobile="true"]')
     .getByRole('button')
+    // oxlint-disable-next-line playwright/no-css-selector -- Playwright has no locator for each button but one, and the Dismiss button has no size
     .and(page.locator(':not([aria-label="Dismiss"])'))
     .or(page.locator('[data-slot="sidebar"][data-mobile="true"]').getByRole('link')),
   mobileSidebarAppName: page.locator('[data-slot="sidebar"][data-mobile="true"]').getByText('Recall', { exact: true }),
@@ -26,6 +27,7 @@ export const appShell = (page: Page) => ({
   sidebarTrigger: page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }),
   sidebarToggles: page.getByRole('button', { name: 'Toggle Sidebar' }),
   sidebarRail: page.locator('[data-slot="sidebar-rail"]'),
+  // oxlint-disable-next-line playwright/no-css-selector -- the check compares the color of the body, the canvas of the page, and the body has no role
   canvas: page.locator('body'),
   frame: page.locator('[data-slot="sidebar-wrapper"]'),
   content: page.locator('[data-slot="sidebar-inset"]'),

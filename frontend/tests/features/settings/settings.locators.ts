@@ -27,4 +27,7 @@ export const settings = (page: Page) => ({
   alertSaying: (text: string) => page.getByRole('alert').filter({ hasText: text }),
   signInMethodAlert: (name: string) =>
     page.getByRole('list', { name: 'Your sign-in methods' }).getByRole('listitem', { name, exact: true }).getByRole('alert'),
+  changePassword: page.getByRole('button', { name: 'Change password' }),
+  removeSignInMethod: (name: string) => page.getByRole('button', { name: `Remove ${name}`, exact: true }),
+  confirmRemove: page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }),
 })

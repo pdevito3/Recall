@@ -49,8 +49,8 @@ export function usersPage(page: Page) {
     },
 
     async removeSignInMethod(name: string) {
-      await page.getByRole('button', { name: `Remove ${name}`, exact: true }).click()
-      await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+      await at.removeSignInMethod(name).click()
+      await at.confirmRemove.click()
     },
 
     async openDetail(id: string) {

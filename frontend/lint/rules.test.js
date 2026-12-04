@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { selectorMessages, testOnlyMessage, toastCountMessage } from './playwright.js'
+import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
 import { browserZoneRules, codeToWordsRules, loginPageRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, generatedClientRules } from './server-state.js'
 
@@ -459,6 +459,34 @@ describe('playwright/spec-no-toast-count', () => {
     ['await expect(at.rows).toHaveCount(2)', 'tests/features/a/a.spec.ts', []],
     ['await expect(at.toasts).toHaveCount(2)', 'tests/features/a/a.tasks.ts', []],
   ].map(([code, path, expected]) => [code, path, addCase(`export const a = async (at) => { ${code} }\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('selectors, waits, and builders in the tests', () => {
+  it.each([
+    ["page.locator('.card')", 'tests/features/a/a.locators.ts', [cssSelectorMessage]],
+    ["page.locator('main input')", 'tests/features/a/a.locators.ts', [cssSelectorMessage]],
+    ["page.locator('body')", 'tests/features/a/a.locators.ts', [cssSelectorMessage]],
+    ["row.locator('..')", 'tests/features/a/a.locators.ts', [cssSelectorMessage]],
+    ["row.locator('xpath=ancestor::label')", 'tests/support/a.ts', [cssSelectorMessage]],
+    ['page.locator(`#${id}`)', 'tests/features/a/a.locators.ts', [cssSelectorMessage]],
+    ["page.locator('[data-slot=\"sidebar\"][data-mobile=\"true\"]')", 'tests/features/a/a.locators.ts', []],
+    ["nav.locator('[aria-current]')", 'tests/features/a/a.locators.ts', []],
+    ["page.getByRole('button', { name: 'Save' }).click()", 'tests/features/a/a.tasks.ts', [taskSelectorMessage]],
+    ["at.save.locator('[data-slot=\"x\"]')", 'tests/features/a/a.tasks.ts', [taskSelectorMessage]],
+    ["page.waitForResponse('**/api')", 'tests/features/a/a.locators.ts', [locatorWaitMessage]],
+    ["page.waitForResponse('**/api')", 'tests/features/a/a.tasks.ts', []],
+  ].map(([code, path, expected]) => [code, path, addCase(`export const a = (page, row, nav, at, id) => [${code}, page, row, nav, at, id]\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+
+  it.each([
+    ["import { expect as a } from '@playwright/test'", [builderImportMessage]],
+    ["import { vi as a } from 'vitest'", [builderImportMessage]],
+    ["import { test as a } from '@tests/support/fixtures'", [builderImportMessage]],
+    ["import type { UserDto as a } from '@/api/generated/users/types/user-dto'", []],
+  ].map(([code, expected]) => [code, addCase(`${code}\nexport type { a }\n`, 'tests/support/builders/a-builder.ts'), expected]))('reads %s in a builder', (_, read, expected) => {
     expect(messagesOf(read)).toEqual(expected)
   })
 })

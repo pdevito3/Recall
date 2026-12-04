@@ -69,17 +69,17 @@ export function journalPage(page: Page) {
     },
 
     async goToSettings() {
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true }).click()
-      await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+      await at.sidebarSettingsLink.click()
+      await expect(at.settingsHeading).toBeVisible()
     },
 
     async goToTheJournalFromTheSidebar() {
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Journal', exact: true }).click()
+      await at.sidebarJournalLink.click()
     },
 
     async reloadOnSettings() {
       await page.reload()
-      await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+      await expect(at.settingsHeading).toBeVisible()
     },
 
     async reloadOnSettingsAndWaitForTheCodeOfTheJournal() {
@@ -245,7 +245,7 @@ export function entryPage(page: Page) {
 
     async reloadOnSettings() {
       await page.reload()
-      await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+      await expect(at.settingsHeading).toBeVisible()
     },
 
     async letAnAnswerHeldForHalfASecondLand() {

@@ -39,5 +39,6 @@ export const modelProviders = (page: Page) => ({
   saveUrl: page.getByRole('button', { name: 'Save URL' }),
   saveKey: page.getByRole('button', { name: 'Save key' }),
   anyCleanup: page.getByRole('heading', { name: /Cleanup/ }).or(page.getByRole('button', { name: /Cleanup/ })),
-  controls: page.locator('main').getByRole('button').or(page.locator('main input:not([type=hidden])')),
+  // oxlint-disable-next-line playwright/no-css-selector -- the check covers each native input of any type, and a role names only some of the types
+  controls: page.getByRole('main').getByRole('button').or(page.getByRole('main').locator('input:not([type=hidden])')),
 })
