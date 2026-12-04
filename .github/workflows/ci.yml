@@ -89,6 +89,9 @@ jobs:
         working-directory: frontend
         run: pnpm test
 
+      - name: Test the focus ring and touch target checks of the verify sweep
+        run: node --test .agents/skills/verify-recall/scripts/sweep.test.mjs
+
       # .vitest/attachments/ has the failure screenshot and the Playwright trace of each failed component test
       - name: Upload the test reports
         if: failure()
