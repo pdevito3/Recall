@@ -11,7 +11,7 @@ using System.Text.Json.Serialization;
 /// only a stream shows the progress of a model that works for minutes. A server that ignores the request answers with one
 /// object, and the idle limit then bounds its whole answer.
 /// </summary>
-public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory, ProviderLimits limits)
+public sealed partial class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory, ProviderLimits limits)
 {
     private const string StreamMediaType = "text/event-stream";
     private const string DataPrefix = "data:";
@@ -26,7 +26,7 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
             if (!response.IsSuccessStatusCode)
                 return new ProviderReply<IReadOnlyList<ProviderModel>>.Failed(ProviderFailureText.ForStatus(endpoint.Kind, (int)response.StatusCode, body, endpoint.ApiKey));
 
-            return JsonSerializer.Deserialize<ModelList>(body)?.Data is { } data
+            return JsonSerializer.Deserialize(body, ProviderJson.Default.ModelList)?.Data is { } data
                 ? new ProviderReply<IReadOnlyList<ProviderModel>>.Answered(data.Where(m => !string.IsNullOrWhiteSpace(m.Id)).Select(m => new ProviderModel(m.Id!, m.Id!)).ToList())
                 : new ProviderReply<IReadOnlyList<ProviderModel>>.Failed(ProviderFailureText.Unusable());
         }, cancellationToken);
@@ -35,16 +35,9 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
         => await ProviderCall.RunAsync<string>(ModelCall.Of(ModelCall.Chat, endpoint, model), limits.Call, limit => WordWatch.RunAsync<ProviderReply<string>>(limits.NoWords, async watch =>
         {
             using var request = RequestTo(endpoint, HttpMethod.Post, "chat/completions");
-            request.Content = JsonContent.Create(new
-            {
-                model,
-                stream = true,
-                messages = new[]
-                {
-                    new { role = "system", content = instructions },
-                    new { role = "user", content = text },
-                },
-            });
+            request.Content = JsonContent.Create(
+                new ChatRequest(model, Stream: true, [new ChatMessage("system", instructions), new ChatMessage("user", text)]),
+                ProviderJson.Default.ChatRequest);
 
             using var response = await SendAsync(request, watch.Token);
             if (!response.IsSuccessStatusCode)
@@ -52,7 +45,7 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
 
             var answer = response.Content.Headers.ContentType?.MediaType == StreamMediaType
                 ? await TextOfStreamAsync(response, watch)
-                : AnswerOf(JsonSerializer.Deserialize<ChatCompletion>(await response.Content.ReadAsStringAsync(watch.Token)));
+                : AnswerOf(JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(watch.Token), ProviderJson.Default.ChatCompletion));
             return answer is not null
                 ? answer
                 : new ProviderReply<string>.Failed(ProviderFailureText.Unusable());
@@ -82,7 +75,7 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
             if (!response.IsSuccessStatusCode)
                 return new ProviderReply<HeardAudio>.Failed(ProviderFailureText.ForStatus(endpoint.Kind, (int)response.StatusCode, body, endpoint.ApiKey));
 
-            return JsonSerializer.Deserialize<Transcription>(body) is { Text: { } text } transcription
+            return JsonSerializer.Deserialize(body, ProviderJson.Default.Transcription) is { Text: { } text } transcription
                 ? new ProviderReply<HeardAudio>.Answered(new HeardAudio(text, transcription.Usage is { Type: "tokens", OutputTokens: { } tokens } && tokens >= limits.AudioOutputTokens))
                 {
                     Usage = transcription.Usage is { Type: "tokens" } usage ? new TokenUsage(usage.InputTokens, usage.OutputTokens) : null,
@@ -126,7 +119,7 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
             if (data == EndOfStream)
                 break;
 
-            var chunk = JsonSerializer.Deserialize<StreamChunk>(data);
+            var chunk = JsonSerializer.Deserialize(data, ProviderJson.Default.StreamChunk);
             if (chunk?.Error is not null)
                 throw new ProviderSilentException();
             usage = chunk?.Usage ?? usage;
@@ -170,6 +163,15 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
         return request;
     }
 
+    private sealed record ChatRequest(
+        [property: JsonPropertyName("model")] string Model,
+        [property: JsonPropertyName("stream")] bool Stream,
+        [property: JsonPropertyName("messages")] IReadOnlyList<ChatMessage> Messages);
+
+    private sealed record ChatMessage(
+        [property: JsonPropertyName("role")] string Role,
+        [property: JsonPropertyName("content")] string Content);
+
     private sealed record Transcription(
         [property: JsonPropertyName("text")] string? Text,
         [property: JsonPropertyName("usage")] TranscriptionUsage? Usage = null);
@@ -208,6 +210,13 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory,
     private sealed record StreamChoice(
         [property: JsonPropertyName("delta")] ChoiceMessage? Delta,
         [property: JsonPropertyName("finish_reason")] string? FinishReason);
+
+    [JsonSerializable(typeof(ChatRequest))]
+    [JsonSerializable(typeof(ModelList))]
+    [JsonSerializable(typeof(ChatCompletion))]
+    [JsonSerializable(typeof(Transcription))]
+    [JsonSerializable(typeof(StreamChunk))]
+    private sealed partial class ProviderJson : JsonSerializerContext;
 }
 
 /// <summary>The words of one part of audio. <paramref name="Cut"/> means that the model stopped at its output limit, so words are missing.</summary>

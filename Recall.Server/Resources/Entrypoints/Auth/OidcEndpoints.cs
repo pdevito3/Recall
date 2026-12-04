@@ -116,13 +116,15 @@ public static class OidcEndpoints
 
         BindingCookie.Write(http.Response, http.Request, stateHash, binding, expiresAt);
         // The person signs in at the provider as the account they mean to link, and not as whoever is signed in there now.
-        return Results.Json(new LinkAnswer(mode.BuildAuthorizeUrl(discovery, state, nonce, verifier, redirectUri, promptLogin: true)));
+        return Results.Json(new LinkAnswer(mode.BuildAuthorizeUrl(discovery, state, nonce, verifier, redirectUri, promptLogin: true)), AuthJson.Http.LinkAnswer);
     }
 
     public sealed record LinkAnswer(string Url)
     {
         public override string ToString() => "[link answer]";
     }
+
+    public sealed record ProviderDownAnswer(string Error, string Message);
 
     public const string SettingsPath = "/settings";
     public const string LinkResultQuery = "link";
@@ -287,7 +289,7 @@ public static class OidcEndpoints
         return acceptsHtml
             // The same start, so that a native app keeps its flow and a web login keeps its return path.
             ? AuthPages.ProviderIsDown(displayName, request.Path + request.QueryString)
-            : Results.Json(new { error = "idp_unreachable", message = AuthPages.ProviderDown(displayName) }, statusCode: StatusCodes.Status503ServiceUnavailable);
+            : Results.Json(new ProviderDownAnswer("idp_unreachable", AuthPages.ProviderDown(displayName)), AuthJson.Http.ProviderDownAnswer, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
     private static string? OneValue(IQueryCollection query, string name)
