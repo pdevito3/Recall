@@ -1,19 +1,19 @@
 namespace Recall.Server.Domain.UserSettings.Mappings;
 
 using Dtos;
+using Riok.Mapperly.Abstractions;
 
-public static class UserSettingMapper
+[Mapper]
+public static partial class UserSettingMapper
 {
-    public static UserSettingDto ToUserSettingDto(this UserSetting setting) => new()
-    {
-        TimeZoneMode = setting.TimeZone.Mode.ToString(),
-        TimeZone = setting.TimeZone.Zone,
-        TimeZoneIsKnown = setting.TimeZoneIsKnown,
-        LocationCaptureEnabled = setting.LocationCaptureEnabled,
-        RequirePeopleProposalApproval = setting.RequirePeopleProposalApproval,
-        RemoveFillerWords = setting.RemoveFillerWords,
-        WriteNumbersAsDigits = setting.WriteNumbersAsDigits,
-        RequireImportReview = setting.RequireImportReview,
-        Version = setting.Version,
-    };
+    [MapProperty(nameof(@UserSetting.TimeZone.Mode), nameof(UserSettingDto.TimeZoneMode))]
+    [MapProperty(nameof(@UserSetting.TimeZone.Zone), nameof(UserSettingDto.TimeZone))]
+    [MapperIgnoreSource(nameof(UserSetting.TenantId))]
+    [MapperIgnoreSource(nameof(UserSetting.UserId))]
+    [MapperIgnoreSource(nameof(UserSetting.JournalZone))]
+    [MapperIgnoreSource(nameof(UserSetting.Id))]
+    [MapperIgnoreSource(nameof(UserSetting.LastModifiedOn))]
+    [MapperIgnoreSource(nameof(UserSetting.IsDeleted))]
+    [MapperIgnoreSource(nameof(UserSetting.DomainEvents))]
+    public static partial UserSettingDto ToUserSettingDto(this UserSetting setting);
 }

@@ -1,18 +1,25 @@
 namespace Recall.Server.Domain.ModelProviders.Mappings;
 
 using Dtos;
+using Riok.Mapperly.Abstractions;
 
-public static class ModelProviderMapper
+[Mapper]
+public static partial class ModelProviderMapper
 {
-    public static ModelProviderDto ToDto(this ModelProvider provider, ApiKeyProtector keys, bool isActive) => new()
-    {
-        Id = provider.Id,
-        Kind = provider.Kind.ToString(),
-        Name = provider.Name,
-        BaseUrl = provider.BaseUrl,
-        Model = provider.Model,
-        IsActive = isActive,
-        KeyState = ApiKeyProtector.StateOf(keys.Read(provider.ProtectedApiKey)).ToString(),
-        Version = provider.Version,
-    };
+    public static ModelProviderDto ToDto(this ModelProvider provider, ApiKeyProtector keys, bool isActive)
+        => provider.ToModelProviderDtoWithoutKeyState(isActive) with
+        {
+            KeyState = ApiKeyProtector.StateOf(keys.Read(provider.ProtectedApiKey)).ToString(),
+        };
+
+    [MapperIgnoreSource(nameof(ModelProvider.TenantId))]
+    [MapperIgnoreSource(nameof(ModelProvider.ProtectedApiKey))]
+    [MapperIgnoreSource(nameof(ModelProvider.ActivatedOn))]
+    [MapperIgnoreSource(nameof(ModelProvider.TranscriptionModel))]
+    [MapperIgnoreSource(nameof(ModelProvider.TranscriptionChosenOn))]
+    [MapperIgnoreSource(nameof(ModelProvider.LastModifiedOn))]
+    [MapperIgnoreSource(nameof(ModelProvider.IsDeleted))]
+    [MapperIgnoreSource(nameof(ModelProvider.DomainEvents))]
+    [MapperIgnoreTarget(nameof(ModelProviderDto.KeyState))]
+    private static partial ModelProviderDto ToModelProviderDtoWithoutKeyState(this ModelProvider provider, bool isActive);
 }

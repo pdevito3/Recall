@@ -2,30 +2,31 @@ namespace Recall.Server.Domain.LoginProviders.Mappings;
 
 using Auth;
 using Dtos;
+using Riok.Mapperly.Abstractions;
 
-public static class LoginProviderMapper
+[Mapper]
+public static partial class LoginProviderMapper
 {
     public static LoginProviderDto ToDto(this LoginProvider provider, IReadOnlyList<OidcProviderOptions> environment, LoginProviderSecret secrets)
     {
         var readable = secrets.Read(provider.ProtectedClientSecret) is not null;
-        return new LoginProviderDto
+        return provider.ToLoginProviderDtoWithoutState() with
         {
-            Id = provider.Id,
-            DisplayName = provider.DisplayName,
-            Issuer = provider.Issuer,
-            ClientId = provider.ClientId,
-            AllowHttp = provider.AllowHttp,
-            CaCertificatePath = provider.CaCertificatePath,
             State = provider.StateOf(environment, readable).ToString(),
             SecretState = (readable ? LoginProviderSecretState.Readable : LoginProviderSecretState.Unreadable).ToString(),
-            CreatedAt = provider.CreatedAt,
-            Version = provider.Version,
         };
     }
 
-    public static LoginProviderForm ToForm(this LoginProviderForCreationDto dto)
-        => new(dto.DisplayName, dto.Issuer, dto.ClientId, dto.AllowHttp, dto.CaCertificatePath);
+    [MapperIgnoreSource(nameof(LoginProviderForCreationDto.Id))]
+    [MapperIgnoreSource(nameof(LoginProviderForCreationDto.ClientSecret))]
+    public static partial LoginProviderForm ToForm(this LoginProviderForCreationDto dto);
 
-    public static LoginProviderForm ToForm(this LoginProviderForUpdateDto dto)
-        => new(dto.DisplayName, dto.Issuer, dto.ClientId, dto.AllowHttp, dto.CaCertificatePath);
+    [MapperIgnoreSource(nameof(LoginProviderForUpdateDto.ClientSecret))]
+    [MapperIgnoreSource(nameof(LoginProviderForUpdateDto.Version))]
+    public static partial LoginProviderForm ToForm(this LoginProviderForUpdateDto dto);
+
+    [MapperIgnoreSource(nameof(LoginProvider.ProtectedClientSecret))]
+    [MapperIgnoreTarget(nameof(LoginProviderDto.State))]
+    [MapperIgnoreTarget(nameof(LoginProviderDto.SecretState))]
+    private static partial LoginProviderDto ToLoginProviderDtoWithoutState(this LoginProvider provider);
 }

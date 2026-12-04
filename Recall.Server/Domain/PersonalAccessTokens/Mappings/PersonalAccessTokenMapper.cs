@@ -1,25 +1,29 @@
 namespace Recall.Server.Domain.PersonalAccessTokens.Mappings;
 
+using System.Diagnostics.CodeAnalysis;
 using Auth;
 using Dtos;
+using Riok.Mapperly.Abstractions;
 using Users;
 
-public static class PersonalAccessTokenMapper
+[Mapper]
+public static partial class PersonalAccessTokenMapper
 {
     /// <summary>The DTO with the actions that <paramref name="caller"/> can send for the token at <paramref name="now"/>.</summary>
-    public static PersonalAccessTokenDto ToPersonalAccessTokenDto(this PersonalAccessTokenRow row, Caller caller, DateTimeOffset now) => new()
-    {
-        Id = row.Id,
-        UserId = row.UserId,
-        Name = row.Name,
-        Permissions = row.Grant.Permissions.Select(p => p.Value).Order(StringComparer.Ordinal).ToList(),
-        ReadJournal = row.Grant.Journal.CanRead,
-        WriteJournal = row.Grant.Journal.CanWrite,
-        JobTools = row.Grant.JobTools,
-        CreatedAt = row.CreatedAt,
-        ExpiresAt = row.ExpiresAt,
-        LastUsedAt = row.LastUsedAt,
-        RevokedAt = row.RevokedAt,
-        AllowedActions = PersonalAccessTokenAction.AllowedFor(caller, row, now).Select(a => a.Value).ToList(),
-    };
+    public static PersonalAccessTokenDto ToPersonalAccessTokenDto(this PersonalAccessTokenRow row, Caller caller, DateTimeOffset now)
+        => row.ToPersonalAccessTokenDtoWithoutActions() with
+        {
+            AllowedActions = PersonalAccessTokenAction.AllowedFor(caller, row, now).Select(a => a.Value).ToList(),
+        };
+
+    [MapProperty(nameof(@PersonalAccessTokenRow.Grant.Permissions), nameof(PersonalAccessTokenDto.Permissions), Use = nameof(InOneOrder))]
+    [MapProperty(nameof(@PersonalAccessTokenRow.Grant.Journal.CanRead), nameof(PersonalAccessTokenDto.ReadJournal))]
+    [MapProperty(nameof(@PersonalAccessTokenRow.Grant.Journal.CanWrite), nameof(PersonalAccessTokenDto.WriteJournal))]
+    [MapProperty(nameof(@PersonalAccessTokenRow.Grant.JobTools), nameof(PersonalAccessTokenDto.JobTools))]
+    [MapperIgnoreTarget(nameof(PersonalAccessTokenDto.AllowedActions))]
+    private static partial PersonalAccessTokenDto ToPersonalAccessTokenDtoWithoutActions(this PersonalAccessTokenRow row);
+
+    [SuppressMessage("Performance", "CA1859", Justification = "Mapperly matches on the exact target type.")]
+    private static IReadOnlyList<string> InOneOrder(IReadOnlySet<Permission> permissions)
+        => permissions.Select(p => p.Value).Order(StringComparer.Ordinal).ToList();
 }

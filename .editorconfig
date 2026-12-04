@@ -28,6 +28,8 @@ csharp_style_var_for_built_in_types = true
 csharp_style_var_when_type_is_apparent = true
 csharp_style_var_elsewhere = true
 dotnet_diagnostic.IDE0007.severity = warning
+# Mapperly reports a source member that a map neither maps nor ignores. Fail the build on it.
+dotnet_diagnostic.RMG020.severity = error
 
 # EF Core writes the migrations. Analyzers do not report on generated code.
 [{**/Databases/Migrations/**.cs,**/Sessions/Migrations/*.cs}]
