@@ -153,13 +153,28 @@ test.describe('the invitation of the empty journal', () => {
     await expect(page).toHaveURL(/\/life-details$/)
   })
 
+  test('the empty journal waits for the life details, so the invitation shows with it', { tag: '@LD-18' }, async ({ page, api }) => {
+    let answer!: () => void
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    api.mock({ ...lifeDetailsApi.are([]), heldUntil: held })
+    const home = homePage(page)
+
+    await home.openWhileTheEntriesLoad()
+
+    await expect(home.at.emptyTimeline).toHaveCount(0)
+    answer()
+    await expect(home.at.emptyTimeline).toBeVisible()
+    await expect(home.at.lifeDetailsInvitation).toBeVisible()
+  })
+
   test('a person with a life detail sees no invitation', { tag: '@LD-18' }, async ({ page, api }) => {
     api.mock(lifeDetailsApi.are([aLifeDetail('lif_1', 'I work as a nurse at Mercy Hospital.')]))
     const home = homePage(page)
 
-    await home.openWithNoEntriesAndReadTheLifeDetails()
+    await home.openWithNoEntries()
 
-    await expect(home.at.emptyTimeline).toBeVisible()
     await expect(home.at.lifeDetailsInvitation).toHaveCount(0)
   })
 

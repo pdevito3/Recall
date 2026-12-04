@@ -95,6 +95,8 @@ function NoEntries({ invitation }: { invitation?: ReactNode }) {
 
 function NoSession() {
   const lifeDetails = useLifeDetails()
+  // The empty journal waits for the Life details, so that the invitation does not show up under it a moment later.
+  if (lifeDetails.isPending) return <LoadingEntries />
   if (lifeDetails.data?.details.length !== 0) return <NoEntries />
   return (
     <NoEntries
