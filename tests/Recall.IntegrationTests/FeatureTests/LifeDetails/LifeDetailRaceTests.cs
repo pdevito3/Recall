@@ -152,6 +152,20 @@ public class LifeDetailRaceTests : TestBase
         (await CountAsync(owner)).ShouldBe(1);
     }
 
+    [Test]
+    public async Task a_life_detail_of_a_user_that_is_not_there_is_a_server_fault_and_not_a_lost_race()
+    {
+        // Arrange
+        var owner = await AddOwnerWithDetailsAsync(0);
+        var orphan = LifeDetail.Create(owner.TenantId, $"usr_{Guid.NewGuid():N}", LifeDetailText.Of("A fact", "text"), 0);
+
+        // Act
+        var save = () => new TestingServiceScope().InsertAsync(orphan);
+
+        // Assert
+        await Should.ThrowAsync<DbUpdateException>(save);
+    }
+
     private static CleanupOutput ChangeOf(LifeDetail target)
         => CleanupOutput.Checked("Cleaned words.", "A day.", [], [], [],
             new LifeDetailReading.Read([new ProposedChange.Change(target.Id, LifeDetailText.Of("I work at Acme.", "text"))]))!;

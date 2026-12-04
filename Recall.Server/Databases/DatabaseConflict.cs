@@ -50,7 +50,9 @@ public static class DatabaseConflict
 
     private static bool LostToAHardDelete(DbUpdateException exception)
         => exception.InnerException is SqliteException { SqliteExtendedErrorCode: ForeignKeyViolation }
-            && exception.Entries.Any(entry => entry.Entity is RawRevision or CleanedRevision or LifeDetailProposal or LifeDetail);
+            && exception.Entries.Any(entry => entry.Entity is RawRevision or CleanedRevision
+                || entry is { Entity: LifeDetail, State: EntityState.Deleted }
+                || entry is { Entity: LifeDetailProposal, State: EntityState.Added });
 
     /// <summary>
     /// SQLite names the columns of the violated index, as <c>UNIQUE constraint failed: users.tenant_id, users.email</c>,
