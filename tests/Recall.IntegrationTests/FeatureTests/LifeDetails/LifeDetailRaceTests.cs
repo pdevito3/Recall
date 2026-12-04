@@ -136,6 +136,34 @@ public class LifeDetailRaceTests : TestBase
     }
 
     [Test]
+    [Property("Rule", "LD-12")]
+    public async Task an_accept_of_a_remove_whose_target_gets_a_proposal_before_its_save_runs_again_and_deletes_it()
+    {
+        // Arrange
+        var owner = await AddOwnerWithDetailsAsync(1);
+        var target = await OnlyDetailAsync(owner);
+        var remove = LifeDetailProposal.Create(owner.TenantId, owner.Id, new ProposedChange.Remove(target.Id), null);
+        await new TestingServiceScope().InsertAsync(remove);
+        var (session, runId) = await RunningCleanupAsync(owner);
+        var pause = PauseAtQuery.After("life_details.accept.target_proposals");
+        await using var services = pause.BuildServices();
+
+        // Act
+        var accept = ScopeOf(owner, services).SendAsync(new AcceptLifeDetailProposal.Command(remove.Id, new LifeDetailProposalAcceptDto()));
+        await pause.ReachedAsync();
+        await CompleteCleanupAsync(TestFixture.BaseScopeFactory, owner, session, runId, ChangeOf(target));
+        var proposedDuringTheAccept = await ProposalCountAsync(owner);
+        pause.Release();
+        await accept;
+
+        // Assert
+        proposedDuringTheAccept.ShouldBe(2);
+        (await CountAsync(owner)).ShouldBe(0);
+        (await ProposalCountAsync(owner)).ShouldBe(0);
+        (await CleanupRunOfAsync(session)).ShouldBe(CleanupRunState.Clean);
+    }
+
+    [Test]
     [Property("Rule", "LD-4")]
     public async Task a_delete_with_the_version_that_the_user_saw_before_an_edit_gets_a_stale_version()
     {

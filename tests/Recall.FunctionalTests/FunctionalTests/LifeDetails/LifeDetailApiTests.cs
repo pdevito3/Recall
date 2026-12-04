@@ -349,6 +349,7 @@ public class LifeDetailApiTests : TestBase
         // Assert
         edited.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         removeWithWords.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await removeWithWords.Content.ReadAsStringAsync()).ShouldContain("A proposal to remove a life detail has no words to edit.");
         var list = await FactoryClient.LifeDetailsAsync();
         list.Details.Select(d => d.Text).ShouldBe(["I live in Ohio.", "I have a dog named Rex."], ignoreOrder: true);
         list.Proposals.ShouldHaveSingleItem().Id.ShouldBe(remove.Id);
