@@ -251,6 +251,33 @@ test('@LD-11 an accept of a proposal that is no longer open says so, and the lis
   await expect.element(screen.getByRole('heading', { level: 1, name: 'Life details' })).toHaveFocus()
 })
 
+test('@LD-5 the result of an update goes when its proposals are gone', async () => {
+  // Arrange
+  const { screen } = await renderLifeDetails()
+  await expect.element(screen.getByRole('list', { name: 'Your life details' })).toBeVisible()
+  await commands.answerRequests([
+    ...signedInMember,
+    overviewOf([nurse], [dog]),
+    { method: 'POST', path: '/api/v1/life-details/updates', body: { proposals: [dog] } },
+  ])
+  await userEvent.fill(screen.getByRole('textbox', { name: 'Tell Recall what changed' }), 'We got a dog.')
+  await userEvent.click(screen.getByRole('button', { name: 'Propose changes' }))
+  const outcome = 'Recall proposes 1 change. Accept or reject it below.'
+  await expect.element(screen.getByText(outcome)).toBeVisible()
+  await commands.answerRequests([
+    ...signedInMember,
+    overviewOf([nurse], []),
+    { method: 'DELETE', path: '/api/v1/life-detail-proposals/ldp_2', status: 204 },
+  ])
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Reject the new life detail “I have a dog.”' }))
+
+  // Assert
+  await expect.element(screen.getByText('Proposal rejected')).toBeVisible()
+  await expect.element(screen.getByText(outcome)).not.toBeInTheDocument()
+})
+
 test('@LD-11 a reject of a proposal that is no longer open says so in one toast, and the list drops it', async () => {
   // Arrange
   const notFound = 'The life detail proposal was not found.'

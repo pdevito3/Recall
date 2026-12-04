@@ -8,33 +8,38 @@ import { Textarea } from '@/components/ui/textarea'
 import { useServerErrors } from '@/hooks/use-server-errors'
 import { focusFirstError } from '@/lib/focus-first-error'
 
-import { useProposeLifeDetailUpdate } from '../apis/life-details'
+import { useLifeDetails, useProposeLifeDetailUpdate } from '../apis/life-details'
 import { FieldMessage } from './field-message'
 import { UPDATE_FIELDS, updateSchema, type UpdateFormValues } from './life-detail-form-schema'
 
-function outcomeOf(count: number): string {
-  if (count === 0) return 'Recall found nothing new in your update, so it proposes no change.'
+/** The result of an update counts only its proposals that are still open, so an accept or a reject leaves no old count. */
+function outcomeOf(proposedIds: readonly string[], openIds: ReadonlySet<string>): string {
+  if (proposedIds.length === 0) return 'Recall found nothing new in your update, so it proposes no change.'
+  const count = proposedIds.filter((id) => openIds.has(id)).length
+  if (count === 0) return ''
   return count === 1 ? 'Recall proposes 1 change. Accept or reject it below.' : `Recall proposes ${count} changes. Accept or reject each one below.`
 }
 
 export function LifeDetailUpdate() {
   const propose = useProposeLifeDetailUpdate()
+  const openProposals = useLifeDetails().data?.proposals
   const form = useForm<UpdateFormValues>({
     resolver: zodResolver(updateSchema),
     defaultValues: { words: '' },
     shouldFocusError: false,
   })
   const serverErrors = useServerErrors(form, UPDATE_FIELDS)
-  const [outcome, setOutcome] = useState('')
+  const [proposedIds, setProposedIds] = useState<string[] | null>(null)
   const { errors } = form.formState
+  const outcome = proposedIds ? outcomeOf(proposedIds, new Set(openProposals?.map((proposal) => proposal.id))) : ''
 
   const handleSubmit = form.handleSubmit((values) => {
     serverErrors.clear()
-    setOutcome('')
+    setProposedIds(null)
     propose.mutate(values.words.trim(), {
       onSuccess: (update) => {
         form.reset({ words: '' })
-        setOutcome(outcomeOf(update.proposals.length))
+        setProposedIds(update.proposals.map((proposal) => proposal.id))
       },
       onError: (error) => serverErrors.show(error),
     })
@@ -55,7 +60,7 @@ export function LifeDetailUpdate() {
           readOnly={propose.isPending}
           aria-invalid={Boolean(errors.words)}
           aria-describedby={errors.words ? 'life-detail-update-hint life-detail-update-error' : 'life-detail-update-hint'}
-          {...form.register('words', { onChange: () => setOutcome('') })}
+          {...form.register('words', { onChange: () => setProposedIds(null) })}
         />
         <FieldMessage id="life-detail-update-error" message={errors.words?.message} />
         <RefusedSaveAlert problem={serverErrors.problem} />
