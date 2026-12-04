@@ -96,7 +96,7 @@ public static class Blueprints
         .ChildFromInput<TestSeed, User, PersonInput, Server.Domain.People.Person>(
             () => new(),
             (user, input, _) => Server.Domain.People.Person.Create(user.TenantId, user.Id, input.Label!, input.FullName, input.Notes))
-        .Derive(i => i.Label, (_, _) => Faker.Person.FullName);
+        .Derive(i => i.Label, (_, _) => Faker.Name.FullName());
 
     public static readonly ChildInputBlueprint<TestSeed, User, CorrectionInput, Correction> Correction = Blueprint
         .ChildFromInput<TestSeed, User, CorrectionInput, Correction>(
