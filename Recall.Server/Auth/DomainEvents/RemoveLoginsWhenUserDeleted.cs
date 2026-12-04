@@ -1,4 +1,4 @@
-namespace Recall.Server.Auth;
+namespace Recall.Server.Auth.DomainEvents;
 
 using Databases;
 using Domain;
