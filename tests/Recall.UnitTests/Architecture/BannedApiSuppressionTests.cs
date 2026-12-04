@@ -37,6 +37,8 @@ public partial class BannedApiSuppressionTests
         "Recall.Server/Databases/TenantQueryFilterExtension.cs",
         "Recall.Server/Domain/Agents/Features/AddAgent/AddAgent.cs",
         "Recall.Server/Domain/Tenants/TenantScope.cs",
+        "Recall.Server/Domain/TimeZones/TimeZoneId.cs",
+        "Recall.Server/Domain/ImportBatches/ImportStartTime.cs",
         "Recall.Server/Domain/Users/Features/AddUser/AddUser.cs",
         "Recall.Server/Databases/Auditing/AuditValues.cs",
         "Recall.Server/Databases/DomainEventDispatcher.cs",
