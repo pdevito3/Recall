@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
-import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, guardDisableMessage, loginPageRules, searchParamRules, testTodayRules, thenRules, variantImportRules, variantRules, wayOutRules } from './recall.js'
+import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, guardDisableMessage, loginPageRules, queryKitTextRules, searchParamRules, testTodayRules, thenRules, variantImportRules, variantRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, fetchInEffectRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
 import { recipeRules } from './verify-recipes.js'
 
@@ -699,6 +699,18 @@ describe('recall/variants and recall/variant-imports', () => {
     ["import { useSidebar } from '@/components/ui/use-sidebar'\nexport const a = useSidebar\n", 'src/domain/rooms/components/a.tsx', []],
     ["import { useDialogDescriptionId } from '@/components/ui/dialog-description'\nexport const a = useDialogDescriptionId\n", 'src/domain/rooms/components/a.tsx', []],
   ].map(([code, path, expected]) => [path, addCase(code, path), expected]))('reads a case in %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('recall/querykit-text', () => {
+  it.each([
+    ['export const filter = (search) => `name @=* ${search}`', 'src/domain/people/apis/get-people.ts', [queryKitTextRules[0].message]],
+    ["export const filter = 'name @=* \"Sam\"'", 'src/domain/people/apis/get-people.ts', [queryKitTextRules[0].message]],
+    ["export const filter = (search) => containsText('name', search)", 'src/domain/people/apis/get-people.ts', []],
+    ['export const filter = (search) => `name @=* ${search}`', 'src/lib/querykit-text.ts', []],
+    ["export const operator = '@=*'", 'src/components/filter-builder/utils/operators.ts', []],
+  ].map(([code, path, expected]) => [code, path, addCase(`${code}\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
     expect(messagesOf(read)).toEqual(expected)
   })
 })

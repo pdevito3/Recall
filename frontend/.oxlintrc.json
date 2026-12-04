@@ -178,6 +178,15 @@
       "rules": { "recall/variants": "error" }
     },
     {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "recall/querykit-text": "error" }
+    },
+    {
+      // The encoder, and the filter builder, which names each QueryKit operator.
+      "files": ["src/lib/querykit-text.ts", "src/components/filter-builder/**", "src/**/*.test.ts", "src/**/*.test.tsx"],
+      "rules": { "recall/querykit-text": "off" }
+    },
+    {
       "files": ["src/**/*.keys.ts"],
       "rules": { "server-state/key-has-each-param": "error" }
     },

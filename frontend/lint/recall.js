@@ -164,6 +164,12 @@ export const variantImportRules = [{
   message: 'Import the variants from the *-variants.ts file and a hook from the use-*.ts file of the component, such as buttonVariants from @/components/ui/button-variants.',
 }]
 
+// .agents/skills/frontend-feature/SKILL.md: one encoder quotes the text of a QueryKit filter.
+export const queryKitTextRules = [{
+  selector: 'Literal[value=/@=\\*/], TemplateElement[value.raw=/@=\\*/]',
+  message: 'Do not write a QueryKit contains filter by hand. A quote or a backslash in the text breaks it. Use containsText(field, text) from @/lib/querykit-text.',
+}]
+
 // docs/frontend/client-state.md, "Effects": correct the cause of a React hooks or an anti-slop error. Do not turn the rule off.
 const guardedRules = /^(react\/(rules-of-hooks|exhaustive-deps|set-state-in-effect)|react-hooks\/|anti-slop\/)/
 export const guardDisableMessage = (rule) => `Do not turn off ${rule}. Correct the cause of the error. For react/exhaustive-deps, give the effect each value that it reads, or move the work out of the effect (docs/frontend/client-state.md, "Effects").`
@@ -203,5 +209,6 @@ export default {
     'no-guard-disable': noGuardDisableRule,
     'variants': selectorRule(variantRules),
     'variant-imports': selectorRule(variantImportRules),
+    'querykit-text': selectorRule(queryKitTextRules),
   },
 }
