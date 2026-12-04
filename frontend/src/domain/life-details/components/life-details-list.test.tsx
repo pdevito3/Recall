@@ -116,3 +116,16 @@ test('@LD-4 a stale edit keeps the words, and Load the latest takes the words of
   await expect.element(dialog.getByText(/changed Life detail/)).toBeVisible()
   await expect.element(screen.getByText('Life detail saved')).not.toBeInTheDocument()
 })
+
+test('@LD-4 the Edit and Delete buttons of a long life detail name it by its start, not by all of its words', async () => {
+  // Arrange
+  const long: LifeDetailDto = { id: 'lif_3', text: `I work as a nurse at Mercy Hospital on the night shift, ${'and more '.repeat(50)}`.trim(), version: 1 }
+
+  // Act
+  const screen = await renderLifeDetails([long])
+
+  // Assert
+  const row = screen.getByRole('list', { name: 'Your life details' }).getByRole('listitem')
+  await expect.element(row.getByRole('button', { name: 'Edit I work as a nurse at Mercy Hospital on…', exact: true })).toBeVisible()
+  await expect.element(row.getByRole('button', { name: 'Delete I work as a nurse at Mercy Hospital on…', exact: true })).toBeVisible()
+})

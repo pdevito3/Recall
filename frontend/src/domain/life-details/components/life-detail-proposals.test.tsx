@@ -250,3 +250,17 @@ test('@LD-11 an accept of a proposal that is no longer open says so, and the lis
   await expect.element(screen.getByRole('list', { name: 'Proposed changes' })).not.toBeInTheDocument()
   await expect.element(screen.getByRole('heading', { level: 1, name: 'Life details' })).toHaveFocus()
 })
+
+test('@LD-19 the buttons of a proposal of a long life detail name it by its start, not by all of its words', async () => {
+  // Arrange
+  const long: LifeDetailDto = { id: 'lif_3', text: `I work as a nurse at Mercy Hospital on the night shift, ${'and more '.repeat(50)}`.trim(), version: 1 }
+
+  // Act
+  const { screen } = await renderLifeDetails([{ ...change, targetId: long.id, targetText: long.text }])
+
+  // Assert
+  const row = screen.getByRole('list', { name: 'Proposed changes' }).getByRole('listitem')
+  const name = 'the change to “I work as a nurse at Mercy Hospital on…”'
+  await expect.element(row.getByRole('button', { name: `Accept ${name}`, exact: true })).toBeVisible()
+  await expect.element(row.getByRole('button', { name: `Reject ${name}`, exact: true })).toBeVisible()
+})

@@ -25,6 +25,7 @@ import { isProblemDetailsError } from '@/lib/problem-details'
 import { formatDate } from '@/lib/zoned-time'
 
 import { useAcceptLifeDetailProposal, useLifeDetails, useRejectLifeDetailProposal } from '../apis/life-details'
+import { excerptOf } from '../excerpt'
 import { FieldMessage } from './field-message'
 import { acceptSchema, LIFE_DETAIL_FIELDS, type AcceptFormValues } from './life-detail-form-schema'
 
@@ -47,11 +48,11 @@ const isGone = (error: unknown) => isProblemDetailsError(error) && error.status 
 function nameOf(proposal: LifeDetailProposalDto): string {
   switch (proposal.kind) {
     case 'Add':
-      return `the new life detail “${proposal.text ?? ''}”`
+      return `the new life detail “${excerptOf(proposal.text ?? '')}”`
     case 'Change':
-      return `the change to “${proposal.targetText ?? ''}”`
+      return `the change to “${excerptOf(proposal.targetText ?? '')}”`
     case 'Remove':
-      return `the removal of “${proposal.targetText ?? ''}”`
+      return `the removal of “${excerptOf(proposal.targetText ?? '')}”`
   }
 }
 

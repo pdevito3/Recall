@@ -184,7 +184,8 @@ test.describe('the life details page', () => {
 
     await lifeDetails.open()
 
-    for (const button of [lifeDetails.at.edit(long.text), lifeDetails.at.reject(`the change to “${long.text}”`)]) {
+    const start = `${'W'.repeat(40)}…`
+    for (const button of [lifeDetails.at.edit(start), lifeDetails.at.reject(`the change to “${start}”`)]) {
       const box = (await button.boundingBox())!
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(390)

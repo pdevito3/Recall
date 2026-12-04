@@ -16,6 +16,7 @@ import {
 import { isProblemDetailsError } from '@/lib/problem-details'
 
 import { useDeleteLifeDetail, useLifeDetails } from '../apis/life-details'
+import { excerptOf } from '../excerpt'
 import { LifeDetailForm } from './life-detail-form'
 
 interface LifeDetailsListProps {
@@ -85,7 +86,7 @@ function EditLifeDetail({ detail }: { detail: LifeDetailDto }) {
 
   return (
     <ResponsiveDialogTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
-      <Button variant="ghost" aria-label={`Edit ${detail.text}`}>Edit</Button>
+      <Button variant="ghost" aria-label={`Edit ${excerptOf(detail.text)}`}>Edit</Button>
       <ResponsiveDialog>
         <LifeDetailForm detail={detail} onSaved={() => setIsOpen(false)} />
       </ResponsiveDialog>
@@ -109,7 +110,7 @@ function DeleteLifeDetail({ detail, headingRef }: { detail: LifeDetailDto; headi
 
   return (
     <ResponsiveDialogTrigger>
-      <Button variant="ghost" aria-label={`Delete ${detail.text}`} isPending={remove.isPending}>
+      <Button variant="ghost" aria-label={`Delete ${excerptOf(detail.text)}`} isPending={remove.isPending}>
         Delete
       </Button>
       <ResponsiveDialog>
