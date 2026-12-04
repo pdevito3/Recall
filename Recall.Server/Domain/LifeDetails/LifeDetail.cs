@@ -18,13 +18,10 @@ public class LifeDetail : BaseEntity, ITenantable, IJournalOwned
 
     [Sensitive] public string Text { get; private set; } = default!;
 
-    public static LifeDetail Create(string tenantId, string userId, LifeDetailText text, int heldCount, string? id = null)
+    public static LifeDetail Create(string tenantId, string userId, LifeDetailText text, int heldCount)
     {
         ValidationException.Must(heldCount < MaxCount, TextField, TooManyMessage);
-        var detail = new LifeDetail { TenantId = tenantId, UserId = userId, Text = text.Value };
-        if (id is not null)
-            detail.SetId(id);
-        return detail;
+        return new LifeDetail { TenantId = tenantId, UserId = userId, Text = text.Value };
     }
 
     public void Rewrite(LifeDetailText text, uint version)
@@ -39,7 +36,7 @@ public class LifeDetail : BaseEntity, ITenantable, IJournalOwned
             GuardVersion(version);
     }
 
-    internal void Take(LifeDetailText text) => Text = text.Value;
+    internal void ApplyAcceptedChange(LifeDetailText text) => Text = text.Value;
 
     protected LifeDetail() : base(IdPrefix) { }
 }

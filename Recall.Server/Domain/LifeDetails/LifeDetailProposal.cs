@@ -67,7 +67,7 @@ public class LifeDetailProposal : BaseEntity, ITenantable, IJournalOwned
 
     private static Acceptance.Changed Changed(LifeDetail target, LifeDetailText text)
     {
-        target.Take(text);
+        target.ApplyAcceptedChange(text);
         return new Acceptance.Changed(target);
     }
 

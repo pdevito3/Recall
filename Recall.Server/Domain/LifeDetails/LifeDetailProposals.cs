@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 public static class LifeDetailProposals
 {
-    public static async Task<IReadOnlyList<LifeDetailProposal>> StoreAsync(
+    /// <summary>Removes the replaced proposals and adds the new ones to the context. The caller saves them.</summary>
+    public static async Task<IReadOnlyList<LifeDetailProposal>> StageAsync(
         AppDbContext dbContext,
         JournalOwner owner,
         string? sourceSessionId,

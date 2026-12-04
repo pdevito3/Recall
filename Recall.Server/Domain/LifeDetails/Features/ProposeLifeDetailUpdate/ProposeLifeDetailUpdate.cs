@@ -55,7 +55,7 @@ public static class ProposeLifeDetailUpdate
                 throw new ValidationException(Field, MessageOf(ProviderFailureKind.BadOutput));
             }
 
-            var added = await LifeDetailProposals.StoreAsync(dbContext, owner, null, changes, cancellationToken);
+            var added = await LifeDetailProposals.StageAsync(dbContext, owner, null, changes, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);
 
             Activity.Current?.SetTag("app.life_detail_proposal_id", added.Count > 0 ? added[0].Id : null);

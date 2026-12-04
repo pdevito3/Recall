@@ -83,7 +83,7 @@ public sealed class CleanupCompletion(AppDbContext dbContext)
             return null;
 
         await dbContext.People.AddRangeAsync(added, cancellationToken);
-        var lifeDetailProposals = await LifeDetailProposals.StoreAsync(dbContext, new JournalOwner(session.UserId, session.TenantId), session.Id, output.LifeDetailChanges, cancellationToken);
+        var lifeDetailProposals = await LifeDetailProposals.StageAsync(dbContext, new JournalOwner(session.UserId, session.TenantId), session.Id, output.LifeDetailChanges, cancellationToken);
         Activity.Current?.SetTag("app.cleanup.life_detail_proposals", lifeDetailProposals.Count);
         return new CleanupOutcome(cleaned, output.Synopsis, output.TopicSuggestions, output.MoodSuggestions, proposals);
     }
