@@ -130,6 +130,7 @@ public class JournalTextSafetyTests : TestBase
     }
 
     [Test]
+    [NotInParallel]
     [Property("Rule", "SES-19")]
     public async Task no_journal_text_reaches_a_log_a_span_or_an_audit_value_through_a_write_route()
     {

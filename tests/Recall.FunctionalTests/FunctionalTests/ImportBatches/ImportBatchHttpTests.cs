@@ -33,6 +33,7 @@ public class ImportBatchHttpTests : TestBase
     private static IServiceProvider Services => TestingWebApplicationFactory.Instance.Services;
 
     [Test]
+    [NotInParallel]
     [Property("Rule", "IMP-25")]
     public async Task no_word_of_an_entry_and_no_name_of_a_batch_reaches_a_log_a_span_or_an_audit_value()
     {

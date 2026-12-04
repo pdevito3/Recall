@@ -799,7 +799,7 @@ public class SessionApiTests : TestBase
 
         // Assert
         deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        AllExportedSpans()
+        ExportedSpans()
             .Where(s => s.GetTagItem("app.session_id") as string == session.Id)
             .ShouldContain(s => s.GetTagItem("app.session.wal_scrubbed") is bool);
     }
