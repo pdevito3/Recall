@@ -187,6 +187,18 @@
       "rules": { "recall/querykit-text": "off" }
     },
     {
+      "files": ["src/**/*.tsx"],
+      "rules": { "recall/table-label": "error" }
+    },
+    {
+      "files": ["src/components/ui/**", "src/**/*.test.tsx"],
+      "rules": { "recall/table-label": "off" }
+    },
+    {
+      "files": ["src/routes/**/*.tsx"],
+      "rules": { "recall/no-autofocus": "error" }
+    },
+    {
       "files": ["src/**/*.keys.ts"],
       "rules": { "server-state/key-has-each-param": "error" }
     },

@@ -170,6 +170,16 @@ export const queryKitTextRules = [{
   message: 'Do not write a QueryKit contains filter by hand. A quote or a backslash in the text breaks it. Use containsText(field, text) from @/lib/querykit-text.',
 }]
 
+// .agents/skills/frontend-feature/SKILL.md: a table has a name, and a page does not move the focus when it opens.
+export const tableLabelRules = [{
+  selector: "JSXOpeningElement[name.name='Table']:not(:has(JSXAttribute[name.name=/^aria-label(ledby)?$/]))",
+  message: 'Give the table a name with aria-label, such as <Table aria-label="People">. A screen reader reads the name when the user moves to the table.',
+}]
+export const autoFocusRules = [{
+  selector: "JSXAttribute[name.name='autoFocus']:not(JSXElement[openingElement.name.name=/(Dialog|Drawer|Sheet|Popover)/] JSXAttribute)",
+  message: 'Do not move the focus when a page opens. The root layout moves the focus to the heading of the page, so a screen reader starts at the top. Use autoFocus only for a field in a dialog.',
+}]
+
 // docs/frontend/client-state.md, "Effects": correct the cause of a React hooks or an anti-slop error. Do not turn the rule off.
 const guardedRules = /^(react\/(rules-of-hooks|exhaustive-deps|set-state-in-effect)|react-hooks\/|anti-slop\/)/
 export const guardDisableMessage = (rule) => `Do not turn off ${rule}. Correct the cause of the error. For react/exhaustive-deps, give the effect each value that it reads, or move the work out of the effect (docs/frontend/client-state.md, "Effects").`
@@ -210,5 +220,7 @@ export default {
     'variants': selectorRule(variantRules),
     'variant-imports': selectorRule(variantImportRules),
     'querykit-text': selectorRule(queryKitTextRules),
+    'table-label': selectorRule(tableLabelRules),
+    'no-autofocus': selectorRule(autoFocusRules),
   },
 }

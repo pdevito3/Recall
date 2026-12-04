@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
-import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, guardDisableMessage, loginPageRules, queryKitTextRules, searchParamRules, testTodayRules, thenRules, variantImportRules, variantRules, wayOutRules } from './recall.js'
+import { autoFocusRules, barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, guardDisableMessage, loginPageRules, queryKitTextRules, searchParamRules, tableLabelRules, testTodayRules, thenRules, variantImportRules, variantRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, fetchInEffectRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
 import { recipeRules } from './verify-recipes.js'
 
@@ -710,6 +710,20 @@ describe('recall/querykit-text', () => {
     ["export const filter = (search) => containsText('name', search)", 'src/domain/people/apis/get-people.ts', []],
     ['export const filter = (search) => `name @=* ${search}`', 'src/lib/querykit-text.ts', []],
     ["export const operator = '@=*'", 'src/components/filter-builder/utils/operators.ts', []],
+  ].map(([code, path, expected]) => [code, path, addCase(`${code}\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('recall/table-label and recall/no-autofocus', () => {
+  it.each([
+    ['export const A = () => <Table><TableBody /></Table>', 'src/domain/people/components/people-list.tsx', [tableLabelRules[0].message]],
+    ['export const A = () => <Table aria-label="People"><TableBody /></Table>', 'src/domain/people/components/people-list.tsx', []],
+    ['export const A = () => <Table aria-labelledby="people-heading"><TableBody /></Table>', 'src/domain/people/components/people-list.tsx', []],
+    ['export const A = (props) => <Table {...props} />', 'src/components/ui/data-table.tsx', []],
+    ['export const A = () => <Input autoFocus />', 'src/routes/people/index.tsx', [autoFocusRules[0].message]],
+    ['export const A = () => <Dialog><Input autoFocus /></Dialog>', 'src/routes/people/index.tsx', []],
+    ['export const A = () => <Input autoFocus />', 'src/domain/people/components/a.tsx', []],
   ].map(([code, path, expected]) => [code, path, addCase(`${code}\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
     expect(messagesOf(read)).toEqual(expected)
   })
