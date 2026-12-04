@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
 import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, loginPageRules, thenRules, wayOutRules } from './recall.js'
-import { dtoTypeRules, generatedClientRules } from './server-state.js'
+import { dtoTypeRules, generatedClientRules, permissionCheckRules } from './server-state.js'
 
 const frontend = join(import.meta.dirname, '..')
 
@@ -528,5 +528,21 @@ describe('the TypeScript style of code-style.md', () => {
   it('refuses a barrel index.ts, and takes an index.ts with types of its own', () => {
     expect(messagesOf(barrel)).toEqual([barrelRules[0].message, barrelRules[0].message])
     expect(rulesOf(types)).toEqual([])
+  })
+})
+
+describe('server-state/no-permission-check', () => {
+  it.each([
+    ["export const a = (user) => user.permissions.includes('read_users')", [permissionCheckRules[0].message]],
+    ["export const a = (permissions) => permissions.has('read_users')", [permissionCheckRules[0].message]],
+    ["export const a = (user) => user.permissions.some((p) => p.startsWith('manage_'))", [permissionCheckRules[1].message]],
+    ["export const a = (user) => user.allowedActions.includes('Delete')", []],
+  ].map(([code, expected]) => [code, addCase(`${code}\n`, 'src/components/app-sidebar.tsx'), expected]))('reads %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+
+  const membership = addCase("export const a = (user) => user.permissions.includes('read_users')\n", 'src/domain/membership/apis/get-membership.ts')
+  it('takes the membership hooks, the one place on the allow list', () => {
+    expect(messagesOf(membership)).toEqual([])
   })
 })

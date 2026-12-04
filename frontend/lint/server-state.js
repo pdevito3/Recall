@@ -304,6 +304,19 @@ export const dtoTypeRules = [
   { selector: 'TSTypeAliasDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
 ]
 
+// docs/frontend/server-state.md, rule 8: the SPA shows what the Server allows. It does not copy a permission check.
+const permissionCheckMessage = 'Do not check a permission in the SPA. Show what the Server allows with allowedActions or a flag of the DTO. If the DTO does not have the answer, add it on the Server (rule 11 of docs/backend/dtos-and-mappings.md).'
+export const permissionCheckRules = [
+  {
+    selector: "CallExpression[callee.property.name=/^(includes|has|indexOf)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i])[arguments.0.type='Literal']",
+    message: permissionCheckMessage,
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^(some|every|find|findIndex|filter)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i])",
+    message: permissionCheckMessage,
+  },
+]
+
 export default {
   meta: { name: 'server-state' },
   rules: {
@@ -312,5 +325,6 @@ export default {
     'key-has-each-param': keyHasEachParamRule,
     'generated-clients': selectorRule(generatedClientRules),
     'dto-types': selectorRule(dtoTypeRules),
+    'no-permission-check': selectorRule(permissionCheckRules),
   },
 }

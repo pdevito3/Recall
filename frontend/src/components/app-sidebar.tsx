@@ -32,7 +32,7 @@ import { useSidebar } from "@/components/ui/use-sidebar"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { useCurrentNavItem } from "@/components/current-nav-item"
 import { UserMenu } from "@/domain/auth/components/user-menu"
-import { useCanManageModelProviders, useCanManageUserAccess, useMembership } from "@/domain/membership/apis/get-membership"
+import { useCanManageModelProviders, useCanManageUserAccess, useCanReadUsers } from "@/domain/membership/apis/get-membership"
 
 const appName = "Recall"
 
@@ -111,8 +111,7 @@ const navUrls = [
 export function AppSidebar() {
   const current = useCurrentNavItem(navUrls)
   const { setOpenMobile } = useSidebar()
-  const membership = useMembership()
-  const canReadUsers = membership.status === "member" && membership.user.permissions.includes("read_users")
+  const canReadUsers = useCanReadUsers() === true
   const canManageModelProviders = useCanManageModelProviders()
   const canManageUserAccess = useCanManageUserAccess()
 

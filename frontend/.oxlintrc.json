@@ -96,6 +96,16 @@
       "rules": { "server-state/generated-clients": "off" }
     },
     {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "server-state/no-permission-check": "error" }
+    },
+    {
+      // The user DTO of the membership has no flags yet, so these hooks are the one place that reads its permission list.
+      // A screen asks them, and the fix that removes this site adds the flags on the Server.
+      "files": ["src/domain/membership/apis/get-membership.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
+      "rules": { "server-state/no-permission-check": "off" }
+    },
+    {
       "files": ["src/**/*.keys.ts"],
       "rules": { "server-state/key-has-each-param": "error" }
     },
