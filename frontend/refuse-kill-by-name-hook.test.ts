@@ -1,0 +1,60 @@
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+import * as z from 'zod'
+
+const repoRoot = resolve(import.meta.dirname, '..')
+
+const settingsSchema = z.object({
+  hooks: z.object({ PreToolUse: z.array(z.object({ matcher: z.string(), hooks: z.array(z.object({ command: z.string() })) })) }),
+})
+
+function runHook(command: string) {
+  const settings = settingsSchema.parse(JSON.parse(readFileSync(resolve(repoRoot, '.claude/settings.json'), 'utf8')))
+  const hook = settings.hooks.PreToolUse.find((candidate) => candidate.matcher === 'Bash')?.hooks.find((candidate) => candidate.command.includes('refuse-kill-by-name'))
+
+  return spawnSync('sh', ['-c', hook?.command ?? 'exit 99'], {
+    input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: repoRoot },
+    encoding: 'utf8',
+  })
+}
+
+describe('the agent hook that refuses a kill of the stack processes by name', () => {
+  it.each([
+    'pkill dotnet',
+    'pkill -f vite',
+    'pkill -9 -f "dotnet run"',
+    "pkill -f 'dotnet.*Recall.AppHost'",
+    'killall node',
+    'killall -9 dotnet node',
+    '/usr/bin/pkill -f node_modules/.bin/vite',
+    'sudo pkill node',
+    'dotnet aspire ps; pkill -f vite || true',
+    'cd frontend && killall Node',
+  ])('refuses %s', (command) => {
+    const result = runHook(command)
+
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain('Do not kill dotnet, node, or vite by name')
+  })
+
+  it.each([
+    'kill 12345',
+    'pkill -f chromium',
+    "pkill -f 'Recall.Transcriber'",
+    'killall Simulator',
+    'echo "pkill node"',
+    'git commit -m "do not run pkill node"',
+    'grep -rn "killall dotnet" docs',
+    'pgrep -fl vite',
+    '.agents/skills/verify-recall/scripts/cleanup.sh',
+  ])('allows %s', (command) => {
+    const result = runHook(command)
+
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+  })
+})
