@@ -7,7 +7,10 @@ using LifeDetails;
 /// <summary>One source of a Summary: the words of a Session, or the words of a source Summary.</summary>
 public sealed record SummarySourceText(DateOnly Day, string Text);
 
-/// <summary>The request of a Summary to a model provider. The words of each source go in the text, and none in the instructions.</summary>
+/// <summary>
+/// The request of a Summary to a model provider. The words of each source go in the text, and none in the instructions. The
+/// Life details go in the instructions, between tags that their words cannot close.
+/// </summary>
 public static class SummaryPrompt
 {
     public const string Instructions = """

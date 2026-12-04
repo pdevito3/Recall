@@ -757,7 +757,7 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
         if (requestText.StartsWith("<summary-sources", StringComparison.Ordinal))
             return "They wrote: " + string.Join(" | ", SummarySource().Matches(requestText).Select(match => match.Groups[1].Value.Trim()));
 
-        if (requestText.StartsWith("<life-details>", StringComparison.Ordinal) && LifeDetailUpdate().Match(requestText) is { Success: true } update)
+        if (requestText.StartsWith("<life-details", StringComparison.Ordinal) && LifeDetailUpdate().Match(requestText) is { Success: true } update)
             return JsonSerializer.Serialize(new { lifeDetailChanges = new[] { new { change = "add", text = update.Groups[2].Value.Trim() } } });
 
         var words = requestText.Replace("<raw>", string.Empty, StringComparison.Ordinal).Replace("</raw>", string.Empty, StringComparison.Ordinal).Trim();
