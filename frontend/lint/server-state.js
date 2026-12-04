@@ -351,6 +351,12 @@ export const queryRules = [
   },
 ]
 
+// .agents/skills/frontend-feature/SKILL.md: the page leaves a deleted record before its detail query goes.
+export const removeQueriesRules = [{
+  selector: "CallExpression[callee.property.name='removeQueries']",
+  message: 'A mutation hook does not remove the detail query: the open page then reads the record again and shows a 404. Call leaveDeletedRecord from @/lib/leave-deleted-record in the onSuccess of mutate on the page.',
+}]
+
 // docs/frontend/server-state.md, rule 8: the SPA shows what the Server allows. It does not copy a permission check.
 const permissionCheckMessage = 'Do not check a permission in the SPA. Show what the Server allows with allowedActions or a flag of the DTO. If the DTO does not have the answer, add it on the Server (rule 11 of docs/backend/dtos-and-mappings.md).'
 export const permissionCheckRules = [
@@ -375,5 +381,6 @@ export default {
     'no-permission-check': selectorRule(permissionCheckRules),
     'query-fn-passes-signal': queryFnPassesSignalRule,
     'query-rules': selectorRule(queryRules),
+    'no-remove-queries': selectorRule(removeQueriesRules),
   },
 }

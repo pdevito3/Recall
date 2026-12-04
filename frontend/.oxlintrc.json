@@ -110,6 +110,14 @@
       "rules": { "server-state/query-fn-passes-signal": "off", "server-state/query-rules": "off" }
     },
     {
+      "files": ["src/**/apis/**/*.ts", "src/**/apis/**/*.tsx"],
+      "rules": { "server-state/no-remove-queries": "error" }
+    },
+    {
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "rules": { "server-state/no-remove-queries": "off" }
+    },
+    {
       "files": ["src/**/*.keys.ts"],
       "rules": { "server-state/key-has-each-param": "error" }
     },

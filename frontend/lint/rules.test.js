@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
 import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, loginPageRules, thenRules, wayOutRules } from './recall.js'
-import { dtoTypeRules, generatedClientRules, permissionCheckRules } from './server-state.js'
+import { dtoTypeRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
 import { recipeRules } from './verify-recipes.js'
 
 const frontend = join(import.meta.dirname, '..')
@@ -589,5 +589,17 @@ describe('the query and form rules of server-state.md', () => {
     ['useForm({ defaultValues: { id } })', []],
   ].map(([code, expected]) => [code, addCase(`${client}export const useA = (id) => ${code}\n`, 'src/domain/sessions/apis/get-a.ts'), expected]))('reads %s', (_, read, expected) => {
     expect(read().map((d) => d.rule).filter((rule) => rule !== 'no-unused-vars')).toEqual(expected)
+  })
+})
+
+describe('server-state/no-remove-queries', () => {
+  const code = 'export const onSuccess = (queryClient, key) => queryClient.removeQueries({ queryKey: key })\n'
+  it.each([
+    ['src/domain/people/apis/delete-person.ts', [removeQueriesRules[0].message]],
+    ['src/domain/sessions/components/delete-session.tsx', []],
+    ['src/lib/leave-deleted-record.ts', []],
+    ['src/domain/people/apis/delete-person.test.ts', []],
+  ].map(([path, expected]) => [path, addCase(code, path), expected]))('reads a removeQueries in %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
   })
 })
