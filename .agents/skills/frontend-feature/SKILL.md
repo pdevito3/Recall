@@ -142,6 +142,7 @@ function RoomPage() {
 
 The stale save in the edit form:
 
+<!-- oxlint-skip -->
 ```tsx
 const latest = useLoadLatest(form, ROOM_FIELD_NAMES)
 
