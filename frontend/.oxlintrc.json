@@ -25,6 +25,7 @@
     "anti-slop/no-unknown-type-aliases": "error",
     "anti-slop/no-unsafe-dictionary-type": "error",
     "anti-slop/no-widen-then-assert": "error",
+    "server-state/dto-types": "error",
     "no-restricted-imports": ["error", {
       "paths": [
         { "name": "react-aria-components", "importNames": ["Link"], "message": "Use Link from @/components/ui/link. It takes typed `to` and `params`. The href of a React Aria Link is a string that TypeScript does not check." },
@@ -49,6 +50,21 @@
         "recall/no-way-out": "error",
         "recall/no-login-page": "error"
       }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "server-state/generated-clients": "error" }
+    },
+    {
+      // A hook in src/domain/<area>/apis/ calls a generated client. src/lib sets up the client, main.tsx wires it, and a test mocks it.
+      "files": ["src/domain/*/apis/**", "src/lib/**", "src/main.tsx", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
+      "rules": { "server-state/generated-clients": "off" }
+    },
+    {
+      // These savers live for the tab, not for a component: they hold a queue, a lock, and the retries of each save after
+      // the page that started it unmounts. A query or a mutation hook ends with its component, so a hook does not fit.
+      "files": ["src/domain/capture/upload-queue.ts", "src/domain/sessions/autosave/draft-saver.ts", "src/domain/sessions/autosave/metadata-saver.ts"],
+      "rules": { "server-state/generated-clients": "off" }
     },
     {
       "files": ["src/**/*.keys.ts"],

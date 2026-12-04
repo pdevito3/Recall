@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { selectorMessages, testOnlyMessage } from './playwright.js'
 import { browserZoneRules, codeToWordsRules, loginPageRules, wayOutRules } from './recall.js'
+import { dtoTypeRules, generatedClientRules } from './server-state.js'
 
 const frontend = join(import.meta.dirname, '..')
 
@@ -420,5 +421,30 @@ describe('the way out of the app', () => {
   const read = addCase('export const here = () => window.location.pathname.replace(/\\/$/, "") + window.location.href', 'src/components/a.tsx')
   it('takes a read of the location and a replace on a string', () => {
     expect(messagesOf(read)).toEqual([])
+  })
+})
+
+describe('generated clients and DTO types', () => {
+  const client = "import { getSession } from '@/api/generated/sessions/clients/get-session'\nexport const a = getSession\n"
+  it.each([
+    ['src/domain/sessions/components/a.tsx', [generatedClientRules[0].message]],
+    ['src/components/a.tsx', [generatedClientRules[0].message]],
+    ['src/domain/sessions/apis/get-a.ts', []],
+    ['src/lib/a.ts', []],
+    ['src/domain/sessions/components/a.test.tsx', []],
+  ].map(([path, expected]) => [path, addCase(client, path), expected]))('reads a client import in %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+
+  const apiClient = addCase("import { apiClient } from '@/lib/api-client'\nexport const a = apiClient\n", 'src/routes/a.tsx')
+  it('refuses the api client outside the apis hooks', () => {
+    expect(messagesOf(apiClient)).toEqual([generatedClientRules[0].message])
+  })
+
+  it.each([
+    ['export interface PersonDto { id: string }', 'src/domain/people/a.ts'],
+    ['export type PersonDto = { id: string }', 'tests/support/builders/a.ts'],
+  ].map(([code, path]) => [code, addCase(`${code}\n`, path)]))('refuses %j', (_, read) => {
+    expect(messagesOf(read)).toEqual([dtoTypeRules[0].message])
   })
 })

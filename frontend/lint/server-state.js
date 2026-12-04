@@ -1,3 +1,5 @@
+import { selectorRule } from './selector-rule.js'
+
 const within = (inner, outer) => inner.range[0] >= outer.range[0] && inner.range[1] <= outer.range[1]
 
 const referencesIn = (sourceCode, node) => {
@@ -290,7 +292,25 @@ const keyHasEachParamRule = {
   },
 }
 
+// docs/frontend/server-state.md: a generated client is called only in the hooks of src/domain/<area>/apis/.
+const generatedClientMessage = 'Call a generated client only in a query or mutation hook in src/domain/<area>/apis/, and import that hook here.'
+export const generatedClientRules = [{
+  selector: "ImportDeclaration[source.value=/^@\\u002Fapi\\u002Fgenerated[^\\u002F]*\\u002F[^\\u002F]+\\u002Fclients\\u002F/], ImportDeclaration[source.value='@/lib/api-client']",
+  message: generatedClientMessage,
+}]
+const dtoTypeMessage = 'Do not write a DTO type by hand. Import the type that Kubb generates from @/api/generated/<tag>/types. After a change to the Server API, run `pnpm generate:api`.'
+export const dtoTypeRules = [
+  { selector: 'TSInterfaceDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
+  { selector: 'TSTypeAliasDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
+]
+
 export default {
   meta: { name: 'server-state' },
-  rules: { 'no-copied-state': noCopiedStateRule, 'query-key-has-inputs': queryKeyHasInputsRule, 'key-has-each-param': keyHasEachParamRule },
+  rules: {
+    'no-copied-state': noCopiedStateRule,
+    'query-key-has-inputs': queryKeyHasInputsRule,
+    'key-has-each-param': keyHasEachParamRule,
+    'generated-clients': selectorRule(generatedClientRules),
+    'dto-types': selectorRule(dtoTypeRules),
+  },
 }
