@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
-import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, loginPageRules, searchParamRules, testTodayRules, thenRules, wayOutRules } from './recall.js'
+import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, guardDisableMessage, loginPageRules, searchParamRules, testTodayRules, thenRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, fetchInEffectRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
 import { recipeRules } from './verify-recipes.js'
 
@@ -668,5 +668,21 @@ describe('no derived state and no fetch in an effect', () => {
     ["const onClick = () => setFullName(first + ' ' + last)\n  void onClick", []],
   ].map(([body, expected]) => [body, addCase(component(body), 'src/domain/rooms/components/name.tsx'), expected]))('reads %s', (_, read, expected) => {
     expect(read().filter((d) => d.rule !== 'no-unused-vars').map((d) => (d.rule === 'set-state-in-effect' ? d.rule : d.message))).toEqual(expected)
+  })
+})
+
+describe('recall/no-guard-disable', () => {
+  const effect = "import { useEffect } from 'react'\nexport function A({ id }: { id: string }) {\n  %s\n  useEffect(() => { console.info(id) }, [])\n  return null\n}\n"
+  it.each([
+    ['// eslint-disable-next-line react-hooks/exhaustive-deps', guardDisableMessage('the rule react-hooks/exhaustive-deps')],
+    ['// oxlint-disable-next-line react/exhaustive-deps -- runs once', guardDisableMessage('the rule react/exhaustive-deps')],
+    ['// oxlint-disable-next-line', guardDisableMessage('all rules')],
+  ].map(([comment, expected]) => [comment, addCase(effect.replace('%s', comment), 'src/domain/rooms/components/a.tsx'), expected]))('refuses %s', (_, read, expected) => {
+    expect(messagesOf(read)).toContain(expected)
+  })
+
+  const other = addCase('// oxlint-disable-next-line typescript/no-explicit-any -- the library takes any\nexport const a = (value: any) => value\n', 'src/domain/rooms/components/b.ts')
+  it('takes a disable comment for another rule', () => {
+    expect(messagesOf(other)).toEqual([])
   })
 })

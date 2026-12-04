@@ -153,6 +153,27 @@ export const testTodayRules = [
   },
 ]
 
+// docs/frontend/client-state.md, "Effects": correct the cause of a React hooks or an anti-slop error. Do not turn the rule off.
+const guardedRules = /^(react\/(rules-of-hooks|exhaustive-deps|set-state-in-effect)|react-hooks\/|anti-slop\/)/
+export const guardDisableMessage = (rule) => `Do not turn off ${rule}. Correct the cause of the error. For react/exhaustive-deps, give the effect each value that it reads, or move the work out of the effect (docs/frontend/client-state.md, "Effects").`
+const noGuardDisableRule = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const directive = /^\s*(?:eslint|oxlint)-disable(?:-next-line|-line)?(?:\s+([^]*?))?(?:\s+--[^]*)?\s*$/.exec(comment.value)
+          if (!directive)
+            continue
+          const rules = directive[1]?.split(',').map((rule) => rule.trim()).filter(Boolean) ?? []
+          for (const rule of rules.length === 0 ? ['all rules'] : rules.filter((name) => guardedRules.test(name)))
+            context.report({ loc: comment.loc, message: guardDisableMessage(rule === 'all rules' ? rule : `the rule ${rule}`) })
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'recall' },
   rules: {
@@ -168,5 +189,6 @@ export default {
     'contract-values': selectorRule(contractRules),
     'date-strings': selectorRule(dateStringRules),
     'test-today': selectorRule(testTodayRules),
+    'no-guard-disable': noGuardDisableRule,
   },
 }

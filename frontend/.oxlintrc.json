@@ -13,6 +13,7 @@
     "react/only-export-components": ["error", { "allowConstantExport": true, "customHOCs": ["createRouterLink", "createFileRoute", "createRootRoute", "createRootRouteWithContext", "createLazyFileRoute"] }],
     "recall/import-order": "error",
     "max-lines": ["error", 1000],
+    "recall/no-guard-disable": "error",
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/no-conditional-empty-object-spread": "error",
@@ -62,6 +63,11 @@
         "import/no-default-export": "error",
         "unicorn/filename-case": ["error", { "case": "kebabCase" }]
       }
+    },
+    {
+      // TanStack Router writes the route tree with a comment that turns off each rule.
+      "files": ["src/routeTree.gen.ts"],
+      "rules": { "recall/no-guard-disable": "off" }
     },
     {
       // A .d.ts file declares the default export of a module that Vite loads, such as an SVG. TanStack Router names the route tree.
