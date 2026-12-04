@@ -6,6 +6,8 @@ using BackWave.Jobs;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.Hosting;
+using Recall.Server.Databases;
+using Recall.Server.Domain.Users;
 using Recall.Server.Resources;
 using Recall.Server.Resources.Entrypoints.Http;
 using ModelContextProtocol.Server;
@@ -206,6 +208,29 @@ public sealed class BoundaryScanner(
             .Where(route => RoutePatternFactory.Parse(route).Parameters.Any(p => IsIdName(p.Name) && p.ParameterPolicies.Count > 0))
             .Order(StringComparer.Ordinal)
             .ToArray();
+    /// <summary>
+    /// Rule 8: the request handlers that read a <c>DbSet</c> of the context before their first permission check. A
+    /// permission check is a <c>Require*</c> method of <c>Caller</c>, <c>IPermissionGuard</c>, or
+    /// <c>JournalOwnerExtensions</c> (<c>RequireJournalOwner</c>, <c>RequireJournalWriter</c>), or a method of the
+    /// assembly that calls one. A handler with no check is not in the rule.
+    /// The result names the top-level type of the handler.
+    /// </summary>
+    public string[] HandlersThatQueryBeforeTheCheck()
+    {
+        var checks = PermissionChecks();
+        return AllTypes()
+            .Where(IsRequestHandler)
+            .Where(handler => handler.Methods.Where(m => m.Name == "Handle").Any(handle =>
+            {
+                var body = BodyOf(handle).ToList();
+                var check = body.FindIndex(i => CallsAny(i, checks));
+                return check > 0 && body.Take(check).Any(ReadsADbSet);
+            }))
+            .Select(type => Outermost(type).FullName)
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+    }
 
     /// <summary>The top-level adapter types.</summary>
     public HashSet<string> AdapterNames()
@@ -319,6 +344,64 @@ public sealed class BoundaryScanner(
             ? null
             : Type.GetType($"{type.GetElementType().FullName.Replace('/', '+')}, {assemblyName}");
         return reflected is not null && typeof(IRunsAgainWhenRaced).IsAssignableFrom(reflected) ? reflected : null;
+    }
+
+    /// <summary>
+    /// The full names of the methods of the assembly that check a permission: each method whose body calls a
+    /// <c>Require*</c> method of <see cref="Caller"/> or <see cref="IPermissionGuard"/>, or another such method, to any
+    /// depth.
+    /// </summary>
+    private HashSet<string> PermissionChecks()
+    {
+        var checks = new HashSet<string>(StringComparer.Ordinal);
+        var methods = AllTypes().SelectMany(t => t.Methods).Where(m => m.HasBody && !m.IsConstructor).ToList();
+        for (var added = true; added;)
+        {
+            added = false;
+            foreach (var method in methods.Where(m => !checks.Contains(m.FullName)))
+                if (BodyOf(method).Any(i => CallsAny(i, checks)))
+                    added |= checks.Add(method.FullName);
+        }
+        return checks;
+    }
+
+    private static readonly string[] PermissionCheckTypes =
+        [typeof(Caller).FullName!, typeof(IPermissionGuard).FullName!, typeof(JournalOwnerExtensions).FullName!];
+
+    // A Require* method of Caller, IPermissionGuard, or JournalOwnerExtensions, or a method that calls one
+    private static bool CallsAny(Instruction instruction, HashSet<string> checks)
+        => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
+           && (method.Name.StartsWith("Require", StringComparison.Ordinal)
+                   && PermissionCheckTypes.Contains(method.DeclaringType.GetElementType().FullName)
+               || checks.Contains(method.GetElementMethod().FullName));
+
+    // A DbSet property of the context, or Set<T>() of any context
+    private static bool ReadsADbSet(Instruction instruction)
+        => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
+           && IsContext(method.DeclaringType)
+           && (method.Name == "Set" || method.Name.StartsWith("get_", StringComparison.Ordinal)
+               && method.ReturnType is GenericInstanceType { ElementType.FullName: "Microsoft.EntityFrameworkCore.DbSet`1" });
+
+    private static bool IsContext(TypeReference type)
+    {
+        for (var current = type.Resolve(); current is not null; current = current.BaseType?.Resolve())
+            if (current.FullName == "Microsoft.EntityFrameworkCore.DbContext")
+                return true;
+        return false;
+    }
+
+    private static bool IsRequestHandler(TypeDefinition type)
+        => type is { IsClass: true, IsAbstract: false }
+           && type.Interfaces.Any(i => i.InterfaceType.GetElementType().FullName.StartsWith("MediatR.IRequestHandler`", StringComparison.Ordinal));
+
+    /// <summary>The instructions of a method. The body of an async method is the <c>MoveNext</c> of its state machine.</summary>
+    private static Mono.Collections.Generic.Collection<Instruction> BodyOf(MethodDefinition method)
+    {
+        var machine = method.CustomAttributes
+            .FirstOrDefault(a => a.AttributeType.FullName == "System.Runtime.CompilerServices.AsyncStateMachineAttribute")
+            ?.ConstructorArguments[0].Value as TypeReference;
+        var body = machine?.Resolve()?.Methods.FirstOrDefault(m => m.Name == "MoveNext") ?? method;
+        return body.HasBody ? body.Body.Instructions : [];
     }
 
     private bool IsSharedPlumbing(TypeDefinition outer)

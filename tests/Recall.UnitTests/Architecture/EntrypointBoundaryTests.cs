@@ -105,6 +105,15 @@ public class EntrypointBoundaryTests
     }
 
     [Test]
+    public void handlers_check_the_permission_before_the_first_query()
+    {
+        // Act & Assert
+        Server.Value.HandlersThatQueryBeforeTheCheck().ShouldBeEmpty(
+            "A caller without the permission must get a 403 for any ID, not a 404 that tells it the row does not exist. " +
+            "Move the Require call of Caller, IPermissionGuard, or RequireJournalOwner above the first read of a DbSet in Handle.");
+    }
+
+    [Test]
     public void each_kind_of_server_type_is_found()
     {
         // Act
@@ -213,6 +222,18 @@ public class EntrypointBoundaryTests
     {
         // Act & Assert
         Fixtures.Value.RouteIdsWithAConstraint().ShouldBe(["/things/{id:int}/loose", "/things/{id}/parts/{partId:guid}"]);
+    }
+
+    [Test]
+    public void rule_8_finds_a_handler_that_queries_before_the_check()
+    {
+        // Act & Assert
+        Fixtures.Value.HandlersThatQueryBeforeTheCheck().ShouldBe(
+        [
+            "Recall.ArchitectureFixtures.Core.Handlers.LoadBeforeTheCheck",
+            "Recall.ArchitectureFixtures.Core.Handlers.LoadBeforeTheJournalCheck",
+            "Recall.ArchitectureFixtures.Core.Handlers.SetBeforeAGuardMethod",
+        ]);
     }
 
     [Test]
