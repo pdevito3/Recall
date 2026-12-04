@@ -182,9 +182,11 @@ export default async ({ page, step, capture, expect, login }) => {
       const read = lifeDetailsRead()
       await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Life details', exact: true }).click()
       const body = await (await read).json()
-      expect(body.proposals.map((p) => [p.kind, p.targetId, p.text, p.sourceSessionId])).toEqual([
-        ['Change', work.id, 'I work as a nurse at Acme Clinic.', sessionId],
+      // One Cleanup saves its proposals in one millisecond, and IDs of one millisecond can take either order.
+      const byKind = body.proposals.map((p) => [p.kind, p.targetId, p.text, p.sourceSessionId]).sort((a, b) => a[0].localeCompare(b[0]))
+      expect(byKind).toEqual([
         ['Add', null, 'I take the bus to work.', sessionId],
+        ['Change', work.id, 'I work as a nurse at Acme Clinic.', sessionId],
       ])
       const change = proposals.getByRole('listitem').filter({ hasText: 'I work as a nurse at Acme Clinic.' })
       await expect(change).toContainText('I work as a nurse at Mercy Hospital.')
