@@ -6,4 +6,6 @@ public enum SyncEntityType
     Person,
     Correction,
     UserSettings,
+    LifeDetail,
+    LifeDetailProposal,
 }

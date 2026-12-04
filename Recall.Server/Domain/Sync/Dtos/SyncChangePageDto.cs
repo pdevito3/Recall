@@ -1,6 +1,7 @@
 namespace Recall.Server.Domain.Sync.Dtos;
 
 using Corrections.Dtos;
+using LifeDetails.Dtos;
 using People.Dtos;
 using Sessions.Dtos;
 using UserSettings.Dtos;
@@ -22,5 +23,12 @@ public sealed record SyncChangePageDto
     public IReadOnlyList<PersonDto> People { get; init; } = [];
     public IReadOnlyList<CorrectionDto> Corrections { get; init; } = [];
     public UserSettingDto? Settings { get; init; }
+    public IReadOnlyList<LifeDetailDto> LifeDetails { get; init; } = [];
+
+    /// <summary>
+    /// Each open proposal that changed. A change to the words of a target changes only its Life detail, so read the words of the
+    /// target from the synced Life details and not from <c>targetText</c>.
+    /// </summary>
+    public IReadOnlyList<LifeDetailProposalDto> LifeDetailProposals { get; init; } = [];
     public IReadOnlyList<SyncTombstoneDto> Tombstones { get; init; } = [];
 }

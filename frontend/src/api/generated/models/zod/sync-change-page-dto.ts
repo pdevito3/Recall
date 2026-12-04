@@ -5,6 +5,8 @@
 
 import * as z from 'zod'
 import { correctionDtoSchema } from './correction-dto'
+import { lifeDetailDtoSchema } from './life-detail-dto'
+import { lifeDetailProposalDtoSchema } from './life-detail-proposal-dto'
 import { personDtoSchema } from './person-dto'
 import { syncSessionDtoSchema } from './sync-session-dto'
 import { syncTombstoneDtoSchema } from './sync-tombstone-dto'
@@ -17,5 +19,7 @@ export const syncChangePageDtoSchema = z.object({
   people: z.array(personDtoSchema),
   corrections: z.array(correctionDtoSchema),
   settings: z.union([z.null(), userSettingDtoSchema.strict()]).optional(),
+  lifeDetails: z.array(lifeDetailDtoSchema),
+  lifeDetailProposals: z.array(lifeDetailProposalDtoSchema).describe('Each open proposal that changed. A change to the words of a target changes only its Life detail, so read the words of the\ntarget from the synced Life details and not from `targetText`.'),
   tombstones: z.array(syncTombstoneDtoSchema),
 }).describe('Each changed row of one page, in its newest state.')

@@ -6,7 +6,7 @@
 import * as z from 'zod'
 
 export const syncTombstoneDtoSchema = z.object({
-  entityType: z.enum(['Session', 'Person', 'Correction', 'UserSettings']),
+  entityType: z.enum(['Session', 'Person', 'Correction', 'UserSettings', 'LifeDetail', 'LifeDetailProposal']),
   id: z.string(),
   clientSessionId: z.string().nullish(),
 }).describe('A row that is gone. A device removes its copy, and any local Session with this client session ID.')

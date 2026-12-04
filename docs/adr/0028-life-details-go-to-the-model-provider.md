@@ -19,4 +19,4 @@ A model reads a Session with no context about the life of the person. It does no
 ## Consequences
 
 - Each Cleanup and Summary call is longer by the size of the Life details. LD-3 limits a User to 100 Life details.
-- The `OnDevice` Cleanup engine of iOS cannot read Life details until the Sync feed carries them (LD-20).
+- The `OnDevice` Cleanup engine of iOS cannot read Life details until the iOS client reads them from the Sync feed (LD-22).

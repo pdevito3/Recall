@@ -5,6 +5,8 @@ using Corrections.Mappings;
 using Databases;
 using Dtos;
 using Exceptions;
+using LifeDetails;
+using LifeDetails.Mappings;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using People;
@@ -62,6 +64,16 @@ public static class GetSyncChangePage
                     ? (await RowsAsync(dbContext.UserSettings, SyncEntityType.UserSettings, "sync.settings", after, last, cancellationToken))
                         .Select(s => s.ToUserSettingDto()).FirstOrDefault()
                     : null,
+                LifeDetails = live.Contains(SyncEntityType.LifeDetail)
+                    ? (await RowsAsync(dbContext.LifeDetails, SyncEntityType.LifeDetail, "sync.life_details", after, last, cancellationToken))
+                        .Select(d => d.ToLifeDetailDto()).ToList()
+                    : [],
+                LifeDetailProposals = live.Contains(SyncEntityType.LifeDetailProposal)
+                    ? await LifeDetailReads.ProposalDtosAsync(dbContext,
+                        await RowsAsync(dbContext.LifeDetailProposals, SyncEntityType.LifeDetailProposal, "sync.life_detail_proposals", after, last,
+                            cancellationToken),
+                        cancellationToken)
+                    : [],
                 Tombstones = page.Where(c => c.IsTombstone)
                     .Select(c => new SyncTombstoneDto { EntityType = c.EntityType.ToString(), Id = c.EntityId, ClientSessionId = c.ClientSessionId })
                     .ToList(),

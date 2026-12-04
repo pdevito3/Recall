@@ -163,7 +163,7 @@ public class JournalTriggerTests : TestBase
     }
 
     private static readonly Type[] JournalTablesOutsideTheFeed =
-        [typeof(SyncChange), typeof(Recording), typeof(Summary), typeof(ImportBatch), typeof(ImportEntry), typeof(ImportDay), typeof(LifeDetail), typeof(LifeDetailProposal)];
+        [typeof(SyncChange), typeof(Recording), typeof(Summary), typeof(ImportBatch), typeof(ImportEntry), typeof(ImportDay)];
 
     [Test]
     [Property("Rule", "IMP-2")]

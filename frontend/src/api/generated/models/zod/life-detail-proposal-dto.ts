@@ -9,7 +9,7 @@ export const lifeDetailProposalDtoSchema = z.object({
   id: z.string(),
   kind: z.enum(['Add', 'Change', 'Remove']),
   targetId: z.string().nullish().describe('The Life detail that a `Change` or a `Remove` is about. Null for an `Add`.'),
-  targetText: z.string().nullish().describe('The words of the target now, so the page shows what the proposal changes. Null for an `Add`.'),
+  targetText: z.string().nullish().describe('The words of the target as of the read, so the page shows what the proposal changes. A Sync client reads the target from its synced Life details. Null for an `Add`.'),
   text: z.string().nullish().describe('The proposed words of an `Add` or a `Change`. Null for a `Remove`.'),
   sourceSessionId: z.string().nullish().describe('The Session that the Cleanup read. Null for an update on the Life details page.'),
   sourceJournalingDay: z.iso.date().nullish().describe('The Journaling day of the source Session.'),

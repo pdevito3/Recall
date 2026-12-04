@@ -10704,7 +10704,7 @@
               "null",
               "string"
             ],
-            "description": "The words of the target now, so the page shows what the proposal changes. Null for an `Add`."
+            "description": "The words of the target as of the read, so the page shows what the proposal changes. A Sync client reads the target from its synced Life details. Null for an `Add`."
           },
           "text": {
             "type": [
@@ -12575,6 +12575,8 @@
           "sessions",
           "people",
           "corrections",
+          "lifeDetails",
+          "lifeDetailProposals",
           "tombstones"
         ],
         "type": "object",
@@ -12615,6 +12617,19 @@
                 "$ref": "#/components/schemas/UserSettingDto"
               }
             ]
+          },
+          "lifeDetails": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LifeDetailDto"
+            }
+          },
+          "lifeDetailProposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LifeDetailProposalDto"
+            },
+            "description": "Each open proposal that changed. A change to the words of a target changes only its Life detail, so read the words of the\ntarget from the synced Life details and not from `targetText`."
           },
           "tombstones": {
             "type": "array",
@@ -12831,7 +12846,9 @@
               "Session",
               "Person",
               "Correction",
-              "UserSettings"
+              "UserSettings",
+              "LifeDetail",
+              "LifeDetailProposal"
             ],
             "type": "string"
           },

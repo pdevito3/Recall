@@ -7,7 +7,9 @@ export const syncTombstoneDtoEntityTypeEnum = {
     Session: "Session",
     Person: "Person",
     Correction: "Correction",
-    UserSettings: "UserSettings"
+    UserSettings: "UserSettings",
+    LifeDetail: "LifeDetail",
+    LifeDetailProposal: "LifeDetailProposal"
 } as const;
 
 export type SyncTombstoneDtoEntityTypeEnumKey = (typeof syncTombstoneDtoEntityTypeEnum)[keyof typeof syncTombstoneDtoEntityTypeEnum];
