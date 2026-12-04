@@ -31,6 +31,9 @@
         { "name": "react-aria-components", "importNames": ["Link"], "message": "Use Link from @/components/ui/link. It takes typed `to` and `params`. The href of a React Aria Link is a string that TypeScript does not check." },
         { "name": "@animate-ui/react/primitives/react-aria", "importNames": ["Link"], "message": "Use Link from @/components/ui/link. It takes typed `to` and `params`. The href of a React Aria Link is a string that TypeScript does not check." },
         { "name": "@tanstack/react-router", "importNames": ["Link"], "message": "Use Link from @/components/ui/link. It has the React Aria focus and press behavior." }
+      ],
+      "patterns": [
+        { "group": ["formik", "formik/*", "react-final-form", "final-form", "@tanstack/react-form", "@tanstack/react-form/*", "@conform-to/*", "react-form"], "message": "Build a form with react-hook-form and the zodResolver of its schema (docs/frontend.md, section \"Forms\")." }
       ]
     }]
   },
@@ -116,6 +119,18 @@
     {
       "files": ["src/**/*.test.ts", "src/**/*.test.tsx"],
       "rules": { "server-state/no-remove-queries": "off" }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "recall/contract-values": "error" }
+    },
+    {
+      "files": ["src/lib/api-contract.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
+      "rules": { "recall/contract-values": "off" }
+    },
+    {
+      "files": ["src/routes/**/*.ts", "src/routes/**/*.tsx"],
+      "rules": { "recall/search-params": "error" }
     },
     {
       "files": ["src/**/*.keys.ts"],

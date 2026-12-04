@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
-import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, loginPageRules, thenRules, wayOutRules } from './recall.js'
+import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, loginPageRules, searchParamRules, thenRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
 import { recipeRules } from './verify-recipes.js'
 
@@ -601,5 +601,34 @@ describe('server-state/no-remove-queries', () => {
     ['src/domain/people/apis/delete-person.test.ts', []],
   ].map(([path, expected]) => [path, addCase(code, path), expected]))('reads a removeQueries in %s', (_, read, expected) => {
     expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('search params, links, and form limits from the contract', () => {
+  const search = "import { z } from 'zod'\nexport const listSearchSchema = z.object({ page: pageSchema.catch(undefined), search: z.string().max(searchMaxLength).optional()%s })\n"
+  it.each([
+    ['', 'src/routes/rooms/index.tsx', [searchParamRules[0].message]],
+    ['.catch(undefined)', 'src/routes/rooms/index.tsx', []],
+    ['', 'src/domain/rooms/components/a.tsx', []],
+  ].map(([end, path, expected]) => [end, path, addCase(search.replace('%s', end), path), expected]))('reads a search param that ends in %j in %s', (_, __, read, expected) => {
+    expect(messagesOf(read).filter((m) => m !== contractRules[1].message)).toEqual(expected)
+  })
+
+  it.each([
+    ['export const A = ({ id }) => <Link to={`/rooms/${id}`}>Room</Link>', [contractRules[0].message]],
+    ['export const A = ({ id }) => <Link to="/rooms/$id" params={{ id }}>Room</Link>', []],
+    ["import { z } from 'zod'\nexport const name = z.string().max(100)", [contractRules[1].message]],
+    ["import { z } from 'zod'\nexport const name = z.string().min(3)", [contractRules[1].message]],
+    ["import { z } from 'zod'\nexport const name = z.string().min(1)", []],
+    ["import { z } from 'zod'\nexport const name = z.string().max(nameMaxLength)", []],
+  ].map(([code, expected]) => [code, addCase(`${code}\n`, 'src/domain/rooms/components/a.tsx'), expected]))('reads %j', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+
+  const contract = addCase("import { z } from 'zod'\nexport const name = z.string().max(100)\n", 'src/lib/api-contract.ts')
+  const formik = addCase("import { useFormik } from 'formik'\nexport const a = useFormik\n", 'src/domain/rooms/components/a.tsx')
+  it('takes a limit in api-contract.ts, and refuses a second form library', () => {
+    expect(messagesOf(contract)).toEqual([])
+    expect(formik().map((d) => d.rule)).toEqual(['no-restricted-imports'])
   })
 })
