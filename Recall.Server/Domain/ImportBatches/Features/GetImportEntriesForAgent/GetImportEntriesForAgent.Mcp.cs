@@ -10,7 +10,7 @@ using Resources.Entrypoints.Mcp;
 /// The SDK resolves <see cref="IMediator"/> from the request services, so it is not in the input schema.
 /// </summary>
 [McpServerToolType]
-public static class GetImportEntriesTool
+public static class GetImportEntriesForAgentTool
 {
     [McpServerTool(Name = "list_import_entries", ReadOnly = true, UseStructuredContent = true)]
     [ToolAccess(ToolAccessKind.JournalRead)]
@@ -21,5 +21,5 @@ public static class GetImportEntriesTool
         CancellationToken cancellationToken,
         [Description("The first date to get, as YYYY-MM-DD, included. Leave it out for no lower limit.")] DateOnly? from = null,
         [Description("The last date to get, as YYYY-MM-DD, included. Leave it out for no upper limit.")] DateOnly? to = null)
-        => mediator.Send(new GetImportEntries.AgentQuery(id, from, to), cancellationToken);
+        => mediator.Send(new GetImportEntriesForAgent.Query(id, from, to), cancellationToken);
 }

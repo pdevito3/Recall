@@ -69,7 +69,7 @@ An accept deletes the `ImportEntry` and `ImportDay` rows. The `ImportBatch` row 
 | IMP-29 | A Session read and each row of the timeline (`GET /sessions`) carry `importBatchId`, null for a Session that no import made. The Sync feed does not carry it. | `SessionMapper`, `GetSessionPage` | |
 | IMP-30 | The `recall-import` skill names exactly the MCP tools of the import: each MCP tool in the namespace of `ImportBatch`, and `list_journal_days` (`GetJournalDaysTool`), which finds an overlap with the journal. Another journal tool is not for the import, so the skill does not name it. Each word of the skill in snake case is the name of such a tool. The skill also lists exactly the Moods that Recall knows. | `frontend/src/domain/imports/recall-import.md`, `Mood.Names` | `RecallImportSkillTests.the_recall_import_skill_names_exactly_the_mcp_tools_of_the_import`, `RecallImportSkillTests.the_recall_import_skill_lists_exactly_the_moods_that_recall_knows` |
 | IMP-31 | A list of the days of a batch gives each date that has an entry, and each rejected day with no entry, in date order. Each day has the count of its entries, the count of the entries that the person rejected one by one (IMP-6), and the reject of the day. The list has the version of the batch, so the SPA can show the kept and rejected counts of an accept and send that version with it (IMP-17). It is one grouped query, and it reads no words. | `GetImportDays` | |
-| IMP-32 | A REST read of entries gives `document` for each entry: the words that the accept stores now, as a ProseMirror document. It is the edit of the person, else Raw through `MarkdownToProseMirror` (IMP-11). The review shows it and starts an edit from it, so the person sees what the journal gets. `list_import_entries` gives no `document`, because the agent sent Raw and reads Raw, so the reply stays small and no conversion runs. | `ImportEntry.RawAtAccept`, `ImportBatchMapper`, `GetImportEntries.AgentQuery` | |
+| IMP-32 | A REST read of entries gives `document` for each entry: the words that the accept stores now, as a ProseMirror document. It is the edit of the person, else Raw through `MarkdownToProseMirror` (IMP-11). The review shows it and starts an edit from it, so the person sees what the journal gets. `list_import_entries` gives no `document`, because the agent sent Raw and reads Raw, so the reply stays small and no conversion runs. | `ImportEntry.RawAtAccept`, `ImportBatchMapper`, `GetImportEntriesForAgent.Query` | |
 
 ### The rules of the import view
 
@@ -104,7 +104,8 @@ None. Each import route needs a caller with a journal (SES-15), and each write n
 | `GetImportBatches` | `GET /api/v1/import-batches` | `list_import_batches` | A journal |
 | `PutImportEntries` | `PUT /api/v1/import-batches/{id}/entries` | `put_import_entries` | Journal write |
 | `RemoveImportEntries` | `POST /api/v1/import-batches/{id}/entries/remove` | `remove_import_entries` | Journal write |
-| `GetImportEntries` | `GET /api/v1/import-batches/{id}/entries`, with optional `from` and `to` dates, both included | `list_import_entries` | A journal |
+| `GetImportEntries` | `GET /api/v1/import-batches/{id}/entries`, with optional `from` and `to` dates, both included | None | A journal |
+| `GetImportEntriesForAgent` | None | `list_import_entries`, with optional `from` and `to` dates, both included | A journal |
 | `GetImportDays` | `GET /api/v1/import-batches/{id}/days` | None | A journal |
 | `GetJournalDays` | `GET /api/v1/journal-days` | `list_journal_days` | A journal |
 | `ReviewImportEntry` | `PUT /api/v1/import-batches/{id}/entries/review`, with the Client session ID in the body | None | Journal write |
