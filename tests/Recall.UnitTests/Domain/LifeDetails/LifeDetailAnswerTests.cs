@@ -65,19 +65,27 @@ public class LifeDetailAnswerTests
     }
 
     [Test]
-    [Property("Rule", "LD-8")]
-    [Arguments("""{"cleanedMarkdown": "Clean", "synopsis": "Recap"}""")]
-    [Arguments("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": []}""")]
-    public void a_cleanup_answer_with_no_changes_completes_and_proposes_none(string answer)
+    [Property("Rule", "LD-10")]
+    public void a_cleanup_answer_with_an_empty_list_of_changes_read_the_life_details_and_proposes_none()
     {
         // Act
-        var output = CleanupOutput.Parse(answer, InPrompt);
+        var output = CleanupOutput.Parse("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": []}""", InPrompt);
 
         // Assert
         output.ShouldNotBeNull().CleanedMarkdown.ShouldBe("Clean");
-        var read = output.LifeDetails.ShouldBeOfType<LifeDetailReading.Read>();
-        read.Changes.ShouldBeEmpty();
-        read.NotAList.ShouldBe(false);
+        output.LifeDetails.ShouldBeOfType<LifeDetailReading.Read>().Changes.ShouldBeEmpty();
+    }
+
+    [Test]
+    [Property("Rule", "LD-8")]
+    public void a_cleanup_answer_with_no_changes_completes_and_did_not_read_the_life_details()
+    {
+        // Act
+        var output = CleanupOutput.Parse("""{"cleanedMarkdown": "Clean", "synopsis": "Recap"}""", InPrompt);
+
+        // Assert
+        output.ShouldNotBeNull().CleanedMarkdown.ShouldBe("Clean");
+        output.LifeDetails.ShouldBe(new LifeDetailReading.NotRead(NotAList: false));
     }
 
     [Test]
@@ -86,16 +94,14 @@ public class LifeDetailAnswerTests
     [Arguments("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": {"change": "add", "text": "I have a dog."}}""")]
     [Arguments("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": "add I have a dog"}""")]
     [Arguments("""{"cleanedMarkdown": "Clean", "synopsis": "Recap", "lifeDetailChanges": 3}""")]
-    public void a_cleanup_answer_with_changes_that_are_not_a_list_completes_proposes_none_and_says_so(string answer)
+    public void a_cleanup_answer_with_changes_that_are_not_a_list_completes_did_not_read_the_life_details_and_says_so(string answer)
     {
         // Act
         var output = CleanupOutput.Parse(answer, InPrompt);
 
         // Assert
         output.ShouldNotBeNull().CleanedMarkdown.ShouldBe("Clean");
-        var read = output.LifeDetails.ShouldBeOfType<LifeDetailReading.Read>();
-        read.Changes.ShouldBeEmpty();
-        read.NotAList.ShouldBe(true);
+        output.LifeDetails.ShouldBe(new LifeDetailReading.NotRead(NotAList: true));
     }
 
     [Test]

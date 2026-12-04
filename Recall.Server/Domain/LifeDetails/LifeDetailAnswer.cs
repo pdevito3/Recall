@@ -29,14 +29,14 @@ public static class LifeDetailAnswer
     }
 
     /// <summary>
-    /// The proposals are an extra of a Cleanup, so an answer with no list of changes still completes it with no proposals (LD-8).
-    /// A value that is there but is not a list sets NotAList, so that the Server can log it.
+    /// The proposals are an extra of a Cleanup, so an answer with no list of changes still completes it, as a Cleanup that did
+    /// not read the Life details (LD-8, LD-10).
     /// </summary>
-    public static LifeDetailReading.Read CleanupReadingOf(JsonElement changes, IReadOnlyList<string> detailIdsInPrompt) => changes.ValueKind switch
+    public static LifeDetailReading CleanupReadingOf(JsonElement changes, IReadOnlyList<string> detailIdsInPrompt) => changes.ValueKind switch
     {
-        JsonValueKind.Array => new(ChangesOf(changes, detailIdsInPrompt)),
-        JsonValueKind.Undefined => new([]),
-        _ => new([], NotAList: true),
+        JsonValueKind.Array => new LifeDetailReading.Read(ChangesOf(changes, detailIdsInPrompt)),
+        JsonValueKind.Undefined => new LifeDetailReading.NotRead(),
+        _ => new LifeDetailReading.NotRead(NotAList: true),
     };
 
     private static List<ProposedChange> ChangesOf(JsonElement list, IReadOnlyList<string> detailIdsInPrompt)

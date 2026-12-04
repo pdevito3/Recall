@@ -68,7 +68,7 @@ public sealed class CleanupJob(
             }
 
             var output = reply is ProviderReply<string>.Answered answered ? CleanupOutput.Parse(answered.Value, work.LifeDetailIds) : null;
-            if (output?.LifeDetails is LifeDetailReading.Read { NotAList: true })
+            if (output?.LifeDetails is LifeDetailReading.NotRead { NotAList: true })
                 _logger.Here().Warning("Cleanup {CleanupRunId} of session {SessionId}: attempt {Attempt}, the Life detail changes of the answer are not a list, so the Cleanup proposes none", runId, sessionId, context.Attempt);
 
             step = reply switch

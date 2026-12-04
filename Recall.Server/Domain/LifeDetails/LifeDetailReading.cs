@@ -5,12 +5,12 @@ public abstract record LifeDetailReading
 {
     private LifeDetailReading() { }
 
-    /// <summary>A Cleanup on a device. It never read the Life details, so it keeps the open proposals of its Session.</summary>
-    public sealed record NotRead : LifeDetailReading;
-
     /// <summary>
-    /// A Cleanup that read the Life details. Its changes replace the open proposals of its Session (LD-10). NotAList is true
-    /// when the answer held a value of "lifeDetailChanges" that is not a list, which gives no changes (LD-8).
+    /// A Cleanup on a device, or an answer with no list of changes. It keeps the open proposals of its Session (LD-10).
+    /// NotAList is true when the answer held a value of "lifeDetailChanges" that is not a list, so that the Server can log it.
     /// </summary>
-    public sealed record Read(IReadOnlyList<ProposedChange> Changes, bool NotAList = false) : LifeDetailReading;
+    public sealed record NotRead(bool NotAList = false) : LifeDetailReading;
+
+    /// <summary>An answer with a list of changes. They replace the open proposals of its Session (LD-10).</summary>
+    public sealed record Read(IReadOnlyList<ProposedChange> Changes) : LifeDetailReading;
 }

@@ -58,9 +58,11 @@ public class LifeDetailCleanupTests : TestBase
 
     [Test]
     [Property("Rule", "LD-8")]
-    [Arguments("""{"cleanedMarkdown": "The new words.", "synopsis": "A day."}""", false)]
-    [Arguments("""{"cleanedMarkdown": "The new words.", "synopsis": "A day.", "lifeDetailChanges": {"change": "add", "text": "I sold my car."}}""", true)]
-    public async Task a_cleanup_answer_with_no_list_of_changes_completes_the_cleanup_with_no_proposals(string answer, bool logsAWarning)
+    [Property("Rule", "LD-10")]
+    [Arguments("""{"cleanedMarkdown": "The new words.", "synopsis": "A day."}""", true, false)]
+    [Arguments("""{"cleanedMarkdown": "The new words.", "synopsis": "A day.", "lifeDetailChanges": {"change": "add", "text": "I sold my car."}}""", true, true)]
+    [Arguments("""{"cleanedMarkdown": "The new words.", "synopsis": "A day.", "lifeDetailChanges": []}""", false, false)]
+    public async Task a_cleanup_answer_completes_and_only_a_list_of_changes_replaces_the_open_proposals_of_its_session(string answer, bool keepsTheProposal, bool logsAWarning)
     {
         // Arrange
         var logs = TestingWebApplicationFactory.Instance.CapturedLogs;
@@ -68,7 +70,7 @@ public class LifeDetailCleanupTests : TestBase
         var started = await scenario.SessionWithRunningCleanupAsync(Words);
         scenario.Fake.Behavior.Reply = LifeDetailScenario.CleanupReplyWith(Words, new { change = "add", text = "I work at Acme." });
         await scenario.RunJobAsync(started.Id);
-        (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldHaveSingleItem();
+        var earlier = (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldHaveSingleItem();
         var again = await FactoryClient.PostAsync(ApiRoutes.Sessions.Cleanup(started.Id), null);
         again.StatusCode.ShouldBe(HttpStatusCode.Accepted, await again.Content.ReadAsStringAsync());
         scenario.Fake.Behavior.Reply = answer;
@@ -78,7 +80,8 @@ public class LifeDetailCleanupTests : TestBase
 
         // Assert
         (await scenario.ReadAsync(started.Id)).CleanedText.ShouldContain("The new words.");
-        (await FactoryClient.LifeDetailsAsync()).Proposals.ShouldBeEmpty();
+        var proposals = (await FactoryClient.LifeDetailsAsync()).Proposals;
+        proposals.Select(p => p.Id).ShouldBe(keepsTheProposal ? [earlier.Id] : []);
         var warnings = logs.Holding(started.Id).Where(e => e.Level == LogEventLevel.Warning).ToList();
         warnings.Count.ShouldBe(logsAWarning ? 1 : 0);
         logs.Holding("I sold my car").ShouldBeEmpty();
