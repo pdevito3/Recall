@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.HttpOverrides;
 using Recall.Server;
 using Recall.Server.Databases;
 using Recall.Server.Databases.Sqlite;
@@ -58,10 +57,7 @@ try
     var app = builder.Build();
     OwnerOnlyFiles.TightenAtStartup(app.Configuration);
 
-    var forwardedHeaders = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto };
-    forwardedHeaders.KnownIPNetworks.Clear();
-    forwardedHeaders.KnownProxies.Clear();
-    app.UseForwardedHeaders(forwardedHeaders);
+    app.UseForwardedHeaders(HostExtensions.ForwardedHeaderOptions());
 
     app.UseSerilogRequestLogging(options =>
     {

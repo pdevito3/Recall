@@ -641,6 +641,24 @@ public class AuthRefusalTests
     }
 
     [Test]
+    public async Task the_token_endpoint_has_no_password_grant()
+    {
+        // Arrange
+        var person = await PasswordPeople.AddAsync(AuthHosts.Password);
+        using var browser = new AuthBrowser(AuthHosts.Password);
+
+        // Act
+        var refused = await browser.PostFormAsync("/auth/token",
+            [("grant_type", "password"), ("username", person.LoginName), ("password", person.Password)]);
+
+        // Assert
+        (await AuthBrowser.ErrorOf(refused)).ShouldBe("invalid_request",
+            "A native app signs in on the Server page with a code and PKCE, so /auth/token takes no password (ADR 0024). "
+            + "Keep only the authorization_code and refresh_token grants in AuthEndpoints.TokenAsync.");
+        (await refused.Content.ReadAsStringAsync()).ShouldNotContain("access_token");
+    }
+
+    [Test]
     public async Task a_refresh_with_no_token_is_invalid_request()
     {
         // Arrange

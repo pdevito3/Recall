@@ -2,6 +2,7 @@ namespace Recall.Server.Resources.Extensions;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Domain.ModelProviders;
 using Entrypoints.Http;
 using Entrypoints.Http.OpenApi;
@@ -224,6 +225,19 @@ public static class HostExtensions
         builder.Services.PostConfigure<HealthCheckServiceOptions>(CallerCancellationHealthCheck.WrapEachCheck);
 
         return builder;
+    }
+
+    /// <summary>
+    /// The proxy headers that the Server reads: only the scheme. Behind a proxy each client has the address of the proxy,
+    /// and a client can write X-Forwarded-For, so the limits of login starts and password tries read the address of the
+    /// connection (ADR 0024).
+    /// </summary>
+    public static ForwardedHeadersOptions ForwardedHeaderOptions()
+    {
+        var options = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto };
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        return options;
     }
 
     /// <summary>
