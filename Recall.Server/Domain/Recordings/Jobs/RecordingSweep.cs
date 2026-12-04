@@ -68,7 +68,7 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
             tally.Failed++;
             using var trace = Telemetry.TraceRoot([], "recordings.sweep.step_failed");
             Telemetry.RecordError(trace.Activity, exception);
-            _logger.Here().Warning(exception, "Could not sweep the audio of {FolderOwnerId}, because of {FaultType}. A later sweep tries again", folderOwnerId, exception.GetType().Name);
+            _logger.Here().Warning("Could not sweep the audio of {FolderOwnerId}, because of {FaultType}. A later sweep tries again", folderOwnerId, exception.GetType().Name);
         }
     }
 
@@ -174,7 +174,7 @@ public sealed class RecordingSweep(IServiceScopeFactory scopeFactory, FileStore 
             {
                 tally.Failed++;
                 Telemetry.RecordError(trace.Activity, exception);
-                _logger.Here().Warning(exception, "Could not end the quiet upload of recording {RecordingId}, because of {FaultType}. A later sweep tries again", id, exception.GetType().Name);
+                _logger.Here().Warning("Could not end the quiet upload of recording {RecordingId}, because of {FaultType}. A later sweep tries again", id, exception.GetType().Name);
             }
         }
     }
