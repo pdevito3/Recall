@@ -60,7 +60,7 @@ public static class AcceptLifeDetailProposal
             }, cancellationToken);
 
             Activity.Current?.SetTag("app.life_detail_id", acceptance.Detail.Id);
-            Activity.Current?.SetTag("app.life_detail_proposal.kind", acceptance.GetType().Name);
+            Activity.Current?.SetTag("app.life_detail_proposal.kind", found.Kind.ToString());
             _logger.Here().Information("Accepted life detail proposal {LifeDetailProposalId}: {Acceptance} life detail {LifeDetailId}", request.Id, acceptance.GetType().Name, acceptance.Detail.Id);
         }
     }

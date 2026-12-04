@@ -224,6 +224,33 @@ public class LifeDetailApiTests : TestBase
     }
 
     [Test]
+    [Property("Rule", "LD-11")]
+    public async Task an_accept_records_the_kind_of_its_proposal_on_its_span()
+    {
+        // Arrange
+        var (_, member) = await JournalScenario.AddPeopleAsync();
+        FactoryClient.SignInAsAppUser(member.Identifier);
+        var work = await FactoryClient.AddLifeDetailAsync("I work at Mercy.");
+        var home = await FactoryClient.AddLifeDetailAsync("I live in Ohio.");
+        LifeDetailProposal Of(ProposedChange change) => LifeDetailProposal.Create(member.TenantId, member.Id, change, null);
+        var add = Of(new ProposedChange.Add(LifeDetailText.Of("I run on Sundays.", "text")));
+        var change = Of(new ProposedChange.Change(work.Id, LifeDetailText.Of("I work at Acme.", "text")));
+        var remove = Of(new ProposedChange.Remove(home.Id));
+        await InsertAsync(add, change, remove);
+
+        // Act
+        foreach (var proposal in new[] { add, change, remove })
+            (await FactoryClient.AcceptAsync(proposal.Id)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        // Assert
+        string? KindOn(LifeDetailProposal proposal) => AllExportedSpans()
+            .Where(s => s.GetTagItem("app.life_detail_proposal_id") as string == proposal.Id)
+            .Select(s => s.GetTagItem("app.life_detail_proposal.kind") as string)
+            .FirstOrDefault(kind => kind is not null);
+        (KindOn(add), KindOn(change), KindOn(remove)).ShouldBe(("Add", "Change", "Remove"));
+    }
+
+    [Test]
     [Property("Rule", "LD-13")]
     public async Task the_user_edits_the_words_of_a_proposal_in_the_accept_and_a_remove_has_none_to_edit()
     {
