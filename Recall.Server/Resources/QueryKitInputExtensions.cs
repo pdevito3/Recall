@@ -1,6 +1,7 @@
 namespace Recall.Server.Resources;
 
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Databases;
 using Domain;
@@ -41,6 +42,8 @@ public static class QueryKitInputExtensions
     private static readonly System.Reflection.PropertyInfo UserPermissionsMember =
         typeof(Domain.Users.Dtos.UserDto).GetProperty(nameof(Domain.Users.Dtos.UserDto.Permissions))!;
 
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "The one parse of a filter, before the checks of the filter.")]
     public static IQueryable<T> ApplyFilters<T>(this IQueryable<T> query, string filters, IQueryKitConfiguration config)
         where T : class
         => Apply<T, IQueryable<T>>(FiltersParameter, () =>
@@ -54,6 +57,8 @@ public static class QueryKitInputExtensions
             return query.Where(predicate);
         });
 
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "The one parse of a sort order, with the checks of the sort order.")]
     public static IOrderedQueryable<T> ApplySortOrder<T>(this IQueryable<T> query, string sortOrder, IQueryKitConfiguration config)
         => Apply<T, IOrderedQueryable<T>>(SortOrderParameter, () =>
         {
