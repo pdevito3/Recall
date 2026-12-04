@@ -33,6 +33,12 @@ const STATE_TEXT: Record<LoginSettingsDtoPasswordLoginEnumKey, { badge: string; 
   },
 }
 
+// The 409 of IDP-13 says what to do.
+function refusalText(error: Error) {
+  if (isStaleVersionError(error)) return 'Password login changed after you loaded this page. The card shows the setting now.'
+  return isProblemDetailsError(error) ? error.displayMessage : 'The change failed. Try again.'
+}
+
 export function PasswordLoginCard() {
   const settings = useLoginSettings()
   const turn = useUpdateLoginSettings()
@@ -57,11 +63,7 @@ export function PasswordLoginCard() {
   const refusal =
     turn.error &&
     !(settings.isError && isStaleVersionError(turn.error)) &&
-    (isStaleVersionError(turn.error)
-      ? 'Password login changed after you loaded this page. The card shows the setting now.'
-      : isProblemDetailsError(turn.error)
-        ? turn.error.displayMessage
-        : 'The change failed. Try again.')
+    refusalText(turn.error)
 
   const handleTurn = (to: LoginSettingsDtoPasswordLoginEnumKey) =>
     turn.mutate(

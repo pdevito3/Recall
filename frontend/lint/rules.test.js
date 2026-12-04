@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
-import { browserZoneRules, codeToWordsRules, loginPageRules, wayOutRules } from './recall.js'
+import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, loginPageRules, thenRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, generatedClientRules } from './server-state.js'
 
 const frontend = join(import.meta.dirname, '..')
@@ -488,5 +488,45 @@ describe('selectors, waits, and builders in the tests', () => {
     ["import type { UserDto as a } from '@/api/generated/users/types/user-dto'", []],
   ].map(([code, expected]) => [code, addCase(`${code}\nexport type { a }\n`, 'tests/support/builders/a-builder.ts'), expected]))('reads %s in a builder', (_, read, expected) => {
     expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('the TypeScript style of code-style.md', () => {
+  const rulesOf = (read) => read().map((d) => d.rule)
+  it.each([
+    ["export enum Mode { A = 'a' }", 'code-style', codeStyleRules[0].message],
+    ["import { forwardRef } from 'react'\nexport const a = forwardRef", 'code-style', codeStyleRules[1].message],
+    ['export const a = (p: Promise<number>) => p.then((n) => n + 1)', 'no-then', thenRules[0].message],
+    ['export interface A { a: number }\nexport type B = { a: number }', 'consistent-type-definitions'],
+    ['export const a = (b: boolean, c: boolean) => (b ? 1 : c ? 2 : 3)', 'no-nested-ternary'],
+    ["import { CalendarDate } from '@internationalized/date'\nexport const a = (d: CalendarDate) => d", 'consistent-type-imports'],
+    ['const a = 1\nexport default a', 'no-default-export'],
+  ].map(([code, rule, message]) => [code, rule, message, addCase(`${code}\n`, 'src/lib/probe.ts')]))('refuses %j with %s', (_, rule, message, read) => {
+    expect(rulesOf(read)).toEqual([rule])
+    if (message)
+      expect(messagesOf(read)).toEqual([message])
+  })
+
+  const typeofImport = addCase("export type A = typeof import('./b')\n", 'src/lib/probe.test.ts')
+  const zodCatch = addCase("import { z } from 'zod'\nexport const a = z.string().optional().catch(undefined)\n", 'src/lib/probe.ts')
+  it('takes a typeof import in a test and the catch of a zod schema', () => {
+    expect(rulesOf(typeofImport)).toEqual([])
+    expect(rulesOf(zodCatch)).toEqual([])
+  })
+
+  it.each([
+    ['src/components/UserCard.tsx', ['filename-case']],
+    ['src/components/user-card.tsx', []],
+    ['src/routes/users/$id.tsx', []],
+    ['src/routes/__root.tsx', []],
+  ].map(([path, expected]) => [path, addCase('export const a = 1\n', path), expected]))('reads the name %s', (_, read, expected) => {
+    expect(rulesOf(read)).toEqual(expected)
+  })
+
+  const barrel = addCase("export * from './a'\nexport { b } from './b'\n", 'src/domain/a/types/index.ts')
+  const types = addCase('export interface A { a: number }\n', 'src/domain/a/types/index.ts')
+  it('refuses a barrel index.ts, and takes an index.ts with types of its own', () => {
+    expect(messagesOf(barrel)).toEqual([barrelRules[0].message, barrelRules[0].message])
+    expect(rulesOf(types)).toEqual([])
   })
 })

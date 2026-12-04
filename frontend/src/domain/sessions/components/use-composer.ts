@@ -245,7 +245,8 @@ export function useComposer() {
       if (isReading) {
         if (latestSaver.current?.wordsInHold() == null) heldAtOpen.current = null
         const held = heldAtOpen.current
-        const typed = isEmpty ? held : held === null ? text : joinWords(held, text)
+        let typed = held
+        if (!isEmpty) typed = held === null ? text : joinWords(held, text)
         if (typed === null) latestSaver.current?.releaseFromOutbox()
         else latestSaver.current?.holdInOutbox(typed)
         return

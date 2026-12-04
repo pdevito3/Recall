@@ -214,7 +214,9 @@ export function CleanupCard({ session }: CleanupPartProps) {
   const stopRef = useRef<HTMLButtonElement>(null)
   const lastFocused = useRef<'run' | 'stop' | null>(null)
   useEffect(() => {
-    const target = isRunning && lastFocused.current === 'run' ? stopRef.current : !isRunning && lastFocused.current === 'stop' ? runRef.current : null
+    let target: HTMLButtonElement | null = null
+    if (isRunning && lastFocused.current === 'run') target = stopRef.current
+    else if (!isRunning && lastFocused.current === 'stop') target = runRef.current
     const focused = document.activeElement
     if (target && (focused === null || focused === document.body || focused === runRef.current)) target.focus()
   }, [isRunning])
@@ -225,18 +227,14 @@ export function CleanupCard({ session }: CleanupPartProps) {
   const isClean = session.cleanupStatus === 'Clean'
   const saysHandEdit = isClean && waiting === null && session.cleanedHasHandEdits
   const cleanedMovedInRun = isRunning && session.cleanedDraftRevision !== session.cleanupBaseCleanedRevision
-  const handEditNote = cleanedMovedInRun
-    ? 'Cleaned changed during this Cleanup. Cleaned keeps your words, and the result will wait in History.'
-    : session.cleanedHasHandEdits && waiting === null
-      ? `${saysHandEdit ? '' : 'You edited Cleaned by hand. '}${isRunning ? 'This' : 'A new'} Cleanup replaces Cleaned, and your edit stays as a Revision.`
-      : null
-  const statusText = isStop
-    ? STOPPED_TEXT
-    : isClean && waiting !== null
-      ? WAITING_TEXT
-      : saysHandEdit
-        ? HAND_EDITED_TEXT
-        : STATUS_TEXT[session.cleanupStatus]
+  let handEditNote: string | null = null
+  if (cleanedMovedInRun) handEditNote = 'Cleaned changed during this Cleanup. Cleaned keeps your words, and the result will wait in History.'
+  else if (session.cleanedHasHandEdits && waiting === null)
+    handEditNote = `${saysHandEdit ? '' : 'You edited Cleaned by hand. '}${isRunning ? 'This' : 'A new'} Cleanup replaces Cleaned, and your edit stays as a Revision.`
+  let statusText: string = STATUS_TEXT[session.cleanupStatus]
+  if (isStop) statusText = STOPPED_TEXT
+  else if (isClean && waiting !== null) statusText = WAITING_TEXT
+  else if (saysHandEdit) statusText = HAND_EDITED_TEXT
   const resultTags = waitingText.data === undefined ? null : mentionLabelsOf(waitingText.data)
   const droppedTags = resultTags
     ? [...mentionLabelsOf(session.cleanedText)].filter(([personId]) => !resultTags.has(personId)).map(([, label]) => label)

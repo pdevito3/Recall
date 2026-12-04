@@ -75,11 +75,15 @@ function CreatedToken({ created }: { created: PersonalAccessTokenCreatedDto }) {
     ? `It works until ${formatInstant(new Date(token.expiresAt), browserTimeZone(), { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`
     : 'It works until you revoke it.'
 
-  const handleCopy = () =>
-    copyToClipboard(value).then(
-      () => Notification.success('Token copied'),
-      () => Notification.error('The browser did not copy the token. Select the token, and copy it by hand.'),
-    )
+  const handleCopy = async () => {
+    try {
+      await copyToClipboard(value)
+    } catch {
+      Notification.error('The browser did not copy the token. Select the token, and copy it by hand.')
+      return
+    }
+    Notification.success('Token copied')
+  }
 
   return (
     <div className="flex flex-col gap-4">

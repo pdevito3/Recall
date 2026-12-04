@@ -34,11 +34,10 @@ export function TextFilter({
   // Extract base operator and case sensitivity from initial filter
   const initialOperator = initialFilter?.operator
   const initialIsCaseInsensitive = initialOperator?.endsWith('*') ?? false
+  const initialSymbol = initialIsCaseInsensitive ? initialOperator?.slice(0, -1) : initialOperator
   const initialBaseOperator = pickOperator(
     availableOperators,
-    initialOperator
-      ? ((initialIsCaseInsensitive ? initialOperator.slice(0, -1) : initialOperator) as OperatorType)
-      : getDefaultOperator('text')
+    initialOperator ? (initialSymbol as OperatorType) : getDefaultOperator('text')
   )
 
   const [value, setValue] = useState((initialFilter?.value as string) || '')

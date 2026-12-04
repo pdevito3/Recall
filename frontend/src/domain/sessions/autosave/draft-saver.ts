@@ -234,7 +234,10 @@ export class DraftSaver implements LockParty {
   /** A hold can have joined the entry after Done, so these words can be newer than the words at Done. */
   newestWords() {
     const { conflict } = this.snapshot
-    return this.unsettledText() ?? (conflict === null ? this.wordsOnServer : conflict === 'wordsMovedToHistory' ? this.wordsInHistory : null)
+    const unsettled = this.unsettledText()
+    if (unsettled !== null && unsettled !== undefined) return unsettled
+    if (conflict === null) return this.wordsOnServer
+    return conflict === 'wordsMovedToHistory' ? this.wordsInHistory : null
   }
 
   /** The words a page must open with: those not yet settled, or those that the Draft does not hold. */

@@ -124,6 +124,12 @@ const isProblem = (kind: CaptureKind) =>
 
 const isMicOff = (kind: CaptureKind) => kind === 'insecure' || kind === 'unsupported' || kind === 'noStore' || kind === 'denied'
 
+function micIconOf(kind: CaptureKind) {
+  if (kind === 'recording') return StopIcon
+  if (kind === 'insecure') return SquareLock01Icon
+  return isMicOff(kind) ? MicOff01Icon : Mic01Icon
+}
+
 function typeAnEntry() {
   focusEditorIn(document.querySelector<HTMLElement>('section[aria-label="Write a new entry"]'))
 }
@@ -418,6 +424,7 @@ export function MicCard() {
   const icon = hasAGap ? AlertCircleIcon : iconOf[view.kind]
   const isAtTheMic = view.kind === 'idle' || isStarting || isRecording
   const micButton = useRef<HTMLButtonElement>(null)
+  const micAction = isRecording ? capture.stop : capture.record
   const taps = capture.paragraphTapsMs
 
   return (
@@ -432,7 +439,7 @@ export function MicCard() {
         disabled={isOff || !capture.isLoaded}
         aria-disabled={view.kind === 'starting' || undefined}
         aria-label={isRecording ? 'Stop recording' : 'Record'}
-        onClick={view.kind === 'starting' ? undefined : isRecording ? capture.stop : capture.record}
+        onClick={isStarting ? undefined : micAction}
         className={cn(
           'relative grid size-24 place-items-center rounded-full shadow-lg transition-transform outline-none focus-visible:ring-4 focus-visible:ring-ring/50 active:scale-95 md:size-28',
           isRecording ? 'bg-destructive text-destructive-foreground' : 'bg-primary text-primary-foreground',
@@ -440,7 +447,7 @@ export function MicCard() {
         )}
       >
         {isRecording && <span aria-hidden className="absolute -inset-2 rounded-full bg-destructive/20 motion-safe:animate-pulse" />}
-        <HugeiconsIcon icon={isRecording ? StopIcon : view.kind === 'insecure' ? SquareLock01Icon : isOff ? MicOff01Icon : Mic01Icon} size={40} className="relative" />
+        <HugeiconsIcon icon={micIconOf(view.kind)} size={40} className="relative" />
       </button>
 
       {/* The idle card and the recording card share one room, the larger of the two, so the card does not change size under the finger.

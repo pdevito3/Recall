@@ -106,6 +106,20 @@ export const loginPageRules = [
   },
 ]
 
+// docs/frontend/code-style.md, sections "TypeScript", "React components", and "Files and imports".
+export const codeStyleRules = [
+  { selector: 'TSEnumDeclaration', message: 'Do not use an enum. Use a string union, and make a list of its options with `as const`.' },
+  {
+    selector: "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='forwardRef'], MemberExpression[property.name='forwardRef']",
+    message: 'React 19 passes ref as a prop. Take `ref` from the props, and do not use forwardRef.',
+  },
+]
+export const thenRules = [{ selector: "CallExpression[callee.property.name='then']", message: 'Do not chain .then. Write an async function and await the promise.' }]
+export const barrelRules = [{
+  selector: 'ExportAllDeclaration, ExportNamedDeclaration[source]',
+  message: 'Do not make a barrel file. Import from the file that has the code. An index.ts holds code or types of its own.',
+}]
+
 export default {
   meta: { name: 'recall' },
   rules: {
@@ -114,5 +128,8 @@ export default {
     'no-words-from-code': selectorRule(codeToWordsRules),
     'no-way-out': selectorRule(wayOutRules),
     'no-login-page': selectorRule(loginPageRules),
+    'code-style': selectorRule(codeStyleRules),
+    'no-then': selectorRule(thenRules),
+    'no-barrel': selectorRule(barrelRules),
   },
 }

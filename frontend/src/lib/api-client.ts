@@ -80,14 +80,9 @@ function handleErrorResponse(error: AxiosError): ProblemDetailsError | Error {
   // Handle non-Problem Details responses
   // Try to extract a message from common error response formats
   if (responseData && typeof responseData === 'object') {
-    const message =
-      'message' in responseData && typeof responseData.message === 'string'
-        ? responseData.message
-        : 'error' in responseData && typeof responseData.error === 'string'
-          ? responseData.error
-          : failureWords(error)
-
-    return new Error(message)
+    if ('message' in responseData && typeof responseData.message === 'string') return new Error(responseData.message)
+    if ('error' in responseData && typeof responseData.error === 'string') return new Error(responseData.error)
+    return new Error(failureWords(error))
   }
 
   return new Error(failureWords(error))
