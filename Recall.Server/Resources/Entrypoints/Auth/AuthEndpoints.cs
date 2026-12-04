@@ -36,6 +36,8 @@ public static class AuthEndpoints
 
     public sealed record LogoutAnswer([property: JsonPropertyName("provider_logout_url")] string ProviderLogoutUrl);
 
+    public sealed record TokenErrorAnswer(string Error);
+
     private const string NoProviderDetail = "The provider did not answer.";
 
     /// <summary>A web or native session of a person. A personal access token is an app session too, and it does not pass.</summary>
@@ -135,13 +137,13 @@ public static class AuthEndpoints
         var setupRequired = setupCode.IsLive && !await SetupCodeAtBoot.AnyLiveTenantAsync(scopes, cancellationToken);
         // Password login is Off and no provider is Usable, so only the claim-owner file lets anyone in (IDP-15).
         if (listed.Count == 0)
-            return Results.Json(new StatusAnswer("recall", "no_login_method", callbackUrl, AuthPages.NoLoginMethodMessage, setupRequired, answers));
+            return Results.Json(new StatusAnswer("recall", "no_login_method", callbackUrl, AuthPages.NoLoginMethodMessage, setupRequired, answers), AuthJson.Http.StatusAnswer);
 
         var allDown = states.All(state => state == LoginModeState.Unreachable);
         var message = allDown
             ? (listed.Count == 1 ? AuthPages.ProviderDown(listed[0].DisplayName) : "Sign-in is not available. Existing sessions keep working.")
             : null;
-        return Results.Json(new StatusAnswer("recall", allDown ? "degraded" : "ready", callbackUrl, message, setupRequired, answers));
+        return Results.Json(new StatusAnswer("recall", allDown ? "degraded" : "ready", callbackUrl, message, setupRequired, answers), AuthJson.Http.StatusAnswer);
     }
 
     private static async Task<IResult> LoginAsync(
@@ -218,7 +220,7 @@ public static class AuthEndpoints
             return TokenError(pair.Error!);
 
         var remaining = (tokens.AccessExpiresAt - timeProvider.GetUtcNow()).TotalSeconds;
-        return Results.Json(new TokenAnswer(tokens.AccessToken, tokens.RefreshToken, "Bearer", (int)Math.Ceiling(Math.Max(0, remaining))));
+        return Results.Json(new TokenAnswer(tokens.AccessToken, tokens.RefreshToken, "Bearer", (int)Math.Ceiling(Math.Max(0, remaining))), AuthJson.Http.TokenAnswer);
     }
 
     private static async Task<TokenOutcome> ExchangeCodeAsync(IFormCollection form, SessionStore store, ITenantIdProvider tenants, CancellationToken cancellationToken)
@@ -317,7 +319,7 @@ public static class AuthEndpoints
         }
 
         SessionCookie.MarkProviderLogoutUnfinished(http.Response, request, pending);
-        return providerLogoutUrl is null ? Results.NoContent() : Results.Json(new LogoutAnswer(providerLogoutUrl));
+        return providerLogoutUrl is null ? Results.NoContent() : Results.Json(new LogoutAnswer(providerLogoutUrl), AuthJson.Http.LogoutAnswer);
     }
 
     private static async Task<IResult> RevokeOthersAsync(HttpContext http, SessionStore store)
@@ -350,11 +352,11 @@ public static class AuthEndpoints
         var loginName = kind is SessionKindText.Web or SessionKindText.Native && modes.PasswordsAreOn
             ? await passwords.ChangeableLoginNameOfAsync(http.User.FindFirst("sub")!.Value, cancellationToken)
             : null;
-        return Results.Json(new MeAnswer(current.Identifier, current.Name, sessionId, kind, loginName));
+        return Results.Json(new MeAnswer(current.Identifier, current.Name, sessionId, kind, loginName), AuthJson.Http.MeAnswer);
     }
 
     private static IResult TokenError(string error)
-        => Results.Json(new { error }, statusCode: StatusCodes.Status400BadRequest);
+        => Results.Json(new TokenErrorAnswer(error), AuthJson.Http.TokenErrorAnswer, statusCode: StatusCodes.Status400BadRequest);
 
     private sealed record TokenOutcome(TokenPair? Pair, string? Error);
 }
