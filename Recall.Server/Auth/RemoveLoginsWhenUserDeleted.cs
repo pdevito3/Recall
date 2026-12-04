@@ -19,10 +19,7 @@ public sealed class RemoveLoginsWhenUserDeleted : IDomainEventHandler<UserDelete
             .TagWithOperationCallSite("auth.user_deleted.password")
             .Where(p => p.UserId == userId)
             .ToListAsync(cancellationToken));
-        dbContext.Set<AuthSession>().RemoveRange(await dbContext.Set<AuthSession>()
-            .TagWithOperationCallSite("auth.user_deleted.sessions")
-            .Where(s => s.UserId == userId)
-            .ToListAsync(cancellationToken));
+        await SessionStore.RemoveSessionsOfUserInSaveAsync(dbContext, userId, cancellationToken);
         dbContext.Set<AppCode>().RemoveRange(await dbContext.Set<AppCode>()
             .TagWithOperationCallSite("auth.user_deleted.app_codes")
             .Where(c => c.UserId == userId)
