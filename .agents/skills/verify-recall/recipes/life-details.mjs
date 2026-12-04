@@ -25,6 +25,7 @@ async function startFake(key) {
       const control = (behavior) => fetch(`${url}/control`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(behavior) })
       return { url, control, stop: () => child.kill('SIGTERM') }
     }
+    // oxlint-disable-next-line verify-recipes/recipe-rules -- the fake provider is a child process with no ready event, so the loop asks it again after a short pause
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
   child.kill('SIGTERM')
@@ -72,6 +73,7 @@ export default async ({ page, step, capture, expect, login }) => {
       await card.getByRole('button', { name: 'Test connection' }).click()
       await expect(card.getByRole('status').filter({ hasText: 'Connected.' })).toBeVisible()
       await card.getByRole('button', { name: /Model of / }).click()
+      // oxlint-disable-next-line verify-recipes/recipe-rules -- any model of the fake works, and the step checks only that the pick saves
       await page.getByRole('option').first().click()
       await card.getByRole('button', { name: 'Make active' }).click()
       await expect(card.getByText('Active', { exact: true })).toBeVisible()

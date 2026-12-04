@@ -33,6 +33,7 @@ export default async ({ page, context, step, capture, expect, login, logout }) =
   await step('a second person signs in: the Server refuses, because signup is closed', async () => {
     await page.goto('/', { waitUntil: 'commit' })
     const refused = page.waitForResponse((r) => new URL(r.url()).pathname === '/auth/oidc/callback')
+    // oxlint-disable-next-line verify-recipes/recipe-rules -- the user list of the ZeroFactor login page is not app code, and data-testid is its only handle
     await page.locator('[data-testid="user-user@example.com"]').click({ timeout: 30_000 })
     expect((await refused).status()).toBe(403)
     await expect(page.getByRole('heading', { name: 'This server does not accept new people' })).toBeVisible()

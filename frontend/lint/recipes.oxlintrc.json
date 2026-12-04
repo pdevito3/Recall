@@ -1,0 +1,7 @@
+{
+  "$schema": "../node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": ["./verify-recipes.js"],
+  "categories": { "correctness": "off" },
+  "options": { "reportUnusedDisableDirectives": "warn" },
+  "rules": { "verify-recipes/recipe-rules": "error" }
+}

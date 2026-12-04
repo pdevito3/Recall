@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
 import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, loginPageRules, thenRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, generatedClientRules, permissionCheckRules } from './server-state.js'
+import { recipeRules } from './verify-recipes.js'
 
 const frontend = join(import.meta.dirname, '..')
 
@@ -20,6 +21,7 @@ const messagesOf = (read) => read().map((diagnostic) => diagnostic.message)
 
 // Oxlint reads options only from the root config, so the root of the run holds them.
 const appConfig = JSON.parse(readFileSync(join(frontend, '.oxlintrc.json'), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
+const recipesConfig = JSON.parse(readFileSync(join(frontend, 'lint/recipes.oxlintrc.json'), 'utf8'))
 const serverStateConfig = (path) => ({
   categories: { correctness: 'off' },
   jsPlugins: ['./lint/server-state.js'],
@@ -39,6 +41,8 @@ beforeAll(() => {
     symlinkSync(join(frontend, 'lint'), join(folder, 'lint'))
     if (config === 'app')
       writeFileSync(join(folder, '.oxlintrc.json'), JSON.stringify({ ...appConfig, options: undefined }))
+    else if (config === 'recipes')
+      writeFileSync(join(folder, '.oxlintrc.json'), JSON.stringify({ ...recipesConfig, jsPlugins: ['./lint/verify-recipes.js'], options: undefined }))
     else
       writeFileSync(join(folder, '.oxlintrc.json'), JSON.stringify(serverStateConfig(path)))
   })
@@ -544,5 +548,32 @@ describe('server-state/no-permission-check', () => {
   const membership = addCase("export const a = (user) => user.permissions.includes('read_users')\n", 'src/domain/membership/apis/get-membership.ts')
   it('takes the membership hooks, the one place on the allow list', () => {
     expect(messagesOf(membership)).toEqual([])
+  })
+})
+
+describe('the rules of a verify recipe', () => {
+  const [fixedWait, lateWait, fullPage, byPlace, byClass, testId, userName, machineDay, machineZone] = recipeRules.map((rule) => rule.message)
+  it.each([
+    ['await page.waitForTimeout(500)', [fixedWait]],
+    ['await new Promise((resolve) => setTimeout(resolve, 100))', [fixedWait]],
+    ['await page.click(); await page.waitForResponse((r) => r.ok())', [lateWait]],
+    ['const answer = page.waitForResponse((r) => r.ok()); await page.click(); await answer', []],
+    ['await page.screenshot({ path: name, fullPage: true })', [fullPage]],
+    ["await page.locator('tbody tr').first().click()", [byPlace]],
+    ["await page.getByRole('option').nth(2).click()", [byPlace]],
+    ["await page.getByRole('row').filter({ hasText: id }).click()", []],
+    ["await page.locator('.font-mono').click()", [byClass]],
+    ["await page.locator('xpath=ancestor::label').click()", [byClass]],
+    ['await page.locator(\'[data-slot="card"]\').click()', []],
+    ['await page.locator(\'[data-testid="user-a"]\').click()', [testId]],
+    ["await page.getByTestId('mic-status').click()", [testId]],
+    ["await expect(page.getByText('Admin User')).toBeVisible()", [userName]],
+    ['const today = new Date().toISOString().slice(0, 10)', [machineDay]],
+    ['const day = new Date().getDate()', [machineDay]],
+    ['const startedAt = new Date().toISOString()', []],
+    ['const shown = when.toLocaleDateString()', [machineZone]],
+    ["const shown = when.toLocaleDateString('en-US', { timeZone: zone })", []],
+  ].map(([code, expected]) => [code, addCase(`export default async ({ page, expect, id, name, when, zone }) => { ${code}; return [expect, id, name, when, zone] }\n`, '.agents/skills/verify-recall/recipes/a.mjs', 'recipes'), expected]))('reads %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
   })
 })
