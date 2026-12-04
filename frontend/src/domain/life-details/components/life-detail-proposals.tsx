@@ -103,8 +103,12 @@ function ProposalWords({ proposal }: { proposal: LifeDetailProposalDto }) {
   if (proposal.kind === 'Change') {
     return (
       <>
-        <span dir="auto" className="text-sm text-muted-foreground whitespace-pre-line wrap-anywhere">Now: {proposal.targetText}</span>
-        <span dir="auto" className="whitespace-pre-line wrap-anywhere">New: {proposal.text}</span>
+        <span className="text-sm text-muted-foreground whitespace-pre-line wrap-anywhere">
+          Now: <span dir="auto">{proposal.targetText}</span>
+        </span>
+        <span className="whitespace-pre-line wrap-anywhere">
+          New: <span dir="auto">{proposal.text}</span>
+        </span>
       </>
     )
   }
@@ -195,11 +199,12 @@ function AcceptForm({ proposal, onDone }: { proposal: LifeDetailProposalDto; onD
         <AcceptHeader proposal={proposal} />
       </ResponsiveDialogHeader>
 
-      {proposal.kind !== 'Add' && (
-        <p dir="auto" className="text-sm whitespace-pre-line wrap-anywhere">
-          {proposal.kind === 'Change' ? `Now: ${proposal.targetText}` : proposal.targetText}
+      {proposal.kind === 'Change' && (
+        <p className="text-sm whitespace-pre-line wrap-anywhere">
+          Now: <span dir="auto">{proposal.targetText}</span>
         </p>
       )}
+      {proposal.kind === 'Remove' && <p dir="auto" className="text-sm whitespace-pre-line wrap-anywhere">{proposal.targetText}</p>}
 
       {hasWords && (
         <div className="flex flex-col gap-2">

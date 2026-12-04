@@ -264,3 +264,21 @@ test('@LD-19 the buttons of a proposal of a long life detail name it by its star
   await expect.element(row.getByRole('button', { name: `Accept ${name}`, exact: true })).toBeVisible()
   await expect.element(row.getByRole('button', { name: `Reject ${name}`, exact: true })).toBeVisible()
 })
+
+test('@LD-19 a life detail in a right-to-left script keeps its own direction after the Now: and New: words', async () => {
+  // Arrange
+  const now = 'אני עובדת כאחות בבית החולים.'
+  const next = 'אני עובדת בסנט לוק.'
+
+  // Act
+  const { screen } = await renderLifeDetails([{ ...change, targetText: now, text: next }])
+
+  // Assert
+  const row = screen.getByRole('list', { name: 'Proposed changes' }).getByRole('listitem')
+  for (const words of [now, next]) {
+    const fact = row.getByText(words, { exact: true })
+    await expect.element(fact).toBeVisible()
+    expect(getComputedStyle(fact.element()).direction).toBe('rtl')
+  }
+  expect(getComputedStyle(row.getByText(`Now: ${now}`).element()).direction).toBe('ltr')
+})
