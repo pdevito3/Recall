@@ -1,6 +1,6 @@
 "use client"
 
-import { useContext, useState, useEffect, useCallback, useId } from "react"
+import { useContext, useState, useCallback, useId } from "react"
 import { CalendarDate } from "@internationalized/date"
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -285,13 +285,15 @@ function JollyCalendar<T extends AriaDateValue>({
     return todayAt(timeZone, new Date())
   })
 
-  // Sync focusedValue when value changes externally
-  useEffect(() => {
+  // Move the view to a value that changes from outside. The render sets it, so the view does not show the old month first.
+  const [shownValue, setShownValue] = useState(value)
+  if (value !== shownValue) {
+    setShownValue(value)
     if (value) {
       const calDate = value as CalendarDate
       setFocusedValue(new CalendarDate(calDate.year, calDate.month, calDate.day))
     }
-  }, [value])
+  }
 
   const handleQuickSelect = useCallback((date: CalendarDate) => {
     // Update focused value to navigate calendar view to selected date

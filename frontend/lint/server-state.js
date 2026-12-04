@@ -370,6 +370,12 @@ export const permissionCheckRules = [
   },
 ]
 
+// docs/frontend/client-state.md, "Effects": an effect does not load server data. A query does.
+export const fetchInEffectRules = [{
+  selector: "CallExpression[callee.name=/^use(Layout)?Effect$/] CallExpression[callee.name='fetch']",
+  message: 'Do not fetch in an effect. Read server data with a query hook in src/domain/<area>/apis, which caches, retries, and cancels it (docs/frontend/server-state.md).',
+}]
+
 export default {
   meta: { name: 'server-state' },
   rules: {
@@ -382,5 +388,6 @@ export default {
     'query-fn-passes-signal': queryFnPassesSignalRule,
     'query-rules': selectorRule(queryRules),
     'no-remove-queries': selectorRule(removeQueriesRules),
+    'no-fetch-in-effect': selectorRule(fetchInEffectRules),
   },
 }

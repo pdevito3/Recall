@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
 import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, loginPageRules, searchParamRules, testTodayRules, thenRules, wayOutRules } from './recall.js'
-import { dtoTypeRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
+import { dtoTypeRules, fetchInEffectRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
 import { recipeRules } from './verify-recipes.js'
 
 const frontend = join(import.meta.dirname, '..')
@@ -657,5 +657,16 @@ describe('no global store and no second UI library', () => {
     "import { Button } from 'antd'",
   ].map((code) => [code, addCase(`${code}\nexport const a = [${code.match(/\{ (\w+) \}/)[1]}]\n`, 'src/domain/rooms/components/a.tsx')]))('refuses %s', (_, read) => {
     expect(read().map((d) => d.rule)).toEqual(['no-restricted-imports'])
+  })
+})
+
+describe('no derived state and no fetch in an effect', () => {
+  const component = (body) => `import { useEffect, useState } from 'react'\nexport function Name({ first, last }: { first: string; last: string }) {\n  const [fullName, setFullName] = useState('')\n  ${body}\n  return <p>{fullName}</p>\n}\n`
+  it.each([
+    ["useEffect(() => setFullName(first + ' ' + last), [first, last])", ['set-state-in-effect']],
+    ["useEffect(() => { void fetch('/api/v1/me') }, [])", [fetchInEffectRules[0].message]],
+    ["const onClick = () => setFullName(first + ' ' + last)\n  void onClick", []],
+  ].map(([body, expected]) => [body, addCase(component(body), 'src/domain/rooms/components/name.tsx'), expected]))('reads %s', (_, read, expected) => {
+    expect(read().filter((d) => d.rule !== 'no-unused-vars').map((d) => (d.rule === 'set-state-in-effect' ? d.rule : d.message))).toEqual(expected)
   })
 })
