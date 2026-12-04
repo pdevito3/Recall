@@ -109,6 +109,7 @@
         "playwright/spec-no-locator": "error",
         "playwright/spec-no-wait": "error",
         "playwright/spec-no-timer": "error",
+        "playwright/spec-no-toast-count": "error",
         "playwright/spec-no-playwright-test": "error",
         "playwright/no-test-only": "error"
       }

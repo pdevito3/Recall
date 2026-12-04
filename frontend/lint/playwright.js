@@ -45,6 +45,9 @@ const playwrightTestMessage = 'Import test and expect from @tests/support/fixtur
 
 export const testOnlyMessage = 'Remove test.only. CI runs each test.'
 
+// .agents/skills/writing-tests/SKILL.md: to prove that only N toasts show, read count() once.
+export const toastCountMessage = 'toHaveCount retries, so it passes when a toast closes. To prove that only N toasts show, wait for the toast with toBeVisible, then read the count once: `expect(await at.toasts.count()).toBe(N)`.'
+
 export default {
   meta: { name: 'playwright' },
   rules: {
@@ -68,6 +71,9 @@ export default {
     'spec-no-playwright-test': selectorRule([
       { selector: "ImportDeclaration[source.value='@playwright/test'] > :matches(ImportSpecifier[imported.name=/^(test|expect)$/], ImportNamespaceSpecifier)", message: playwrightTestMessage },
       { selector: "ExportNamedDeclaration[source.value='@playwright/test'] > ExportSpecifier[local.name=/^(test|expect)$/], ExportAllDeclaration[source.value='@playwright/test']", message: playwrightTestMessage },
+    ]),
+    'spec-no-toast-count': selectorRule([
+      { selector: "CallExpression[callee.property.name='toHaveCount']:not([arguments.0.value=0])[callee.object.callee.name='expect']:matches([callee.object.arguments.0.property.name=/toasts?$/i], [callee.object.arguments.0.callee.property.name=/toasts?$/i])", message: toastCountMessage },
     ]),
     'spec-no-timer': selectorRule([
       { selector: "CallExpression[callee.name='setTimeout']", message: 'A spec does not wait for a time. Wait for a response or a state in a task in the *.tasks.ts file of the feature.' },

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { selectorMessages, testOnlyMessage } from './playwright.js'
+import { selectorMessages, testOnlyMessage, toastCountMessage } from './playwright.js'
 import { browserZoneRules, codeToWordsRules, loginPageRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, generatedClientRules } from './server-state.js'
 
@@ -446,5 +446,19 @@ describe('generated clients and DTO types', () => {
     ['export type PersonDto = { id: string }', 'tests/support/builders/a.ts'],
   ].map(([code, path]) => [code, addCase(`${code}\n`, path)]))('refuses %j', (_, read) => {
     expect(messagesOf(read)).toEqual([dtoTypeRules[0].message])
+  })
+})
+
+describe('playwright/spec-no-toast-count', () => {
+  it.each([
+    ['await expect(at.toasts).toHaveCount(2)', 'tests/features/a/a.spec.ts', [toastCountMessage]],
+    ['await expect(at.at.toasts).toHaveCount(1)', 'tests/features/a/a.spec.ts', [toastCountMessage]],
+    ['await expect(at.toast(\'Saved\')).toHaveCount(1)', 'tests/features/a/a.spec.ts', [toastCountMessage]],
+    ['await expect(at.toasts).toHaveCount(0)', 'tests/features/a/a.spec.ts', []],
+    ['expect(await at.toasts.count()).toBe(2)', 'tests/features/a/a.spec.ts', []],
+    ['await expect(at.rows).toHaveCount(2)', 'tests/features/a/a.spec.ts', []],
+    ['await expect(at.toasts).toHaveCount(2)', 'tests/features/a/a.tasks.ts', []],
+  ].map(([code, path, expected]) => [code, path, addCase(`export const a = async (at) => { ${code} }\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
   })
 })
