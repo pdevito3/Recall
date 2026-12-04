@@ -16,6 +16,8 @@ export const streamCleanupStatus200Schema = cleanupEventDtoSchema.describe('One 
 
 export const streamCleanupStatus401Schema = z.unknown()
 
+export const streamCleanupStatus403Schema = problemDetailsSchema
+
 export const streamCleanupStatus404Schema = problemDetailsSchema
 
 export const streamCleanupStatus409Schema = validationProblemDetailsSchema
@@ -26,4 +28,4 @@ export const streamCleanupStatus507Schema = problemDetailsSchema
 
 export const streamCleanupResponseSchema = streamCleanupStatus200Schema
 
-export const streamCleanupErrorSchema = z.union([streamCleanupStatus401Schema, streamCleanupStatus404Schema, streamCleanupStatus409Schema, streamCleanupStatus422Schema, streamCleanupStatus507Schema])
+export const streamCleanupErrorSchema = z.union([streamCleanupStatus401Schema, streamCleanupStatus403Schema, streamCleanupStatus404Schema, streamCleanupStatus409Schema, streamCleanupStatus422Schema, streamCleanupStatus507Schema])

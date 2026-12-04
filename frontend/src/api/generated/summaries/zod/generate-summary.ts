@@ -18,6 +18,8 @@ export const generateSummaryStatus200Schema = summaryDtoSchema
 
 export const generateSummaryStatus401Schema = z.unknown()
 
+export const generateSummaryStatus403Schema = problemDetailsSchema
+
 export const generateSummaryStatus409Schema = validationProblemDetailsSchema
 
 export const generateSummaryStatus422Schema = validationProblemDetailsSchema
@@ -26,4 +28,4 @@ export const generateSummaryStatus507Schema = problemDetailsSchema
 
 export const generateSummaryResponseSchema = generateSummaryStatus200Schema
 
-export const generateSummaryErrorSchema = z.union([generateSummaryStatus401Schema, generateSummaryStatus409Schema, generateSummaryStatus422Schema, generateSummaryStatus507Schema])
+export const generateSummaryErrorSchema = z.union([generateSummaryStatus401Schema, generateSummaryStatus403Schema, generateSummaryStatus409Schema, generateSummaryStatus422Schema, generateSummaryStatus507Schema])

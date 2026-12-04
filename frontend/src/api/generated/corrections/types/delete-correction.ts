@@ -29,6 +29,8 @@ export type DeleteCorrectionHeaders = {
 
 export type DeleteCorrectionStatus204 = unknown;
 
+export type DeleteCorrectionStatus400 = ValidationProblemDetails;
+
 export type DeleteCorrectionStatus401 = unknown;
 
 export type DeleteCorrectionStatus404 = ProblemDetails;
@@ -48,6 +50,7 @@ export type DeleteCorrectionOptions = {
 
 export type DeleteCorrectionResponses = {
     "204": DeleteCorrectionStatus204;
+    "400": DeleteCorrectionStatus400;
     "401": DeleteCorrectionStatus401;
     "404": DeleteCorrectionStatus404;
     "409": DeleteCorrectionStatus409;

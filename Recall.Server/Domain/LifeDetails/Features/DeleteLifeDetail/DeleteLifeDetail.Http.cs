@@ -13,6 +13,7 @@ public sealed class DeleteLifeDetailEndpoint : IEndpoint
         .MapToApiVersion(ApiVersions.V1)
         .RequireAuthorization()
         .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesValidationProblem()
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
         .ProducesValidationProblem(StatusCodes.Status409Conflict);
 

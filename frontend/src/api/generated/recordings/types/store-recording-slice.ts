@@ -27,7 +27,11 @@ export type StoreRecordingSliceHeaders = {
 
 export type StoreRecordingSliceStatus200 = RecordingSliceDto;
 
+export type StoreRecordingSliceStatus400 = ValidationProblemDetails;
+
 export type StoreRecordingSliceStatus401 = unknown;
+
+export type StoreRecordingSliceStatus403 = ProblemDetails;
 
 export type StoreRecordingSliceStatus404 = ProblemDetails;
 
@@ -55,7 +59,9 @@ export type StoreRecordingSliceOptions = {
 
 export type StoreRecordingSliceResponses = {
     "200": StoreRecordingSliceStatus200;
+    "400": StoreRecordingSliceStatus400;
     "401": StoreRecordingSliceStatus401;
+    "403": StoreRecordingSliceStatus403;
     "404": StoreRecordingSliceStatus404;
     "409": StoreRecordingSliceStatus409;
     "413": StoreRecordingSliceStatus413;

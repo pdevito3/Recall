@@ -3,6 +3,7 @@
 * Do not edit manually.
 */
 
+import type { ProblemDetails } from '../../models/types/problem-details'
 import type { SummaryDto } from '../../models/types/summary-dto'
 import type { ValidationProblemDetails } from '../../models/types/validation-problem-details'
 
@@ -14,6 +15,8 @@ export type GetSummaryPath = {
 export type GetSummaryStatus200 = SummaryDto;
 
 export type GetSummaryStatus401 = unknown;
+
+export type GetSummaryStatus403 = ProblemDetails;
 
 export type GetSummaryStatus422 = ValidationProblemDetails;
 
@@ -27,6 +30,7 @@ export type GetSummaryOptions = {
 export type GetSummaryResponses = {
     "200": GetSummaryStatus200;
     "401": GetSummaryStatus401;
+    "403": GetSummaryStatus403;
     "422": GetSummaryStatus422;
 };
 

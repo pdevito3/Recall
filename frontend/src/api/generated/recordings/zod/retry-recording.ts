@@ -16,6 +16,8 @@ export const retryRecordingStatus200Schema = recordingDtoSchema
 
 export const retryRecordingStatus401Schema = z.unknown()
 
+export const retryRecordingStatus403Schema = problemDetailsSchema
+
 export const retryRecordingStatus404Schema = problemDetailsSchema
 
 export const retryRecordingStatus409Schema = validationProblemDetailsSchema
@@ -26,4 +28,4 @@ export const retryRecordingStatus507Schema = problemDetailsSchema
 
 export const retryRecordingResponseSchema = retryRecordingStatus200Schema
 
-export const retryRecordingErrorSchema = z.union([retryRecordingStatus401Schema, retryRecordingStatus404Schema, retryRecordingStatus409Schema, retryRecordingStatus422Schema, retryRecordingStatus507Schema])
+export const retryRecordingErrorSchema = z.union([retryRecordingStatus401Schema, retryRecordingStatus403Schema, retryRecordingStatus404Schema, retryRecordingStatus409Schema, retryRecordingStatus422Schema, retryRecordingStatus507Schema])

@@ -27,6 +27,8 @@ export type StartCleanupStatus202 = SessionDto;
 
 export type StartCleanupStatus401 = unknown;
 
+export type StartCleanupStatus403 = ProblemDetails;
+
 export type StartCleanupStatus404 = ProblemDetails;
 
 export type StartCleanupStatus409 = ValidationProblemDetails;
@@ -45,6 +47,7 @@ export type StartCleanupOptions = {
 export type StartCleanupResponses = {
     "202": StartCleanupStatus202;
     "401": StartCleanupStatus401;
+    "403": StartCleanupStatus403;
     "404": StartCleanupStatus404;
     "409": StartCleanupStatus409;
     "422": StartCleanupStatus422;

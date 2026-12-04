@@ -48,7 +48,7 @@ public class EndpointAccessSweepTests : TestBase
     // An entry that matches no entrypoint does no harm, so that the removal of a feature does not break the sweep
     private const string JournalOfEachMember = "Each member owns a journal, and the journal owner filter limits each member to it.";
 
-    private static readonly IReadOnlyDictionary<string, Open> OpenToEachMember = new Dictionary<string, Open>
+    internal static readonly IReadOnlyDictionary<string, Open> OpenToEachMember = new Dictionary<string, Open>
     {
         ["GetTenant"] = new("Each member reads the own tenant. The tenant filter hides each other tenant."),
         ["GetTenantList"] = new("Each member lists the own tenant. The tenant filter hides each other tenant."),

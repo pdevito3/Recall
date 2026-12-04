@@ -15,6 +15,8 @@ export const deleteLifeDetailHeaderXRecallUserSchema = z.string().optional().des
 
 export const deleteLifeDetailStatus204Schema = z.unknown()
 
+export const deleteLifeDetailStatus400Schema = validationProblemDetailsSchema
+
 export const deleteLifeDetailStatus401Schema = z.unknown()
 
 export const deleteLifeDetailStatus404Schema = problemDetailsSchema
@@ -27,4 +29,4 @@ export const deleteLifeDetailStatus507Schema = problemDetailsSchema
 
 export const deleteLifeDetailResponseSchema = deleteLifeDetailStatus204Schema
 
-export const deleteLifeDetailErrorSchema = z.union([deleteLifeDetailStatus401Schema, deleteLifeDetailStatus404Schema, deleteLifeDetailStatus409Schema, deleteLifeDetailStatus422Schema, deleteLifeDetailStatus507Schema])
+export const deleteLifeDetailErrorSchema = z.union([deleteLifeDetailStatus400Schema, deleteLifeDetailStatus401Schema, deleteLifeDetailStatus404Schema, deleteLifeDetailStatus409Schema, deleteLifeDetailStatus422Schema, deleteLifeDetailStatus507Schema])

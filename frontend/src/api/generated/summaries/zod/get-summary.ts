@@ -4,6 +4,7 @@
 */
 
 import * as z from 'zod'
+import { problemDetailsSchema } from '../../models/zod/problem-details'
 import { summaryDtoSchema } from '../../models/zod/summary-dto'
 import { validationProblemDetailsSchema } from '../../models/zod/validation-problem-details'
 
@@ -15,8 +16,10 @@ export const getSummaryStatus200Schema = summaryDtoSchema
 
 export const getSummaryStatus401Schema = z.unknown()
 
+export const getSummaryStatus403Schema = problemDetailsSchema
+
 export const getSummaryStatus422Schema = validationProblemDetailsSchema
 
 export const getSummaryResponseSchema = getSummaryStatus200Schema
 
-export const getSummaryErrorSchema = z.union([getSummaryStatus401Schema, getSummaryStatus422Schema])
+export const getSummaryErrorSchema = z.union([getSummaryStatus401Schema, getSummaryStatus403Schema, getSummaryStatus422Schema])

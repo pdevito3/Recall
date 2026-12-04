@@ -23,6 +23,8 @@ export type RetryRecordingStatus200 = RecordingDto;
 
 export type RetryRecordingStatus401 = unknown;
 
+export type RetryRecordingStatus403 = ProblemDetails;
+
 export type RetryRecordingStatus404 = ProblemDetails;
 
 export type RetryRecordingStatus409 = ValidationProblemDetails;
@@ -41,6 +43,7 @@ export type RetryRecordingOptions = {
 export type RetryRecordingResponses = {
     "200": RetryRecordingStatus200;
     "401": RetryRecordingStatus401;
+    "403": RetryRecordingStatus403;
     "404": RetryRecordingStatus404;
     "409": RetryRecordingStatus409;
     "422": RetryRecordingStatus422;

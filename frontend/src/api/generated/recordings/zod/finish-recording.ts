@@ -19,6 +19,8 @@ export const finishRecordingStatus400Schema = validationProblemDetailsSchema
 
 export const finishRecordingStatus401Schema = z.unknown()
 
+export const finishRecordingStatus403Schema = problemDetailsSchema
+
 export const finishRecordingStatus404Schema = problemDetailsSchema
 
 export const finishRecordingStatus409Schema = validationProblemDetailsSchema
@@ -29,6 +31,6 @@ export const finishRecordingStatus507Schema = problemDetailsSchema
 
 export const finishRecordingResponseSchema = finishRecordingStatus200Schema
 
-export const finishRecordingErrorSchema = z.union([finishRecordingStatus400Schema, finishRecordingStatus401Schema, finishRecordingStatus404Schema, finishRecordingStatus409Schema, finishRecordingStatus422Schema, finishRecordingStatus507Schema])
+export const finishRecordingErrorSchema = z.union([finishRecordingStatus400Schema, finishRecordingStatus401Schema, finishRecordingStatus403Schema, finishRecordingStatus404Schema, finishRecordingStatus409Schema, finishRecordingStatus422Schema, finishRecordingStatus507Schema])
 
 export const finishRecordingBodySchema = recordingFinishDtoSchema

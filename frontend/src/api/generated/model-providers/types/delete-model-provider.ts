@@ -26,6 +26,8 @@ export type DeleteModelProviderStatus403 = ProblemDetails;
 
 export type DeleteModelProviderStatus404 = ProblemDetails;
 
+export type DeleteModelProviderStatus409 = ValidationProblemDetails;
+
 export type DeleteModelProviderStatus422 = ValidationProblemDetails;
 
 export type DeleteModelProviderStatus507 = ProblemDetails;
@@ -42,6 +44,7 @@ export type DeleteModelProviderResponses = {
     "401": DeleteModelProviderStatus401;
     "403": DeleteModelProviderStatus403;
     "404": DeleteModelProviderStatus404;
+    "409": DeleteModelProviderStatus409;
     "422": DeleteModelProviderStatus422;
     "507": DeleteModelProviderStatus507;
 };

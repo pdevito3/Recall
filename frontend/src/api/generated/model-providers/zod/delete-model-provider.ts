@@ -19,10 +19,12 @@ export const deleteModelProviderStatus403Schema = problemDetailsSchema
 
 export const deleteModelProviderStatus404Schema = problemDetailsSchema
 
+export const deleteModelProviderStatus409Schema = validationProblemDetailsSchema
+
 export const deleteModelProviderStatus422Schema = validationProblemDetailsSchema
 
 export const deleteModelProviderStatus507Schema = problemDetailsSchema
 
 export const deleteModelProviderResponseSchema = deleteModelProviderStatus204Schema
 
-export const deleteModelProviderErrorSchema = z.union([deleteModelProviderStatus401Schema, deleteModelProviderStatus403Schema, deleteModelProviderStatus404Schema, deleteModelProviderStatus422Schema, deleteModelProviderStatus507Schema])
+export const deleteModelProviderErrorSchema = z.union([deleteModelProviderStatus401Schema, deleteModelProviderStatus403Schema, deleteModelProviderStatus404Schema, deleteModelProviderStatus409Schema, deleteModelProviderStatus422Schema, deleteModelProviderStatus507Schema])
