@@ -105,5 +105,7 @@
     "requireImportReview": true,
     "version": 1
   },
+  "lifeDetails": [],
+  "lifeDetailProposals": [],
   "tombstones": []
 }

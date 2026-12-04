@@ -1,0 +1,17 @@
+{
+  "cursor": "3",
+  "hasMore": false,
+  "sessions": [],
+  "people": [],
+  "corrections": [],
+  "settings": null,
+  "lifeDetails": [
+    {
+      "id": "lfd_00000000000000000000000000000005",
+      "text": "I work at Mercy.",
+      "version": 1
+    }
+  ],
+  "lifeDetailProposals": [],
+  "tombstones": []
+}

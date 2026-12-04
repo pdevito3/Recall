@@ -5,6 +5,8 @@
   "people": [],
   "corrections": [],
   "settings": null,
+  "lifeDetails": [],
+  "lifeDetailProposals": [],
   "tombstones": [
     {
       "entityType": "Session",

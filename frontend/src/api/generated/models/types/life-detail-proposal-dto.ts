@@ -20,7 +20,7 @@ export type LifeDetailProposalDto = {
     */
     targetId?: string | null;
     /**
-     * @description The words of the target now, so the page shows what the proposal changes. Null for an `Add`.
+     * @description The words of the target as of the read, so the page shows what the proposal changes. A Sync client reads the target from its synced Life details. Null for an `Add`.
      * @type string | undefined
     */
     targetText?: string | null;

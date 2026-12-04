@@ -2,7 +2,9 @@ namespace Recall.FunctionalTests.FunctionalTests.Sessions;
 
 using System.Net;
 using System.Net.Http.Json;
+using Recall.FunctionalTests.FunctionalTests.LifeDetails;
 using Recall.Server.Domain.Agents;
+using Recall.Server.Domain.LifeDetails;
 using Recall.Server.Domain.Sessions.Dtos;
 using Recall.Server.Domain.Users;
 using Recall.SharedTestHelpers.EntityGraphs;
@@ -93,6 +95,8 @@ public class JournalAccessTests : TestBase
             requirePeopleProposalApproval = false,
             version = 0,
         });
+        var work = await FactoryClient.AddLifeDetailAsync("I work at Mercy.");
+        await InsertAsync(LifeDetailProposal.Create(member.TenantId, member.Id, new ProposedChange.Remove(work.Id), null));
         await FactoryClient.DeleteAsync(ApiRoutes.Sessions.GetRecord(session.Id));
         FactoryClient.SignInAsAppUser(admin.Identifier);
 
@@ -111,6 +115,8 @@ public class JournalAccessTests : TestBase
         feed.Sessions.ShouldBeEmpty();
         feed.Tombstones.ShouldBeEmpty();
         feed.Settings.ShouldBeNull();
+        feed.LifeDetails.ShouldBeEmpty();
+        feed.LifeDetailProposals.ShouldBeEmpty();
     }
 
     [Test]

@@ -4,6 +4,8 @@
 */
 
 import type { CorrectionDto } from './correction-dto'
+import type { LifeDetailDto } from './life-detail-dto'
+import type { LifeDetailProposalDto } from './life-detail-proposal-dto'
 import type { PersonDto } from './person-dto'
 import type { SyncSessionDto } from './sync-session-dto'
 import type { SyncTombstoneDto } from './sync-tombstone-dto'
@@ -32,5 +34,11 @@ export type SyncChangePageDto = {
     people: PersonDto[];
     corrections: CorrectionDto[];
     settings?: (null | UserSettingDto);
+    lifeDetails: LifeDetailDto[];
+    /**
+     * @description Each open proposal that changed. A change to the words of a target changes only its Life detail, so read the words of the\ntarget from the synced Life details and not from `targetText`.
+     * @type array
+    */
+    lifeDetailProposals: LifeDetailProposalDto[];
     tombstones: SyncTombstoneDto[];
 };

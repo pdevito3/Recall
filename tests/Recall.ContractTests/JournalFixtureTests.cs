@@ -149,6 +149,10 @@ public class JournalFixtureTests
         await fixtures.CheckAsync("draft-save-kept", kept);
 
         (await client.DeleteAsync(ApiRoutes.Corrections.GetRecord(correctionId))).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var beforeLifeDetail = (await (await GetOkAsync(client, ApiRoutes.Sync.Changes)).Content.ReadFromJsonAsync<SyncChangePageDto>())!.Cursor;
+        (await client.PostAsJsonAsync(ApiRoutes.LifeDetails.Root, new { text = "I work at Mercy." })).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await fixtures.CheckAsync("sync-changes-with-life-detail", await GetOkAsync(client, $"{ApiRoutes.Sync.Changes}?cursor={beforeLifeDetail}"));
     }
 
     private static async Task<HttpResponseMessage> GetOkAsync(HttpClient client, string route)
