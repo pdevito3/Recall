@@ -282,3 +282,13 @@ test('@LD-19 a life detail in a right-to-left script keeps its own direction aft
   }
   expect(getComputedStyle(row.getByText(`Now: ${now}`).element()).direction).toBe('ltr')
 })
+
+test('@LD-19 each proposal has a heading with its kind', async () => {
+  // Act
+  const { screen } = await renderLifeDetails([change, dog])
+
+  // Assert
+  const proposals = screen.getByRole('list', { name: 'Proposed changes' })
+  await expect.element(proposals.getByRole('heading', { level: 3, name: 'Change a life detail' })).toBeVisible()
+  await expect.element(proposals.getByRole('heading', { level: 3, name: 'Add a life detail' })).toBeVisible()
+})

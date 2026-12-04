@@ -84,7 +84,7 @@ export function LifeDetailProposals({ headingRef }: { headingRef: RefObject<HTML
         {proposals.map((proposal) => (
           <li key={proposal.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 p-3">
             <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
-              <span className="font-medium">{KIND_LABELS[proposal.kind]}</span>
+              <h3 className="font-semibold">{KIND_LABELS[proposal.kind]}</h3>
               <ProposalWords proposal={proposal} />
               <ProposalSource proposal={proposal} />
             </div>
