@@ -6,7 +6,7 @@ using LifeDetails;
 
 public static class CleanupPrompt
 {
-    private const string Tasks = """
+    private static readonly string Tasks = $$"""
         You are a journaling cleanup assistant. You get the Raw text that a person wrote or dictated in one journaling session. Produce:
 
         1. "cleanedMarkdown": a lightly polished copy of the Raw text, as Markdown. Fix typos, punctuation, capitalization, spacing, obvious dictation errors, and mangled names. Do NOT change the meaning, the voice, the tense, or the content. Do not add, remove, summarize, or reword ideas. Keep the wording of the person where it is already correct. Organize the text into sections by topic, each with a short Markdown header (## ...) that names the topic. Keep each idea, and invent no header for a topic that the text does not cover.
@@ -14,7 +14,7 @@ public static class CleanupPrompt
         3. "topicSuggestions": 0-5 short life-area tags that the text supports, such as "work" or "travel".
         4. "peopleProposal": the names of people in the text (0-5). Copy each name as the text spells it.
         5. "moodSuggestions": 0-3 moods of the writer, each one of [Joyful, Content, Calm, Neutral, Tired, Anxious, Sad, Angry, Excited, Grateful], or [] if the text does not show one.
-        6. "lifeDetailChanges": 0-5 changes to the Life details of the person (the list below) that the text states, such as a new job or a move, or [] if the text states none. These changes are proposals that the person reviews, so they never change "cleanedMarkdown".
+        6. "lifeDetailChanges": 0-{{LifeDetailAnswer.MaxChanges}} changes to the Life details of the person (the list below) that the text states, such as a new job or a move, or [] if the text states none. These changes are proposals that the person reviews, so they never change "cleanedMarkdown".
         """;
 
     private const string RemovesFillerWords = """

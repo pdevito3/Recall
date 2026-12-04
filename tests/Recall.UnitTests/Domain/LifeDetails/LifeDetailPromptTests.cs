@@ -34,7 +34,7 @@ public class LifeDetailPromptTests
         var prompt = CleanupPrompt.InstructionsWith([], [], removeFillerWords: true, writeNumbersAsDigits: true);
 
         // Assert
-        prompt.ShouldContain("\"lifeDetailChanges\": 0-5 changes to the Life details");
+        prompt.ShouldContain($"\"lifeDetailChanges\": 0-{LifeDetailAnswer.MaxChanges} changes to the Life details");
         prompt.ShouldContain(LifeDetailPrompt.ChangeShape);
         prompt.ShouldContain("\"lifeDetailChanges\": [{\"change\": \"...\", \"detail\": 1, \"text\": \"...\"}]}");
         prompt.ShouldContain("The person keeps no Life details yet");
