@@ -170,6 +170,14 @@
       "rules": { "react/set-state-in-effect": "off" }
     },
     {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "recall/variant-imports": "error" }
+    },
+    {
+      "files": ["src/components/ui/*-variants.ts"],
+      "rules": { "recall/variants": "error" }
+    },
+    {
       "files": ["src/**/*.keys.ts"],
       "rules": { "server-state/key-has-each-param": "error" }
     },

@@ -153,6 +153,17 @@ export const testTodayRules = [
   },
 ]
 
+// docs/frontend.md, section "Structure": the variants of components/ui live in *-variants.ts, and the hooks in use-*.ts.
+export const variantRules = [{
+  selector: "CallExpression[callee.name='cva']:not(CallExpression[callee.name='withMergedClasses'] > CallExpression.arguments)",
+  message: 'Wrap the cva call in withMergedClasses from @/lib/utils. Then a direct call, such as buttonVariants({ variant: "outline" }), merges a base class and a variant class for the same CSS property.',
+}]
+// dialog-description.ts holds a hook and its context, and no component, so its hook stays in it.
+export const variantImportRules = [{
+  selector: "ImportDeclaration[source.value=/^@\\u002Fcomponents\\u002Fui\\u002F(?!use-)[^\\u002F]+$/]:not([source.value=/(-variants|\\u002Fdialog-description)$/]) > ImportSpecifier[imported.name=/(Variants$|^use[A-Z])/]",
+  message: 'Import the variants from the *-variants.ts file and a hook from the use-*.ts file of the component, such as buttonVariants from @/components/ui/button-variants.',
+}]
+
 // docs/frontend/client-state.md, "Effects": correct the cause of a React hooks or an anti-slop error. Do not turn the rule off.
 const guardedRules = /^(react\/(rules-of-hooks|exhaustive-deps|set-state-in-effect)|react-hooks\/|anti-slop\/)/
 export const guardDisableMessage = (rule) => `Do not turn off ${rule}. Correct the cause of the error. For react/exhaustive-deps, give the effect each value that it reads, or move the work out of the effect (docs/frontend/client-state.md, "Effects").`
@@ -190,5 +201,7 @@ export default {
     'date-strings': selectorRule(dateStringRules),
     'test-today': selectorRule(testTodayRules),
     'no-guard-disable': noGuardDisableRule,
+    'variants': selectorRule(variantRules),
+    'variant-imports': selectorRule(variantImportRules),
   },
 }

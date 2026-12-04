@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
-import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, guardDisableMessage, loginPageRules, searchParamRules, testTodayRules, thenRules, wayOutRules } from './recall.js'
+import { barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, guardDisableMessage, loginPageRules, searchParamRules, testTodayRules, thenRules, variantImportRules, variantRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, fetchInEffectRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
 import { recipeRules } from './verify-recipes.js'
 
@@ -684,5 +684,21 @@ describe('recall/no-guard-disable', () => {
   const other = addCase('// oxlint-disable-next-line typescript/no-explicit-any -- the library takes any\nexport const a = (value: any) => value\n', 'src/domain/rooms/components/b.ts')
   it('takes a disable comment for another rule', () => {
     expect(messagesOf(other)).toEqual([])
+  })
+})
+
+describe('recall/variants and recall/variant-imports', () => {
+  const cva = "import { cva } from 'class-variance-authority'\nimport { withMergedClasses } from '@/lib/utils'\n"
+  it.each([
+    [`${cva}export const badgeVariants = cva('rounded')\nexport const keep = withMergedClasses\n`, 'src/components/ui/badge-variants.ts', [variantRules[0].message]],
+    [`${cva}export const badgeVariants = withMergedClasses(cva('rounded'))\n`, 'src/components/ui/badge-variants.ts', []],
+    [`${cva}const fieldVariants = cva('rounded')\nexport const keep = [withMergedClasses, fieldVariants]\n`, 'src/components/ui/field.tsx', []],
+    ["import { buttonVariants } from '@/components/ui/button'\nexport const a = buttonVariants\n", 'src/domain/rooms/components/a.tsx', [variantImportRules[0].message]],
+    ["import { useSidebar } from '@/components/ui/sidebar'\nexport const a = useSidebar\n", 'src/domain/rooms/components/a.tsx', [variantImportRules[0].message]],
+    ["import { buttonVariants } from '@/components/ui/button-variants'\nexport const a = buttonVariants\n", 'src/domain/rooms/components/a.tsx', []],
+    ["import { useSidebar } from '@/components/ui/use-sidebar'\nexport const a = useSidebar\n", 'src/domain/rooms/components/a.tsx', []],
+    ["import { useDialogDescriptionId } from '@/components/ui/dialog-description'\nexport const a = useDialogDescriptionId\n", 'src/domain/rooms/components/a.tsx', []],
+  ].map(([code, path, expected]) => [path, addCase(code, path), expected]))('reads a case in %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
   })
 })
