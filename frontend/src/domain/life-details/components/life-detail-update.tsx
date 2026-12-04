@@ -53,7 +53,8 @@ export function LifeDetailUpdate() {
         <h2 id="life-detail-update-heading" className="text-lg font-semibold">Tell Recall what changed</h2>
         <p id="life-detail-update-hint" className="text-sm text-muted-foreground">
           Type it in your own words, such as “I started a new job at Mercy Hospital.” Recall proposes changes to your life
-          details, and nothing changes until you accept one.
+          details, and nothing changes until you accept one. You can also say it in an entry, then run Cleanup on that
+          entry. A Cleanup that runs on your iPhone does not propose changes.
         </p>
         <Textarea
           id="life-detail-update"
@@ -61,12 +62,9 @@ export function LifeDetailUpdate() {
           aria-labelledby="life-detail-update-heading"
           readOnly={propose.isPending}
           aria-invalid={Boolean(errors.words)}
-          aria-describedby={errors.words ? 'life-detail-update-hint life-detail-update-voice-hint life-detail-update-error' : 'life-detail-update-hint life-detail-update-voice-hint'}
+          aria-describedby={errors.words ? 'life-detail-update-hint life-detail-update-error' : 'life-detail-update-hint'}
           {...form.register('words', { onChange: () => setProposedIds(null) })}
         />
-        <p id="life-detail-update-voice-hint" className="text-sm text-muted-foreground">
-          You can also say it when you record an entry. Recall proposes the change after Cleanup.
-        </p>
         <FieldMessage id="life-detail-update-error" message={errors.words?.message} />
         <RefusedSaveAlert problem={serverErrors.problem} />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

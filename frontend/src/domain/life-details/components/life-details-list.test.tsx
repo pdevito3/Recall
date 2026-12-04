@@ -48,13 +48,13 @@ test('@LD-17 the page says that each life detail goes to the model provider that
     .toBeVisible()
 })
 
-test('@LD-21 the update field tells the person that they can also say a change in an entry, which Cleanup then proposes', async () => {
+test('@LD-21 the update field tells the person that a Cleanup of an entry can propose a change, except a Cleanup on the iPhone', async () => {
   // Act
   const screen = await renderLifeDetails()
 
   // Assert
-  const hint = 'You can also say it when you record an entry. Recall proposes the change after Cleanup.'
-  await expect.element(screen.getByText(hint)).toBeVisible()
+  const hint = 'You can also say it in an entry, then run Cleanup on that entry. A Cleanup that runs on your iPhone does not propose changes.'
+  await expect.element(screen.getByText(hint, { exact: false })).toBeVisible()
   await expect.element(screen.getByRole('textbox', { name: 'Tell Recall what changed' })).toHaveAccessibleDescription(expect.stringContaining(hint))
 })
 
