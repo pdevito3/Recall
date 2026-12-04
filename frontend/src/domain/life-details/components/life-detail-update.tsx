@@ -53,7 +53,8 @@ export function LifeDetailUpdate() {
         <h2 id="life-detail-update-heading" className="text-lg font-semibold">Tell Recall what changed</h2>
         <p id="life-detail-update-hint" className="text-sm text-muted-foreground">
           Type it in your own words, such as “I started a new job at Mercy Hospital.” Recall proposes changes to your life
-          details, and nothing changes until you accept one.
+          details, and nothing changes until you accept one. You can also say it in an entry, then run Cleanup on that
+          entry. A Cleanup that runs on your iPhone does not propose changes.
         </p>
         <Textarea
           id="life-detail-update"
