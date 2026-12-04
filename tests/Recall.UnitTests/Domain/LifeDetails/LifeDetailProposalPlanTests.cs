@@ -151,6 +151,45 @@ public class LifeDetailProposalPlanTests
     }
 
     [Test]
+    [Property("Rule", "LD-9")]
+    public void a_change_or_a_remove_that_an_open_proposal_already_makes_on_its_target_is_dropped()
+    {
+        // Arrange
+        var work = DetailOf("I work at Mercy.");
+        var home = DetailOf("I live in Ohio.");
+        LifeDetailProposal[] open =
+        [
+            Open(new ProposedChange.Change(work.Id, TextOf("I work at Acme.")), null),
+            Open(new ProposedChange.Remove(home.Id), OtherSession),
+        ];
+
+        // Act
+        var plan = LifeDetailProposalPlan.Of(null, [work, home], open,
+        [
+            new ProposedChange.Change(work.Id, TextOf(" i work at ACME. ")),
+            new ProposedChange.Remove(home.Id),
+        ]);
+
+        // Assert
+        plan.Proposed.ShouldBeEmpty();
+    }
+
+    [Test]
+    [Property("Rule", "LD-9")]
+    public void a_change_with_other_words_than_the_open_change_of_its_target_is_proposed()
+    {
+        // Arrange
+        var work = DetailOf("I work at Mercy.");
+        var open = Open(new ProposedChange.Change(work.Id, TextOf("I work at Acme.")), null);
+
+        // Act
+        var plan = LifeDetailProposalPlan.Of(null, [work], [open], [new ProposedChange.Change(work.Id, TextOf("I work at Initech."))]);
+
+        // Assert
+        plan.Proposed.ShouldBe([new ProposedChange.Change(work.Id, TextOf("I work at Initech."))]);
+    }
+
+    [Test]
     public void a_change_of_a_target_that_is_gone_is_dropped()
     {
         // Arrange
