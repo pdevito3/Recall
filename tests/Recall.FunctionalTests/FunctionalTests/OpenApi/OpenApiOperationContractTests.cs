@@ -14,6 +14,31 @@ public class OpenApiOperationContractTests
 {
     private static readonly string[] ChangesOfARecord = ["put", "patch", "delete"];
 
+    private const string JournalRecord = "A journal record. Only its owner reads it, and no permission limits an action of "
+        + "the owner.";
+
+    private const string FixedRevision = "A revision is a fixed copy of a saved draft. No command changes it.";
+
+    private const string ReplacedSummary = "A summary changes only when a new generate replaces it, and no command sends it back.";
+
+    private static readonly (string Dto, string Reason)[] DetailsWithNoActions =
+    [
+        ("CorrectionDto", JournalRecord),
+        ("LifeDetailDto", JournalRecord),
+        ("PersonDto", JournalRecord),
+        ("RecordingDto", JournalRecord),
+        ("SessionDto", JournalRecord),
+        ("TenantDto", "No page of the SPA reads a tenant, so no button reads its actions."),
+        ("RevisionDto", FixedRevision),
+        ("SummaryDto", ReplacedSummary),
+    ];
+
+    private static readonly (string Dto, string Reason)[] DetailsWithNoVersion =
+    [
+        ("RevisionDto", FixedRevision),
+        ("SummaryDto", ReplacedSummary),
+    ];
+
     [Test]
     public async Task each_operation_has_a_tag_and_a_summary()
     {
@@ -155,6 +180,33 @@ public class OpenApiOperationContractTests
     }
 
     [Test]
+    public async Task each_detail_dto_has_allowed_actions_and_a_version()
+    {
+        // Arrange
+        var root = await LoadDocumentAsync();
+        var schemas = root["components"]!["schemas"]!.AsObject();
+
+        // Act
+        var details = Operations(root)
+            .Where(o => o.Method == "get" && o.Name.EndsWith('}'))
+            .Select(o => (o.Name, Dto: SchemaName(o.Operation["responses"]?["200"]?["content"]?["application/json"]?["schema"])))
+            .Where(d => d.Dto is not null)
+            .ToList();
+        var gaps = details
+            .SelectMany(d => RequiredDetailProperties(d.Dto!)
+                .Where(property => schemas[d.Dto!]?["properties"]?[property] is null)
+                .Select(property => $"{d.Name}: {d.Dto} has no {property}. Add {property} to the DTO, so that the SPA "
+                    + "shows only the actions that the caller can do and sends the version with a change. A record with "
+                    + $"no action to allow adds its DTO to {nameof(DetailsWithNoActions)} with the reason, and a record "
+                    + $"that no command changes adds it to {nameof(DetailsWithNoVersion)}."))
+            .ToList();
+
+        // Assert
+        details.ShouldNotBeEmpty();
+        gaps.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task no_schema_is_both_a_request_body_and_a_response()
     {
         // Arrange
@@ -226,6 +278,14 @@ public class OpenApiOperationContractTests
         // Assert
         lists.ShouldNotBeEmpty();
         gaps.ShouldBeEmpty();
+    }
+
+    private static IEnumerable<string> RequiredDetailProperties(string dto)
+    {
+        if (DetailsWithNoActions.All(d => d.Dto != dto))
+            yield return "allowedActions";
+        if (DetailsWithNoVersion.All(d => d.Dto != dto))
+            yield return "version";
     }
 
     private static string? SchemaName(JsonNode? schema)
