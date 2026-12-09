@@ -64,5 +64,10 @@ return Job.Run("new-feature",
         copy.Run("git", "clean", "--force", "-d", "--quiet");
     }),
     new("Build the solution", copy => copy.Run("dotnet", "build", "Recall.slnx", "-p:OpenApiGenerateDocuments=false")),
+    // The sample tools are new MCP contracts. When the contract freeze is on, a developer commits their lines in the
+    // baseline, so the job writes them as a local run does. A removal still fails in the next step.
+    new("Add the sample tools to the contract baselines", copy => copy.Status("env", "-u", "CI", "dotnet", "test",
+        "--solution", "Recall.slnx", "--no-build", "-p:OpenApiGenerateDocuments=false",
+        "--treenode-filter", "/*/*/*/*[Category=ContractFreeze]", "--ignore-exit-code", "8")),
     new("Run the .NET tests", copy => copy.Run("dotnet", "test", "--solution", "Recall.slnx", "--no-build", "-p:OpenApiGenerateDocuments=false")),
 ]);
