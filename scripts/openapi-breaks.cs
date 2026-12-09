@@ -209,7 +209,6 @@ static void WalkInside(JsonElement schemas, JsonElement schema, string path, Has
         WalkInside(schemas, variant, path, seen, emit);
 }
 
-// The types with their formats, and the enum values, of a value, with no schema name
 static (SortedSet<string> Types, SortedSet<string>? Values) Describe(JsonElement schemas, JsonElement schema)
 {
     if (schema.ValueKind != JsonValueKind.Object)
@@ -288,7 +287,6 @@ internal sealed record Entry(string Kind, string Route, string Where, SortedSet<
     /// <summary>The changes from this released entry to <paramref name="now"/> that a released client cannot take.</summary>
     public IEnumerable<string> Changes(Entry now)
     {
-        // A request value may take more types, and a response value may give fewer
         var (wider, narrower) = IsRequest ? (now.Types, Types) : (Types, now.Types);
         if (!wider.Contains("any") && !narrower.IsSubsetOf(wider))
             yield return $"the branch changed its type from {string.Join('|', Types)} to {string.Join('|', now.Types)}";
