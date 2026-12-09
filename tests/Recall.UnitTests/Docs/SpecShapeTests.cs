@@ -70,8 +70,8 @@ public partial class SpecShapeTests
 
             | ID | Rule | Enforced by | Backstop |
             |---|---|---|---|
-            | WO-1 | A work order has a title. | `WorkOrder.Create`, `WorkOrderCard`, `work_orders.title` | |
-            | WO-2 | A work order closes \| ends. | `WorkOrder.Shut`, `OrderGone`, `[Sensitive]`, `frontend/src/gone.ts` | |
+            | WO-1 | A work order has a title. | `WorkOrder.Create()`, `WorkOrderCard`, `work_orders.title` | |
+            | WO-2 | A work order closes \| ends. | `WorkOrder.Shut(order)`, `OrderGone`, `[Sensitive]`, `frontend/src/gone.ts` | |
             | WO-3 (later) | A work order opens again. | `WorkOrder.Reopen` | |
 
             ## 6. Messages
@@ -99,7 +99,7 @@ public partial class SpecShapeTests
 
         // Assert
         faults.ShouldBe([
-            "WO-2 of docs/specs/work-orders.md is enforced by `WorkOrder.Shut`, but the Server, the tests, and frontend/src have no such type, member, or name. Name the code that refuses the change as it is now, or mark the rule (later).",
+            "WO-2 of docs/specs/work-orders.md is enforced by `WorkOrder.Shut(order)`, but the Server, the tests, and frontend/src have no such type, member, or name. Name the code that refuses the change as it is now, or mark the rule (later).",
             "WO-2 of docs/specs/work-orders.md is enforced by `OrderGone`, but the Server, the tests, and frontend/src have no such type, member, or name. Name the code that refuses the change as it is now, or mark the rule (later).",
             "WO-2 of docs/specs/work-orders.md is enforced by `frontend/src/gone.ts`, but the Server, the tests, and frontend/src have no such type, member, or name. Name the code that refuses the change as it is now, or mark the rule (later).",
             "The message of WO-2 in docs/specs/work-orders.md is not a string in Recall.Server or frontend/src: \"This work order is gone.\". Copy the text that the code gives, with {name} for each value that it fills in.",
@@ -329,9 +329,10 @@ public partial class SpecShapeTests
         }
 
         // A name of a type or Type.Member of the Server or the tests, an [Attribute], an identifier of frontend/src, a
-        // column or other name in the Server source, or a file.
+        // column or other name in the Server source, or a file. A call such as Type.Member() names the member.
         public bool Resolves(string symbol)
         {
+            symbol = CallArguments().Replace(symbol, "");
             if (Attribute().Match(symbol) is { Success: true } attribute)
                 return MembersOfType.ContainsKey(attribute.Groups[1].Value + "Attribute") || MembersOfType.ContainsKey(attribute.Groups[1].Value);
 
@@ -365,6 +366,9 @@ public partial class SpecShapeTests
 
         [GeneratedRegex(@"\b[A-Za-z_$][\w$]*\b")]
         private static partial Regex Identifier();
+
+        [GeneratedRegex(@"\([^()]*\)$")]
+        private static partial Regex CallArguments();
 
         [GeneratedRegex(@"^\[(\w+)\]$")]
         private static partial Regex Attribute();
