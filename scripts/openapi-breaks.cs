@@ -67,7 +67,6 @@ if (released.Count == 0)
 }
 
 var currentSet = current.ToHashSet(StringComparer.Ordinal);
-var currentSchemas = current.Where(e => e.StartsWith("property ", StringComparison.Ordinal)).Select(SchemaOf).ToHashSet(StringComparer.Ordinal);
 var currentProperties = current.Where(e => e.StartsWith("property ", StringComparison.Ordinal))
     .ToDictionary(e => e[..e.IndexOf(": ", StringComparison.Ordinal)], StringComparer.Ordinal);
 var breaks = new List<string>();
@@ -78,10 +77,6 @@ foreach (var entry in released.Where(e => !currentSet.Contains(e)))
         breaks.Add($"{entry["route ".Length..]}: the branch removed this released v1 route. {Fix}");
         continue;
     }
-
-    // A schema that is gone was renamed, and a client does not read the name of a schema.
-    if (!currentSchemas.Contains(SchemaOf(entry)))
-        continue;
 
     var name = entry[..entry.IndexOf(": ", StringComparison.Ordinal)];
     var property = name["property ".Length..];
@@ -104,7 +99,7 @@ if (currentSet.SetEquals(released))
     return 0;
 }
 
-// An addition, or the lines of a renamed schema. A run that writes the baseline from the code cannot fail, so CI only
+// An addition. A run that writes the baseline from the code cannot fail, so CI only
 // reports the change.
 if (Environment.GetEnvironmentVariable("CI") is not null)
 {
@@ -118,8 +113,6 @@ Console.Error.WriteLine($"The script wrote the additions of the v1 contract into
 return 1;
 
 void WriteBaseline() => File.WriteAllLines(baselinePath, [.. header, .. current]);
-
-static string SchemaOf(string entry) => entry["property ".Length..entry.IndexOf('.', StringComparison.Ordinal)];
 
 static string TypeIn(string entry) => entry[(entry.IndexOf(": ", StringComparison.Ordinal) + 2)..];
 
@@ -149,7 +142,7 @@ static JsonElement Child(JsonElement element, string name)
 static string TypeOf(JsonElement schema)
 {
     if (schema.ValueKind != JsonValueKind.Object)
-        return "";
+        return "any";
 
     var type = Child(schema, "type") switch
     {
@@ -165,5 +158,6 @@ static string TypeOf(JsonElement schema)
         .SelectMany(list => list.EnumerateArray().Select(TypeOf))
         .Order(StringComparer.Ordinal);
     var items = Child(schema, "items") is { ValueKind: JsonValueKind.Object } i ? $"[{TypeOf(i)}]" : "";
-    return $"{type}{format}{reference}{items}{string.Join('|', variants)}".Trim();
+    var text = $"{type}{format}{reference}{items}{string.Join('|', variants)}".Trim();
+    return text.Length == 0 ? "any" : text;
 }
