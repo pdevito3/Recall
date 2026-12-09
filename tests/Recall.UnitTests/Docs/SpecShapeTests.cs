@@ -1,8 +1,8 @@
 namespace Recall.UnitTests.Docs;
 
+using System.Diagnostics;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using Recall.Server.Domain.ImportBatches;
 using Shouldly;
 
 /// <summary>
@@ -70,8 +70,8 @@ public partial class SpecShapeTests
 
             | ID | Rule | Enforced by | Backstop |
             |---|---|---|---|
-            | WO-1 | A work order has a title. | `WorkOrder.Create()`, `WorkOrderCard`, `work_orders.title` | |
-            | WO-2 | A work order closes \| ends. | `WorkOrder.Shut(order)`, `OrderGone`, `[Sensitive]`, `frontend/src/gone.ts` | |
+            | WO-1 | A work order has a title. | `WorkOrder.Create()`, `WorkOrderCard`, `work_orders.title`, `OrderRules.Check` | |
+            | WO-2 | A work order closes \| ends. | `WorkOrder.Shut(order)`, `OrderGone`, `[Sensitive]`, `frontend/src/gone.ts`, `OrderRules.Waive` | |
             | WO-3 (later) | A work order opens again. | `WorkOrder.Reopen` | |
 
             ## 6. Messages
@@ -87,11 +87,15 @@ public partial class SpecShapeTests
         var index = new CodeIndex(
             new Dictionary<string, HashSet<string>> { ["WorkOrder"] = ["Create", "Close"], ["SensitiveAttribute"] = [] },
             ["WorkOrderCard"],
-            """
-            public static readonly string TitleMessage = $"Give the work order a title of 1 to {MaxTitle} characters.";
-            throw new ConflictException($"The order {order.Title} is closed.");
-            // the column is work_orders.title
-            """,
+            [
+                """
+                public static readonly string TitleMessage = $"Give the work order a title of 1 to {MaxTitle} characters.";
+                throw new ConflictException($"The order {order.Title} is closed.");
+                // the column is work_orders.title
+                """,
+                "static class OrderRules { public static void Check() { } }",
+                "// Waive",
+            ],
             file => file == "frontend/src/card.ts");
 
         // Act
@@ -99,11 +103,12 @@ public partial class SpecShapeTests
 
         // Assert
         faults.ShouldBe([
-            "WO-2 of docs/specs/work-orders.md is enforced by `WorkOrder.Shut(order)`, but the Server, the tests, and frontend/src have no such type, member, or name. Name the code that refuses the change as it is now, or mark the rule (later).",
-            "WO-2 of docs/specs/work-orders.md is enforced by `OrderGone`, but the Server, the tests, and frontend/src have no such type, member, or name. Name the code that refuses the change as it is now, or mark the rule (later).",
-            "WO-2 of docs/specs/work-orders.md is enforced by `frontend/src/gone.ts`, but the Server, the tests, and frontend/src have no such type, member, or name. Name the code that refuses the change as it is now, or mark the rule (later).",
-            "The message of WO-2 in docs/specs/work-orders.md is not a string in Recall.Server or frontend/src: \"This work order is gone.\". Copy the text that the code gives, with {name} for each value that it fills in.",
-            "The message of WO-2 in docs/specs/work-orders.md is enforced by `WorkOrder.GoneMessage`, but the Server, the tests, and frontend/src have no such type, member, or name. Name the code that refuses the change as it is now, or mark the rule (later).",
+            "WO-2 of docs/specs/work-orders.md is enforced by `WorkOrder.Shut(order)`, but the code of the repo has no such type, member, name, or file. Name the code that refuses the change as it is now, or mark the rule (later).",
+            "WO-2 of docs/specs/work-orders.md is enforced by `OrderGone`, but the code of the repo has no such type, member, name, or file. Name the code that refuses the change as it is now, or mark the rule (later).",
+            "WO-2 of docs/specs/work-orders.md is enforced by `frontend/src/gone.ts`, but the code of the repo has no such type, member, name, or file. Name the code that refuses the change as it is now, or mark the rule (later).",
+            "WO-2 of docs/specs/work-orders.md is enforced by `OrderRules.Waive`, but the code of the repo has no such type, member, name, or file. Name the code that refuses the change as it is now, or mark the rule (later).",
+            "The message of WO-2 in docs/specs/work-orders.md is not a string in the code of the repo: \"This work order is gone.\". Copy the text that the code gives, with {name} for each value that it fills in.",
+            "The message of WO-2 in docs/specs/work-orders.md is enforced by `WorkOrder.GoneMessage`, but the code of the repo has no such type, member, name, or file. Name the code that refuses the change as it is now, or mark the rule (later).",
         ]);
     }
 
@@ -191,7 +196,7 @@ public partial class SpecShapeTests
                 if (text.Length == 0)
                     faults.AddRange(Symbols(row[message]).Where(s => !index.Resolves(s)).Select(s => EnforcedByFault($"The message of {ids[0]} in {spec}", s)));
                 else if (!index.HasMessage(text))
-                    faults.Add($"The message of {ids[0]} in {spec} is not a string in Recall.Server or frontend/src: \"{text}\". Copy the text that the code gives, with {{name}} for each value that it fills in.");
+                    faults.Add($"The message of {ids[0]} in {spec} is not a string in the code of the repo: \"{text}\". Copy the text that the code gives, with {{name}} for each value that it fills in.");
             }
         }
 
@@ -199,7 +204,7 @@ public partial class SpecShapeTests
     }
 
     private static string EnforcedByFault(string where, string symbol) =>
-        $"{where} is enforced by `{symbol}`, but the Server, the tests, and frontend/src have no such type, member, or name. Name the code that refuses the change as it is now, or mark the rule (later).";
+        $"{where} is enforced by `{symbol}`, but the code of the repo has no such type, member, name, or file. Name the code that refuses the change as it is now, or mark the rule (later).";
 
     // The text of a message cell up to its first sentence with code in it, such as "The problem type is `urn:...`."
     private static string MessageText(string cell) =>
@@ -290,20 +295,24 @@ public partial class SpecShapeTests
     }
 
     /// <summary>
-    /// The names that a spec can point to: each type of the Server and of this test project with its members, each
-    /// identifier of <c>frontend/src</c>, the source text of the Server and of <c>frontend/src</c>, and the files.
+    /// The names that a spec can point to: each type of the Recall assemblies of this test run with its members, each
+    /// identifier and the text of each source file that git tracks, and the files that git tracks.
     /// </summary>
     private sealed partial record CodeIndex(
         Dictionary<string, HashSet<string>> MembersOfType,
-        HashSet<string> FrontendWords,
-        string Source,
+        HashSet<string> Words,
+        IReadOnlyList<string> Sources,
         Func<string, bool> FileExists)
     {
+        private static readonly string[] SourceExtensions = [".cs", ".ts", ".tsx", ".mjs"];
+
         public static CodeIndex Of(string root)
         {
             var members = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-            foreach (var type in typeof(ImportBatch).Assembly.GetTypes().Concat(typeof(SpecShapeTests).Assembly.GetTypes()))
+            var assemblies = Directory.EnumerateFiles(AppContext.BaseDirectory, "Recall.*.dll")
+                .Select(dll => Assembly.Load(new AssemblyName(Path.GetFileNameWithoutExtension(dll))));
+            foreach (var type in assemblies.SelectMany(assembly => assembly.GetTypes()))
             {
                 var name = type.Name.Split('`')[0];
                 if (!members.TryGetValue(name, out var set))
@@ -311,25 +320,29 @@ public partial class SpecShapeTests
                 set.UnionWith(type.GetMembers(all).Select(m => m.Name.Split('`')[0]));
             }
 
-            var frontend = Directory.EnumerateFiles(Path.Combine(root, "frontend", "src"), "*.*", SearchOption.AllDirectories)
-                .Where(f => f.EndsWith(".ts", StringComparison.Ordinal) || f.EndsWith(".tsx", StringComparison.Ordinal))
-                .Select(File.ReadAllText)
+            var files = RepoFiles(root);
+            var sources = files
+                .Where(f => SourceExtensions.Any(extension => f.EndsWith(extension, StringComparison.Ordinal)))
+                .Select(f => File.ReadAllText(Path.Combine(root, f)))
                 .ToList();
-            var server = Directory.EnumerateFiles(Path.Combine(root, "Recall.Server"), "*.cs", SearchOption.AllDirectories)
-                .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                    && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-                .Select(File.ReadAllText);
-            var words = frontend.SelectMany(text => Identifier().Matches(text).Select(m => m.Value)).ToHashSet(StringComparer.Ordinal);
-            var files = Directory.EnumerateFiles(Path.Combine(root, "frontend", "src"), "*", SearchOption.AllDirectories)
-                .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
-                .ToList();
+            var words = sources.SelectMany(text => Identifier().Matches(text).Select(m => m.Value)).ToHashSet(StringComparer.Ordinal);
 
-            return new CodeIndex(members, words, string.Join('\n', server.Concat(frontend)),
-                file => File.Exists(Path.Combine(root, file)) || files.Any(f => f.EndsWith($"/{file}", StringComparison.Ordinal)));
+            return new CodeIndex(members, words, sources,
+                file => files.Contains(file) || files.Any(f => f.EndsWith($"/{file}", StringComparison.Ordinal)));
         }
 
-        // A name of a type or Type.Member of the Server or the tests, an [Attribute], an identifier of frontend/src, a
-        // column or other name in the Server source, or a file. A call such as Type.Member() names the member.
+        private static List<string> RepoFiles(string root)
+        {
+            using var git = Process.Start(new ProcessStartInfo("git", ["-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+                { RedirectStandardOutput = true }).ShouldNotBeNull();
+            var files = git.StandardOutput.ReadToEnd().Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                .Where(f => File.Exists(Path.Combine(root, f)))
+                .ToList();
+            git.WaitForExit();
+            git.ExitCode.ShouldBe(0, "git ls-files failed, so the test cannot list the code of the repo");
+            return files;
+        }
+
         public bool Resolves(string symbol)
         {
             symbol = CallArguments().Replace(symbol, "");
@@ -340,29 +353,41 @@ public partial class SpecShapeTests
                 return FileExists(symbol);
 
             if (!DottedName().IsMatch(symbol))
-                return Source.Contains(symbol, StringComparison.Ordinal);
+                return Sources.Any(text => text.Contains(symbol, StringComparison.Ordinal));
 
             var parts = symbol.Split('.');
             if (MembersOfType.TryGetValue(parts[0], out var members))
                 return parts.Length == 1 || members.Contains(parts[1]);
 
-            if (parts.Length > 1)
-                return parts[0].All(c => char.IsLower(c) || c == '_') && Regex.IsMatch(Source, $@"\b{Regex.Escape(symbol)}\b");
+            if (parts.Length > 1 && parts[0].All(c => char.IsLower(c) || c == '_'))
+                return HasWord(symbol);
 
-            return FrontendWords.Contains(symbol)
+            if (parts.Length > 1)
+                return Sources.Any(text => text.Contains(parts[1], StringComparison.Ordinal)
+                    && Regex.IsMatch(text, $@"\b(?:class|record|struct|interface|enum)\s+{parts[0]}\b")
+                    && Regex.IsMatch(text, $@"\b{parts[1]}\b"));
+
+            return Words.Contains(symbol)
                 || MembersOfType.Values.Any(m => m.Contains(symbol))
-                || (char.IsLower(symbol[0]) && Regex.IsMatch(Source, $@"\b{Regex.Escape(symbol)}\b"));
+                || (char.IsLower(symbol[0]) && HasWord(symbol));
         }
 
         // A {name} in the spec stands for a value; a number in the spec can be a value that the code fills in.
         public bool HasMessage(string message)
         {
-            var pattern = string.Concat(MessagePart().Matches(message).Select(m =>
+            var parts = MessagePart().Matches(message);
+            var pattern = string.Concat(parts.Select(m =>
                 m.Groups["hole"].Success ? @"[^\n]+?"
                 : m.Groups["number"].Success ? $@"(?:{Regex.Escape(m.Value)}|\{{[^}}\n]*\}})"
                 : Regex.Escape(m.Value)));
-            return Regex.IsMatch(Source, pattern);
+            var longestText = parts.Where(m => m.Groups["text"].Success).Select(m => m.Value).MaxBy(text => text.Length) ?? "";
+            return Matches(longestText, pattern);
         }
+
+        private bool HasWord(string word) => Matches(word, $@"\b{Regex.Escape(word)}\b");
+
+        private bool Matches(string textInEachMatch, string pattern) =>
+            Sources.Any(text => text.Contains(textInEachMatch, StringComparison.Ordinal) && Regex.IsMatch(text, pattern));
 
         [GeneratedRegex(@"\b[A-Za-z_$][\w$]*\b")]
         private static partial Regex Identifier();
