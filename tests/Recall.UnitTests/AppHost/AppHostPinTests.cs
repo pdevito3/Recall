@@ -67,8 +67,28 @@ public partial class AppHostPinTests
             .ShouldBeEmpty("Give each AddContainer image an exact x.y.z tag in its provider class, as the ZeroFactor class does. A tag such as latest or 26.0 floats");
     }
 
+    [Test]
+    [MethodDataSource(nameof(ProviderNames))]
+    public async Task each_postgres_container_has_an_exact_minor_tag(string provider)
+    {
+        // Act
+        await using var builder = await CreateRunAsync(provider);
+
+        // Assert
+        // Postgres numbers a release major.minor, so 17.6 is exact and 17 floats. WithImageTag(Config.PostgresImageTag) sets it.
+        builder.Resources
+            .OfType<PostgresServerResource>()
+            .SelectMany(resource => resource.Annotations.OfType<ContainerImageAnnotation>()
+                .Where(image => image.Tag is null || !ExactPostgresTag().IsMatch(image.Tag))
+                .Select(image => $"{resource.Name}: {image.Image}:{image.Tag}"))
+            .ShouldBeEmpty("Give each AddPostgres an exact major.minor tag with WithImageTag(Config.PostgresImageTag). A tag such as 17 or latest floats");
+    }
+
     [GeneratedRegex(@"^\d+\.\d+\.\d+(-[\w.]+)?$")]
     private static partial Regex ExactPatchTag();
+
+    [GeneratedRegex(@"^\d+\.\d+(-[\w.]+)?$")]
+    private static partial Regex ExactPostgresTag();
 
     private static Task<IDistributedApplicationTestingBuilder> CreateRunAsync(string provider) =>
         DistributedApplicationTestingBuilder.CreateAsync(
