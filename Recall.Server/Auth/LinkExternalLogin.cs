@@ -188,7 +188,3 @@ public sealed class LinkExternalLogin(IServiceScopeFactory scopeFactory, TimePro
         }, cancellationToken);
     }
 }
-
-/// <summary>A link after a temporary password deleted that temporary password (IDP-20). It holds no password and no hash.</summary>
-[AuditActionName("temporary_password_ended")]
-public sealed record TemporaryPasswordEnded(AuditSubject Subject) : AuditAction(Subject);

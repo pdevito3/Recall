@@ -34,8 +34,8 @@ public class ReleasedJobNamesTests
                 + "decode, add a job with a new wire name, and keep the old job until no stored job has its name.");
         var gaps = removed.Order(StringComparer.Ordinal).ToList();
         var added = gaps.Count == 0 ? current.Except(released).Order(StringComparer.Ordinal).ToList() : [];
-        if (ContractFreeze.WritesAdditions && added.Count > 0)
-            File.WriteAllLines(ContractFreeze.PathOf(JobNamesFile), [.. File.ReadAllLines(ContractFreeze.PathOf(JobNamesFile)), .. added]);
+        if (ContractFreeze.WritesAdditions)
+            ContractFreeze.AppendToBaseline(JobNamesFile, added);
 
         // Assert
         current.ShouldNotBeEmpty();
