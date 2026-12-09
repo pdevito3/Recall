@@ -70,8 +70,6 @@ jobs:
           git add --intent-to-add --all
           git diff --exit-code --stat -- Recall.Server/openapi ':(glob)frontend/src/api/generated*/**'
 
-      # A released client reads the v1 contract. When FreezeContracts is on, a change can add to it, but not remove or
-      # retype a route or a property of its baseline. When it is off, the script says so and passes.
       - name: Fail on a breaking change of the v1 contract
         run: dotnet run scripts/openapi-breaks.cs
 

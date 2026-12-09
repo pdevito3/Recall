@@ -1,20 +1,5 @@
 #!/usr/bin/env dotnet
 
-// When the contract freeze is on, fails when the v1 OpenAPI document removes or retypes a route or a body value that
-// its baseline has. A released client reads the v1 contract, so a change may add to it, but not take from it. When the
-// freeze is off, it says so and passes. See docs/backend.md#freeze-the-released-contracts.
-//
-//   dotnet run scripts/openapi-breaks.cs                checks the document against the baseline
-//   dotnet run scripts/openapi-breaks.cs -- --write     writes the baseline from the document
-//
-// The check writes an addition into the baseline and fails, so that CI fails until the baseline is committed. With the
-// CI variable set, it writes nothing. To make a change that breaks a client, keep the v1 route and add the change in a
-// new API version. See docs/backend.md#api-versioning.
-//
-// A body line names the operation, the request or the status, the media type, and the JSON path of the value, not the
-// schema name, because a client never sees a schema name. A renamed schema is not a break, and a renamed schema that
-// drops a property is.
-
 // Nothing publishes this script, so it needs no native AOT packages.
 #:property PublishAot=false
 
@@ -116,7 +101,6 @@ if (currentSet.SetEquals(released))
     return 0;
 }
 
-// An addition. A CI run that writes the baseline from the code cannot fail, so CI only reports it.
 if (InCi())
 {
     Console.Error.WriteLine($"The v1 contract changed, and {BaselineFile} does not have the change. Run "
@@ -136,12 +120,10 @@ static string KeyOf(string entry) => entry[..entry.LastIndexOf(": ", StringCompa
 
 static string TypeIn(string entry) => entry[(entry.LastIndexOf(": ", StringComparison.Ordinal) + 2)..];
 
-// One line for each route, and one for each value of each request and response body, in a fixed order
 static List<string> Entries(JsonElement document)
 {
     var schemas = Child(Child(document, "components"), "schemas");
     var routes = new List<string>();
-    // Variants can give one path more than one type, so the types of a path are merged
     var values = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
     var paths = Child(document, "paths");
     if (paths.ValueKind != JsonValueKind.Object)
@@ -184,8 +166,6 @@ static List<string> Entries(JsonElement document)
     ];
 }
 
-// Writes the type of the value at a JSON path, then each value inside it. A schema that refers to itself stops at its
-// second visit.
 static void Walk(JsonElement schemas, JsonElement schema, string path, HashSet<string> seen, Action<string, string> emit)
 {
     emit(path, TypeOf(schemas, schema));
@@ -219,7 +199,6 @@ static void WalkInside(JsonElement schemas, JsonElement schema, string path, Has
         WalkInside(schemas, variant, path, seen, emit);
 }
 
-// The type and the format of a value, with the types of each variant, and with no schema name
 static string TypeOf(JsonElement schemas, JsonElement schema)
 {
     if (schema.ValueKind != JsonValueKind.Object)

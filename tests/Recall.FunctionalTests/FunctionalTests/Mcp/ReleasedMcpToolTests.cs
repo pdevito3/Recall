@@ -9,12 +9,6 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 using Shouldly;
 
-/// <summary>
-/// An MCP client keeps the tool names and the arguments that it read. The baseline file lists the released tools: a
-/// lost tool, a lost or retyped parameter, or a new required parameter fails. A change that a released client can take,
-/// such as a new tool or a new optional parameter, fails until its line is committed in the file: a local run writes
-/// the line into the file, and a CI run prints it. The test runs only when the contract freeze is on.
-/// </summary>
 public class ReleasedMcpToolTests
 {
     private const string McpToolsFile = "tests/Recall.FunctionalTests/FunctionalTests/Mcp/released-mcp-tools.txt";
@@ -32,7 +26,7 @@ public class ReleasedMcpToolTests
     {
         // Arrange
         // The tools of the running Server, so that a parameter that DI fills is not an argument.
-        // Reflection, a test: it reads the method of the tool. The SDK puts the method first in its metadata.
+        // Reflection, a test: it reads the method of the tool.
         var current = (TestingWebApplicationFactory.Instance.Services.GetRequiredService<IOptions<McpServerOptions>>().Value.ToolCollection ?? [])
             .Where(tool => tool.Metadata.OfType<MethodInfo>().FirstOrDefault()?.DeclaringType?.Assembly == typeof(EntrypointRegistration).Assembly)
             .Select(tool => ToolSignature.Of(tool.ProtocolTool.Name, tool.ProtocolTool.InputSchema))
@@ -101,7 +95,6 @@ public class ReleasedMcpToolTests
 
     private sealed record Parameter(string Type, bool Required);
 
-    /// <summary>A tool name and its parameters, in the form <c>name parameter:type optional?:type</c>.</summary>
     private sealed record ToolSignature(string Name, SortedDictionary<string, Parameter> Parameters)
     {
         public static ToolSignature Parse(string line)

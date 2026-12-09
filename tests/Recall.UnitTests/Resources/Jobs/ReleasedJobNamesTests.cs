@@ -7,12 +7,6 @@ using Recall.Server.Resources.Jobs;
 using Recall.SharedTestHelpers.Utilities;
 using Shouldly;
 
-/// <summary>
-/// BackWave stores the wire name with each job, so a deploy that drops a released name quarantines the stored jobs.
-/// The baseline file lists the released names. A removal fails. A new job fails until its name is committed in the file:
-/// a local run adds the name to the file, and a CI run prints it. The wire name test runs only when the contract freeze
-/// is on.
-/// </summary>
 public class ReleasedJobNamesTests
 {
     private const string JobNamesFile = "tests/Recall.UnitTests/Resources/Jobs/released-job-names.txt";

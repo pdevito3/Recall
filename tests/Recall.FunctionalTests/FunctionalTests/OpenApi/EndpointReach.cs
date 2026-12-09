@@ -12,22 +12,11 @@ using Recall.Server.Domain;
 using Recall.Server.Exceptions;
 using Recall.Server.Resources;
 
-/// <summary>
-/// Finds what the endpoint methods of the Server can reach: a throw of <see cref="ForbiddenAccessException"/>, or a
-/// command that <see cref="RaceRetryBehavior{TRequest,TResponse}"/> runs again. It follows each call inside the Server
-/// from the endpoint method, through the MediatR request that the method makes, to the handler of the request, and from
-/// a new domain event to each of its handlers, which run in the save. Any other call through an interface or into
-/// another assembly ends the walk, so a save through <c>DbContext.SaveChangesAsync</c> does not reach
-/// <see cref="JournalWriteRule"/>. The walk counts that 403 when the endpoint uses a journal type and calls a save.
-/// </summary>
 internal sealed class EndpointReach
 {
-    // The save maps the trigger of a deleted journal owner to 403 for each write. That is not a check of the caller.
     private static readonly HashSet<string> NotACheckOfTheCaller = [typeof(DatabaseConflict).FullName!];
 
-    // The save runs this rule for each write. It refuses only a change to a journal row, so the walk counts it only for
-    // an endpoint that uses a journal type.
-    private static readonly string JournalRule = typeof(JournalWriteRule).FullName!;
+    private static readonly string SaveRuleForJournalRows = typeof(JournalWriteRule).FullName!;
 
     private static readonly string DbContextType = typeof(DbContext).FullName!;
 
@@ -71,15 +60,13 @@ internal sealed class EndpointReach
             .ToLookup(h => h.Message, h => h.Handle, StringComparer.Ordinal);
     }
 
-    /// <param name="server">The assembly of the Server.</param>
-    /// <param name="model">The model of AppDbContext, which names the journal types.</param>
     public static EndpointReach Of(Assembly server, IModel model)
         => new(ModuleDefinition.ReadModule(new MemoryStream(File.ReadAllBytes(server.Location))),
             model.GetEntityTypes().Where(JournalWriteRule.IsJournal).Select(type => type.ClrType));
 
     public bool CanThrowForbidden(MethodInfo endpointMethod)
         => Reaches(endpointMethod, method => Creates(method, type => type == ForbiddenType))
-            || (Reaches(endpointMethod, UsesJournalType) && Reaches(endpointMethod, Saves));
+            || WritesAJournalRowInTheSave(endpointMethod);
 
     public bool SendsRacedCommand(MethodInfo endpointMethod)
         => Reaches(endpointMethod, method => Creates(method, _racedCommands.Contains));
@@ -92,7 +79,7 @@ internal sealed class EndpointReach
         while (queue.TryDequeue(out var method))
         {
             var outermost = Outermost(method.DeclaringType).FullName;
-            if (!seen.Add(method) || !method.HasBody || NotACheckOfTheCaller.Contains(outermost) || outermost == JournalRule)
+            if (!seen.Add(method) || !method.HasBody || NotACheckOfTheCaller.Contains(outermost) || outermost == SaveRuleForJournalRows)
                 continue;
             if (found(method))
                 return true;
@@ -102,6 +89,9 @@ internal sealed class EndpointReach
 
         return false;
     }
+
+    private bool WritesAJournalRowInTheSave(MethodInfo endpointMethod)
+        => Reaches(endpointMethod, UsesJournalType) && Reaches(endpointMethod, Saves);
 
     private bool UsesJournalType(MethodDefinition method)
         => method.Body.Instructions.Any(i => i.Operand is MemberReference member

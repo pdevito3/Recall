@@ -1039,10 +1039,6 @@ internal static class Templates
         }
         """;
 
-    /// <summary>
-    /// The action table of the entity. No rule of an action reads the record, so the table reads only the caller, as
-    /// <c>AgentAction</c> does (docs/backend/domain-entities.md#allowed-actions).
-    /// </summary>
     public static string Action(Spec s)
     {
         var n = s.Names;
@@ -1051,14 +1047,8 @@ internal static class Templates
             namespace {{n.Ns}};
 
             using Ardalis.SmartEnum;
-            using Exceptions;
             using Users;
 
-            /// <summary>
-            /// A command that a caller can send for {{n.A}} {{n.Words}} record. Each action names the permissions that it needs, so
-            /// <see cref="AllowedFor"/> and <see cref="GuardCaller"/> read one table and cannot disagree. Each member reads the
-            /// {{n.WordsPlural}} of the own tenant, so an action needs no read permission.
-            /// </summary>
             public partial class {{e}}Action : ValueObject, IFixedNames
             {
                 private readonly {{e}}ActionEnum _action;
@@ -1074,8 +1064,6 @@ internal static class Templates
                 public static {{e}}Action Update() => new({{e}}ActionEnum.Update);
                 public static {{e}}Action Delete() => new({{e}}ActionEnum.Delete);
 
-                /// <summary>Call it before the load, so a caller without the permission gets a 403 for any ID.</summary>
-                /// <exception cref="ForbiddenAccessException">The caller lacks a permission. The message names the first one.</exception>
                 public void GuardCaller(Caller caller) => caller.Require(_action.Needs);
 
                 internal static IReadOnlyList<{{e}}Action> AllowedFor(Caller caller)
@@ -1179,11 +1167,9 @@ internal static class Templates
             [Mapper]
             public static partial class {{e}}Mapper
             {
-                /// <summary>The DTO with the actions that <paramref name="caller"/> can send for the {{s.Names.Words}}.</summary>
                 public static {{e}}Dto To{{e}}Dto(this {{e}} {{v}}, Caller caller)
                     => {{v}}.To{{e}}DtoWithoutActions() with { AllowedActions = NamesOf({{e}}Action.AllowedFor(caller)) };
 
-                /// <summary>Gives each row of a list the actions that <paramref name="caller"/> can send for it.</summary>
                 public static void AddAllowedActions(this List<{{e}}Dto> {{rows}}, Caller caller)
                 {
                     var allowedActions = NamesOf({{e}}Action.AllowedFor(caller));
