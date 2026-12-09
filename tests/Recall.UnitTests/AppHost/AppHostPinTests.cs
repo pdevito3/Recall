@@ -26,13 +26,29 @@ public partial class AppHostPinTests
         var otherVersions = XDocument.Load(Path.Combine(root, "Directory.Packages.props"))
             .Descendants("PackageVersion")
             .Where(package => package.Attribute("Include")!.Value.StartsWith("Aspire.", StringComparison.Ordinal))
-            .Where(package => package.Attribute("Version")!.Value != sdkVersion)
+            .Where(package => !IsTheSdkVersionOrItsPreview(package.Attribute("Version")!.Value, sdkVersion))
             .Select(package => $"{package.Attribute("Include")!.Value} {package.Attribute("Version")!.Value}");
 
         // Assert
         otherVersions.ShouldBeEmpty(
-            $"Each Aspire.* package in Directory.Packages.props must have the version of {sdk} in Recall.AppHost.csproj. " +
+            $"Each Aspire.* package in Directory.Packages.props must have the version of {sdk} in Recall.AppHost.csproj, or that version with a -preview suffix. " +
             "Run `aspire update`, or set these packages to the SDK version");
+    }
+
+    [Test]
+    [Arguments("13.6.5", true)]
+    [Arguments("13.6.5-preview.1.26101.1", true)]
+    [Arguments("13.6.4", false)]
+    [Arguments("13.6.50", false)]
+    [Arguments("13.6.5-rc.1", false)]
+    [Arguments("13.6.50-preview.1", false)]
+    public void an_aspire_package_has_the_sdk_version_or_its_preview(string version, bool accepted)
+    {
+        // Act
+        var result = IsTheSdkVersionOrItsPreview(version, "13.6.5");
+
+        // Assert
+        result.ShouldBe(accepted);
     }
 
     [Test]
@@ -89,6 +105,9 @@ public partial class AppHostPinTests
 
     [GeneratedRegex(@"^\d+\.\d+(-[\w.]+)?$")]
     private static partial Regex ExactPostgresTag();
+
+    private static bool IsTheSdkVersionOrItsPreview(string version, string sdkVersion) =>
+        version == sdkVersion || version.StartsWith($"{sdkVersion}-preview.", StringComparison.Ordinal);
 
     private static Task<IDistributedApplicationTestingBuilder> CreateRunAsync(string provider) =>
         DistributedApplicationTestingBuilder.CreateAsync(
