@@ -52,7 +52,8 @@ function refusal(command, cwd) {
     if (!args || helpFlags.some((flag) => args.includes(flag))) continue
     const subcommand = args.find((arg) => !arg.startsWith('-'))
     if (!selectsAppHost.has(subcommand)) continue
-    if (!hasFlag(args, '--apphost'))
+    // The Aspire CLI refuses --apphost with --dashboard-url, which reads a dashboard and no AppHost.
+    if (!hasFlag(args, '--apphost') && !hasFlag(args, '--dashboard-url'))
       return `Add --apphost Recall.AppHost and run the command from the root of your checkout.
 Without it, the Aspire CLI picks an AppHost under the current directory, and the worktrees under .claude/worktrees/ hold more than one.`
     if ((subcommand === 'start' || subcommand === 'run') && !hasFlag(args, '--isolated') && inWorktree(cwd))

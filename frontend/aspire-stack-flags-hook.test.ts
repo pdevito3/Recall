@@ -71,6 +71,8 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
   it.each([
     'dotnet aspire start --isolated --non-interactive --apphost Recall.AppHost',
     'dotnet aspire describe --apphost Recall.AppHost',
+    'dotnet aspire otel logs --dashboard-url http://localhost:18888',
+    'dotnet aspire otel spans server --dashboard-url=http://localhost:18888',
     'dotnet aspire ps',
     'dotnet aspire doctor',
     'dotnet aspire --version',
