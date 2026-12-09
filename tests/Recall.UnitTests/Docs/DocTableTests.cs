@@ -49,14 +49,32 @@ public partial class DocTableTests
         using var openApi = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Recall.Server", "openapi", "Recall.Server.json")));
 
         // Act
-        var routes = openApi.RootElement.GetProperty("paths").EnumerateObject().Select(p => PathParameter().Replace(p.Name, "{}")).ToHashSet(StringComparer.Ordinal);
+        var routes = openApi.RootElement.GetProperty("paths").EnumerateObject().Select(p => p.Name).ToList();
         var named = ApiPath().Matches(doc).Select(m => m.Value).Distinct().Order(StringComparer.Ordinal).ToList();
 
         // Assert
         named.ShouldNotBeEmpty();
-        named.Where(path => !routes.Contains(PathParameter().Replace(path, "{}")))
+        named.Where(path => !routes.Any(route => NamesRoute(path, route)))
             .Select(path => $"docs/ios-api-changes.md names {path}, but Recall.Server/openapi/Recall.Server.json has no such path. Write the route as the Server maps it, or remove the row of a route that is gone.")
             .ShouldBeEmpty();
+    }
+
+    [Test]
+    public void a_doc_path_names_a_route_by_its_template_or_by_example_values()
+    {
+        // Arrange
+        string[] routes = ["/api/v1/summaries/{period}/{date}", "/api/v1/users/me"];
+        string[] named =
+        [
+            "/api/v1/summaries/{p}/{d}", "/api/v1/summaries/Week/2026-06-01", "/api/v1/users/me",
+            "/api/v1/users/{id}", "/api/v1/summary/Week/2026-06-01", "/api/v1/summaries/Week",
+        ];
+
+        // Act
+        var unknown = named.Where(path => !routes.Any(route => NamesRoute(path, route)));
+
+        // Assert
+        unknown.ShouldBe(["/api/v1/users/{id}", "/api/v1/summary/Week/2026-06-01", "/api/v1/summaries/Week"]);
     }
 
     [Test]
@@ -114,6 +132,17 @@ public partial class DocTableTests
         rows.ShouldBe(["`read | write` ; Change", "`list` ; Read"]);
     }
 
+    // A path of a doc names a route when each segment is the same, or when the route has a parameter there. Thus an
+    // example such as /summaries/Week/2026-06-01 names /summaries/{period}/{date}, but a {name} of the doc must be a
+    // parameter of the route.
+    private static bool NamesRoute(string path, string route)
+    {
+        var segments = path.Split('/');
+        var routeSegments = route.Split('/');
+        return segments.Length == routeSegments.Length
+            && segments.Zip(routeSegments).All(s => PathParameter().IsMatch(s.Second) || (!PathParameter().IsMatch(s.First) && s.First == s.Second));
+    }
+
     // The rows of the first table whose first header cell is the given text.
     private static List<List<string>> TableUnder(string markdown, string firstHeader)
     {
@@ -164,6 +193,6 @@ public partial class DocTableTests
     [GeneratedRegex(@"/api/v1/[A-Za-z0-9/{}_.-]*[A-Za-z0-9}]")]
     private static partial Regex ApiPath();
 
-    [GeneratedRegex(@"\{[^}]*\}")]
+    [GeneratedRegex(@"^\{[^}]*\}$")]
     private static partial Regex PathParameter();
 }
