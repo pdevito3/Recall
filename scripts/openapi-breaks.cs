@@ -8,13 +8,14 @@ using System.Xml.Linq;
 
 const string DocumentFile = "Recall.Server/openapi/Recall.Server.json";
 const string BaselineFile = "tests/Recall.FunctionalTests/FunctionalTests/OpenApi/released-v1-contract.txt";
-const string Fix = "A released client reads it. Restore it, or make the change in a new API version (docs/backend.md#api-versioning).";
+const string Fix = "Undo the change, or make it in a new API version (docs/backend.md#api-versioning).";
 string[] header =
 [
-    "# The routes and the body values of the released v1 OpenAPI contract of the Server, one on each line:",
+    "# The routes, the parameters, and the body values of the released v1 OpenAPI contract of the Server, one on each line:",
     "# route METHOD path",
-    "# body METHOD path request|status media-type $.json.path: type",
-    "# A released route or body value is not removed or retyped. See scripts/openapi-breaks.cs.",
+    "# param METHOD path in name: type [required] [enum(values)]",
+    "# body METHOD path request|status media-type $.json.path: type [required] [enum(values)]",
+    "# A released client keeps working: see scripts/openapi-breaks.cs for the rules.",
 ];
 
 var write = args is ["--write"];
@@ -63,30 +64,7 @@ if (released.Count == 0)
     return 1;
 }
 
-var currentSet = current.ToHashSet(StringComparer.Ordinal);
-var currentBodies = current.Where(e => e.StartsWith("body ", StringComparison.Ordinal))
-    .ToDictionary(KeyOf, StringComparer.Ordinal);
-var removedRoutes = released.Where(e => e.StartsWith("route ", StringComparison.Ordinal) && !currentSet.Contains(e))
-    .Select(e => e["route ".Length..])
-    .ToHashSet(StringComparer.Ordinal);
-var breaks = new List<string>();
-foreach (var entry in released.Where(e => !currentSet.Contains(e)))
-{
-    if (entry.StartsWith("route ", StringComparison.Ordinal))
-    {
-        breaks.Add($"{entry["route ".Length..]}: the branch removed this released v1 route. {Fix}");
-        continue;
-    }
-
-    var key = KeyOf(entry);
-    var value = key["body ".Length..];
-    if (removedRoutes.Any(route => value.StartsWith($"{route} ", StringComparison.Ordinal)))
-        continue;
-    breaks.Add(currentBodies.TryGetValue(key, out var now)
-        ? $"{value}: the branch changed its type from {TypeIn(entry)} to {TypeIn(now)}. {Fix}"
-        : $"{value}: the branch removed this released v1 value. {Fix}");
-}
-
+var breaks = Breaks(released, current);
 foreach (var line in breaks)
     Console.Error.WriteLine(line);
 if (breaks.Count > 0)
@@ -95,9 +73,9 @@ if (breaks.Count > 0)
     return 1;
 }
 
-if (currentSet.SetEquals(released))
+if (current.ToHashSet(StringComparer.Ordinal).SetEquals(released))
 {
-    Console.WriteLine("The v1 contract keeps each released route and body value.");
+    Console.WriteLine("The v1 contract keeps each released route, parameter, and body value.");
     return 0;
 }
 
@@ -116,25 +94,56 @@ void WriteBaseline() => File.WriteAllLines(baselinePath, [.. header, .. current]
 
 static bool InCi() => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"));
 
-static string KeyOf(string entry) => entry[..entry.LastIndexOf(": ", StringComparison.Ordinal)];
+// The breaks of each released entry, and of each new entry that a released client does not send. A request value may
+// accept more than it did, and a response value may give less than it did, but not the other way.
+static List<string> Breaks(List<string> released, List<string> current)
+{
+    var was = released.Select(Entry.Parse).ToDictionary(e => e.Key, StringComparer.Ordinal);
+    var now = current.Select(Entry.Parse).ToDictionary(e => e.Key, StringComparer.Ordinal);
+    var removedRoutes = was.Values.Where(e => e.Kind == "route" && !now.ContainsKey(e.Key)).Select(e => e.Route).ToHashSet(StringComparer.Ordinal);
+    var breaks = new List<string>();
+    foreach (var old in was.Values.Where(e => e.Kind == "route" || !removedRoutes.Contains(e.Route)))
+    {
+        if (!now.TryGetValue(old.Key, out var changed))
+            breaks.Add($"{old.Name}: the branch removed this released v1 {old.Noun}. {Fix}");
+        else
+            breaks.AddRange(old.Changes(changed).Select(change => $"{old.Name}: {change}. {Fix}"));
+    }
 
-static string TypeIn(string entry) => entry[(entry.LastIndexOf(": ", StringComparison.Ordinal) + 2)..];
+    breaks.AddRange(now.Values
+        .Where(e => e.Kind != "route" && e.IsRequest && e.Required && !was.ContainsKey(e.Key)
+            && was.ContainsKey(e.Parent) && !removedRoutes.Contains(e.Route))
+        .Select(e => $"{e.Name}: the branch added this required {e.Noun}, which a released client does not send. Make it "
+            + "optional, or make the change in a new API version (docs/backend.md#api-versioning)."));
+    return breaks;
+}
 
 static List<string> Entries(JsonElement document)
 {
     var schemas = Child(Child(document, "components"), "schemas");
-    var routes = new List<string>();
-    var values = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+    var entries = new SortedDictionary<string, Entry>(StringComparer.Ordinal);
+    void Add(Entry entry)
+        => entries[entry.Key] = entries.TryGetValue(entry.Key, out var other) ? other.Merge(entry) : entry;
+
     var paths = Child(document, "paths");
     if (paths.ValueKind != JsonValueKind.Object)
-        return routes;
+        return [];
 
     foreach (var path in paths.EnumerateObject())
     {
         foreach (var operation in path.Value.EnumerateObject().Where(o => o.Value.ValueKind == JsonValueKind.Object))
         {
-            var route = $"{operation.Name.ToUpperInvariant()} {path.Name}";
-            routes.Add($"route {route}");
+            // A client sends a path value by its place, not its name, so a renamed path parameter is not a break
+            var route = $"{operation.Name.ToUpperInvariant()} {PathParameter().Replace(path.Name, "{}")}";
+            Add(new Entry("route", route, "", [], false, null));
+            var parameters = Child(operation.Value, "parameters") is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray() : default;
+            foreach (var parameter in parameters.Where(p => Text(Child(p, "in")) is { } place && place != "path"))
+            {
+                var (types, values) = Describe(schemas, Child(parameter, "schema"));
+                Add(new Entry("param", route, $"{Text(Child(parameter, "in"))} {Text(Child(parameter, "name"))}", types,
+                    Child(parameter, "required").ValueKind == JsonValueKind.True, values));
+            }
+
             var bodies = Child(Child(operation.Value, "requestBody"), "content") is { ValueKind: JsonValueKind.Object } request
                 ? request.EnumerateObject().Select(media => (Where: $"request {media.Name}", media.Value))
                 : [];
@@ -147,32 +156,25 @@ static List<string> Entries(JsonElement document)
             }
 
             foreach (var (where, media) in bodies)
-            {
-                Walk(schemas, Child(media, "schema"), "$", [], (value, type) =>
+                Walk(schemas, Child(media, "schema"), "$", false, [], (value, schema, required) =>
                 {
-                    var key = $"body {route} {where} {value}";
-                    if (!values.TryGetValue(key, out var types))
-                        values[key] = types = new SortedSet<string>(StringComparer.Ordinal);
-                    types.UnionWith(type.Split('|'));
+                    var (types, values) = Describe(schemas, schema);
+                    Add(new Entry("body", route, $"{where} {value}", types, required, values));
                 });
-            }
         }
     }
 
-    return
-    [
-        .. routes.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal),
-        .. values.Select(value => $"{value.Key}: {string.Join('|', value.Value.Count > 1 ? value.Value.Where(t => t != "any") : value.Value)}"),
-    ];
+    return [.. entries.Values.OrderBy(e => e.Kind != "route").ThenBy(e => e.Key, StringComparer.Ordinal).Select(e => e.ToString())];
 }
 
-static void Walk(JsonElement schemas, JsonElement schema, string path, HashSet<string> seen, Action<string, string> emit)
+static void Walk(JsonElement schemas, JsonElement schema, string path, bool required, HashSet<string> seen,
+    Action<string, JsonElement, bool> emit)
 {
-    emit(path, TypeOf(schemas, schema));
+    emit(path, schema, required);
     WalkInside(schemas, schema, path, seen, emit);
 }
 
-static void WalkInside(JsonElement schemas, JsonElement schema, string path, HashSet<string> seen, Action<string, string> emit)
+static void WalkInside(JsonElement schemas, JsonElement schema, string path, HashSet<string> seen, Action<string, JsonElement, bool> emit)
 {
     if (schema.ValueKind != JsonValueKind.Object)
         return;
@@ -187,24 +189,28 @@ static void WalkInside(JsonElement schemas, JsonElement schema, string path, Has
 
     if (Child(schema, "properties") is { ValueKind: JsonValueKind.Object } properties)
     {
+        var required = Child(schema, "required") is { ValueKind: JsonValueKind.Array } names
+            ? names.EnumerateArray().Select(n => n.GetString()).ToHashSet(StringComparer.Ordinal)
+            : [];
         foreach (var property in properties.EnumerateObject())
-            Walk(schemas, property.Value, $"{path}.{property.Name}", seen, emit);
+            Walk(schemas, property.Value, $"{path}.{property.Name}", required.Contains(property.Name), seen, emit);
     }
 
     if (Child(schema, "items") is { ValueKind: JsonValueKind.Object } items)
-        Walk(schemas, items, $"{path}[]", seen, emit);
+        Walk(schemas, items, $"{path}[]", false, seen, emit);
     if (Child(schema, "additionalProperties") is { ValueKind: JsonValueKind.Object } values)
-        Walk(schemas, values, $"{path}{{}}", seen, emit);
+        Walk(schemas, values, $"{path}{{}}", false, seen, emit);
     foreach (var variant in Variants(schema))
         WalkInside(schemas, variant, path, seen, emit);
 }
 
-static string TypeOf(JsonElement schemas, JsonElement schema)
+// The types with their formats, and the enum values, of a value, with no schema name
+static (SortedSet<string> Types, SortedSet<string>? Values) Describe(JsonElement schemas, JsonElement schema)
 {
     if (schema.ValueKind != JsonValueKind.Object)
-        return "any";
+        return (["any"], null);
     if (Child(schema, "$ref") is { ValueKind: JsonValueKind.String } reference)
-        return TypeOf(schemas, Child(schemas, reference.GetString()!.Split('/')[^1]));
+        return Describe(schemas, Child(schemas, reference.GetString()!.Split('/')[^1]));
 
     var format = Child(schema, "format") is { ValueKind: JsonValueKind.String } f ? $" {f.GetString()}" : "";
     var types = Child(schema, "type") switch
@@ -214,13 +220,21 @@ static string TypeOf(JsonElement schemas, JsonElement schema)
         _ when Child(schema, "properties").ValueKind == JsonValueKind.Object => ["object"],
         _ => [],
     };
-    var parts = types.Select(type => type == "null" ? type : $"{type}{format}")
-        .Concat(Variants(schema).SelectMany(variant => TypeOf(schemas, variant).Split('|')))
-        .Where(part => part != "any")
-        .Distinct(StringComparer.Ordinal)
-        .Order(StringComparer.Ordinal)
-        .ToList();
-    return parts.Count == 0 ? "any" : string.Join('|', parts);
+    var all = new SortedSet<string>(types.Select(type => type == "null" ? type : $"{type}{format}"), StringComparer.Ordinal);
+    SortedSet<string>? values = Child(schema, "enum") is { ValueKind: JsonValueKind.Array } list
+        ? new(list.EnumerateArray().Select(v => v.ToString()), StringComparer.Ordinal)
+        : null;
+    foreach (var variant in Variants(schema))
+    {
+        var (variantTypes, variantValues) = Describe(schemas, variant);
+        all.UnionWith(variantTypes);
+        if (variantValues is not null)
+            (values ??= new(StringComparer.Ordinal)).UnionWith(variantValues);
+    }
+
+    if (all.Count > 1)
+        all.Remove("any");
+    return (all.Count == 0 ? ["any"] : all, values);
 }
 
 static IEnumerable<JsonElement> Variants(JsonElement schema)
@@ -228,5 +242,92 @@ static IEnumerable<JsonElement> Variants(JsonElement schema)
         .Where(list => list.ValueKind == JsonValueKind.Array)
         .SelectMany(list => list.EnumerateArray());
 
+static string? Text(JsonElement element) => element.ValueKind == JsonValueKind.String ? element.GetString() : null;
+
 static JsonElement Child(JsonElement element, string name)
     => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var child) ? child : default;
+
+/// <summary>One line of the contract: a route, a parameter, or a body value.</summary>
+internal sealed record Entry(string Kind, string Route, string Where, SortedSet<string> Types, bool Required, SortedSet<string>? Values)
+{
+    public string Key => Kind == "route" ? $"route {Route}" : $"{Kind} {Route} {Where}";
+
+    public string Name => Kind == "route" ? Route : $"{Route} {Where}";
+
+    public string Noun => Kind switch { "route" => "route", "param" => "parameter", _ => "value" };
+
+    public bool IsRequest => Kind == "param" || Where.StartsWith("request ", StringComparison.Ordinal);
+
+    // The key of the entry that holds this one: the route of a parameter, or the object of a body value
+    public string Parent => Kind == "param" || !Where.Contains('.', StringComparison.Ordinal)
+        ? $"route {Route}"
+        : $"{Kind} {Route} {Where[..Where.LastIndexOf('.')]}";
+
+    public Entry Merge(Entry other)
+    {
+        var types = new SortedSet<string>(Types.Union(other.Types), StringComparer.Ordinal);
+        if (types.Count > 1)
+            types.Remove("any");
+        SortedSet<string>? values = Values is null && other.Values is null
+            ? null
+            : new((Values ?? []).Union(other.Values ?? []), StringComparer.Ordinal);
+        return this with { Types = types, Required = Required || other.Required, Values = values };
+    }
+
+    /// <summary>The changes from this released entry to <paramref name="now"/> that a released client cannot take.</summary>
+    public IEnumerable<string> Changes(Entry now)
+    {
+        // A request value may take more types, and a response value may give fewer
+        var (wider, narrower) = IsRequest ? (now.Types, Types) : (Types, now.Types);
+        if (!wider.Contains("any") && !narrower.IsSubsetOf(wider))
+            yield return $"the branch changed its type from {string.Join('|', Types)} to {string.Join('|', now.Types)}";
+        if (IsRequest && !Required && now.Required)
+            yield return "the branch made it required, and a released client may not send it";
+        if (!IsRequest && Required && !now.Required)
+            yield return "the branch made it optional, and a released client reads it each time";
+        var (more, fewer) = IsRequest ? (now.Values, Values) : (Values, now.Values);
+        if (fewer is null ? more is not null : more is not null && !fewer.IsSubsetOf(more))
+        {
+            yield return $"the branch changed its values from {ListOf(Values)} to {ListOf(now.Values)}"
+                + (IsRequest ? ", and a released client may send a value that it no longer takes" : ", and a released client may not know a new value");
+        }
+    }
+
+    public override string ToString()
+        => Kind == "route" ? Key : $"{Key}: {string.Join('|', Types)}{(Required ? " required" : "")}{(Values is null ? "" : $" enum({string.Join(',', Values)})")}";
+
+    public static Entry Parse(string line)
+    {
+        var kind = line[..line.IndexOf(' ', StringComparison.Ordinal)];
+        if (kind == "route")
+            return new Entry(kind, line["route ".Length..], "", [], false, null);
+
+        var colon = line.LastIndexOf(": ", StringComparison.Ordinal);
+        var head = line[(kind.Length + 1)..colon].Split(' ');
+        var route = $"{head[0]} {head[1]}";
+        var tail = line[(colon + 2)..].Split(' ');
+        var types = new List<string>();
+        var required = false;
+        SortedSet<string>? values = null;
+        foreach (var token in tail)
+        {
+            if (token == "required")
+                required = true;
+            else if (token.StartsWith("enum(", StringComparison.Ordinal))
+                values = new(token[5..^1].Split(',', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+            else
+                types.Add(token);
+        }
+
+        // A type with a format, such as "integer int32", has a space in it
+        return new Entry(kind, route, string.Join(' ', head[2..]), new(string.Join(' ', types).Split('|'), StringComparer.Ordinal), required, values);
+    }
+
+    private static string ListOf(SortedSet<string>? values) => values is null ? "any value" : string.Join(',', values);
+}
+
+internal partial class Program
+{
+    [System.Text.RegularExpressions.GeneratedRegex(@"\{[^}]*\}")]
+    private static partial System.Text.RegularExpressions.Regex PathParameter();
+}
