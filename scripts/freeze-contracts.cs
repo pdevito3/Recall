@@ -1,5 +1,5 @@
-// Writes the baseline of each released contract from the code: the job wire names and the MCP tool arguments. Run it
-// after you set FreezeContracts to true in Directory.Build.props, and commit the files that it writes. Run it again
+// Writes the baseline of each released contract from the code: the job wire names, the MCP tool arguments, and the v1
+// OpenAPI contract. Run it after you set FreezeContracts to true in Directory.Build.props, and commit the files that it writes. Run it again
 // only to accept a change that breaks a released contract. See docs/backend.md#freeze-the-released-contracts.
 //
 //   dotnet run scripts/freeze-contracts.cs
@@ -51,6 +51,24 @@ if (test.ExitCode != 0)
 {
     Console.Error.WriteLine("dotnet test failed, so the baselines may be incomplete. Correct the failure and run the script again.");
     return test.ExitCode;
+}
+
+// The test run builds the Server, and the Debug build writes the v1 document that the OpenAPI baseline comes from.
+using var openApi = Process.Start(new ProcessStartInfo("dotnet", ["run", "scripts/openapi-breaks.cs", "--", "--write"])
+{
+    WorkingDirectory = root,
+});
+if (openApi is null)
+{
+    Console.Error.WriteLine("The script could not start scripts/openapi-breaks.cs.");
+    return 1;
+}
+
+await openApi.WaitForExitAsync();
+if (openApi.ExitCode != 0)
+{
+    Console.Error.WriteLine("scripts/openapi-breaks.cs could not write the v1 OpenAPI baseline. Correct the failure and run the script again.");
+    return openApi.ExitCode;
 }
 
 Console.WriteLine("The baselines are written. Commit the files that git status shows.");

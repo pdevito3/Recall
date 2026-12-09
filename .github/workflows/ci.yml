@@ -27,8 +27,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-          # The merge commit of a pull request and its first parent, the base, for the check of the v1 contract
-          fetch-depth: 2
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
@@ -72,12 +70,10 @@ jobs:
           git add --intent-to-add --all
           git diff --exit-code --stat -- Recall.Server/openapi ':(glob)frontend/src/api/generated*/**'
 
-      # A released client reads the v1 contract, so a pull request can add to it, but not remove or retype a route or a property
+      # A released client reads the v1 contract. When FreezeContracts is on, a change can add to it, but not remove or
+      # retype a route or a property of its baseline. When it is off, the script says so and passes.
       - name: Fail on a breaking change of the v1 contract
-        if: github.event_name == 'pull_request'
-        run: |
-          git show HEAD^1:Recall.Server/openapi/Recall.Server.json > "$RUNNER_TEMP/base-v1.json"
-          dotnet run scripts/openapi-breaks.cs -- "$RUNNER_TEMP/base-v1.json" Recall.Server/openapi/Recall.Server.json
+        run: dotnet run scripts/openapi-breaks.cs
 
       - name: Build the frontend
         working-directory: frontend
