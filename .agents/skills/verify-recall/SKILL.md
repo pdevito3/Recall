@@ -257,7 +257,7 @@ $S/scripts/cleanup.sh
 
 The script stops only the AppHost whose pid `launch.sh` recorded, and deletes `artifacts/verify/.current`. It never stops a stack that it did not start. It does not delete `artifacts/verify/<RUN_ID>/`. Cleanup is complete when the script prints `cleanup: stopped.` and `dotnet aspire ps` does not show this checkout.
 
-Do not kill processes by name (`dotnet`, `node`, `vite`). Other worktrees and the user run the same processes.
+Do not kill processes by name (`dotnet`, `node`, `vite`, `aspire`, `Recall.AppHost`). Other worktrees and the user run the same processes.
 
 ## Feature map
 

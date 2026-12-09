@@ -1,28 +1,78 @@
 // A PreToolUse hook. Exit code 2 refuses the Bash command and gives stderr to the agent.
-// It refuses pkill and killall of dotnet, node, or vite. Other worktrees and the user run the same processes, so a kill by
-// name stops their stacks too. A guard against a habit, not a security boundary.
+// It refuses a kill of the stack processes by name: pkill or killall of a stack process, and kill of the pids that pgrep or
+// pidof finds for one. Other worktrees and the user run the same processes, so a kill by name stops their stacks too.
+// A guard against a habit, not a security boundary: it reads each command of the line after its wrappers, but
+// `sh -c '...'`, `eval`, and an alias go through.
 import { readFileSync } from 'node:fs'
 
 import { commandSegments } from './command-segments.mjs'
 
-const refusal = `Do not kill dotnet, node, or vite by name. Other worktrees and the user run the same processes.
+const refusal = `Do not kill dotnet, node, vite, aspire, or Recall.AppHost by name. Other worktrees and the user run the same processes.
 To stop the stack of this checkout, run .agents/skills/verify-recall/scripts/cleanup.sh, or dotnet aspire stop --apphost Recall.AppHost.
 To stop one process that you started, run kill with its pid.`
 
-const prefixes = new Set(['sudo', 'time', 'env', 'exec', 'nohup', 'command', 'then', 'do', 'else', '!', '{'])
-const killers = new Set(['pkill', 'killall'])
-const stackProcess = /(^|[^\w-])(dotnet|node|vite)($|[^\w-])/i
+// The words that run the command after them: shell keywords and wrapper programs. Each wrapper names its options that
+// take a value, and the count of operands before the command, such as the duration of timeout.
+const wrapper = (optionsWithValue = [], operands = 0) => ({ optionsWithValue: new Set(optionsWithValue), operands })
+const wrappers = new Map([
+  ...['!', '{', 'then', 'do', 'else', 'if', 'elif', 'while', 'until', 'nohup', 'builtin', 'unbuffer'].map((name) => [name, wrapper()]),
+  ['command', wrapper()],
+  ['exec', wrapper(['-a'])],
+  ['time', wrapper(['-f', '-o'])],
+  ['env', wrapper(['-u', '-C', '-S', '-P', '--unset', '--chdir', '--split-string'])],
+  ['sudo', wrapper(['-u', '-g', '-C', '-D', '-p', '-r', '-t', '-T', '-U', '--user', '--group', '--chdir', '--prompt'])],
+  ['doas', wrapper(['-u', '-C'])],
+  ['nice', wrapper(['-n', '--adjustment'])],
+  ['ionice', wrapper(['-c', '-n', '-p'])],
+  ['stdbuf', wrapper(['-i', '-o', '-e'])],
+  ['caffeinate', wrapper(['-t', '-w'])],
+  ['watch', wrapper(['-n', '--interval'])],
+  ['timeout', wrapper(['-s', '-k', '--signal', '--kill-after'], 1)],
+  ['gtimeout', wrapper(['-s', '-k', '--signal', '--kill-after'], 1)],
+  ['xargs', wrapper(['-a', '-d', '-E', '-I', '-J', '-L', '-n', '-P', '-R', '-s'])],
+])
 
-function killsStackByName(segment) {
+const killersByName = new Set(['pkill', 'killall'])
+const pidFinders = new Set(['pgrep', 'pidof'])
+const stackProcess = /(^|[^\w-])(dotnet|node|vite|aspire|Recall\.AppHost)($|[^\w-])/i
+
+const programName = (word) => word?.split('/').at(-1)
+
+// The words of a segment from its command on, after the variable assignments and the wrappers.
+function commandWords(segment) {
   const words = segment.trim().split(/\s+/)
   let i = 0
-  while (i < words.length && (/^\w+=/.test(words[i]) || prefixes.has(words[i]))) i++
-  if (!killers.has(words[i]?.split('/').at(-1))) return false
-  return words.slice(i + 1).some((word) => !word.startsWith('-') && stackProcess.test(word))
+  while (i < words.length) {
+    if (/^\w+=/.test(words[i])) {
+      i++
+      continue
+    }
+    const runner = wrappers.get(programName(words[i]))
+    if (!runner) break
+    i++
+    while (words[i]?.startsWith('-') && words[i] !== '--') i += runner.optionsWithValue.has(words[i]) ? 2 : 1
+    if (words[i] === '--') i++
+    i += runner.operands
+  }
+  return words.slice(i)
+}
+
+const namesStackProcess = (words) => words.some((word) => !word.startsWith('-') && stackProcess.test(word))
+
+// pgrep or pidof of a stack process, anywhere in the segment, as in `kill "$(pgrep dotnet)"`.
+function findsStackPids(words) {
+  const finder = words.findIndex((word) => pidFinders.has(programName(word)))
+  return finder >= 0 && namesStackProcess(words.slice(finder + 1))
+}
+
+function killsStackByName(command) {
+  const commands = commandSegments(command, { keepQuotedText: true }).map(commandWords)
+  if (commands.some((words) => killersByName.has(programName(words[0])) && namesStackProcess(words.slice(1)))) return true
+  return commands.some((words) => programName(words[0]) === 'kill') && commands.some(findsStackPids)
 }
 
 const { tool_input: toolInput } = JSON.parse(readFileSync(0, 'utf8'))
-if (commandSegments(toolInput.command, { keepQuotedText: true }).some(killsStackByName)) {
+if (killsStackByName(toolInput.command)) {
   console.error(refusal)
   process.exit(2)
 }

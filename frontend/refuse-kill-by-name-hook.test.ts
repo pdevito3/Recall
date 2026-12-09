@@ -34,11 +34,20 @@ describe('the agent hook that refuses a kill of the stack processes by name', ()
     'sudo pkill node',
     'dotnet aspire ps; pkill -f vite || true',
     'cd frontend && killall Node',
+    'pkill -f Recall.AppHost',
+    'killall Recall.AppHost',
+    'pkill -f aspire',
+    'kill $(pgrep dotnet)',
+    'kill -9 "$(pgrep -f vite)"',
+    'kill `pidof node`',
+    'pgrep -f Recall.AppHost | xargs kill',
+    'timeout 5 pkill node',
+    'time -p sudo -u paul nice -n 5 pkill -f dotnet',
   ])('refuses %s', (command) => {
     const result = runHook(command)
 
     expect(result.status).toBe(2)
-    expect(result.stderr).toContain('Do not kill dotnet, node, or vite by name')
+    expect(result.stderr).toContain('Do not kill dotnet, node, vite, aspire, or Recall.AppHost by name')
   })
 
   it.each([
@@ -50,6 +59,9 @@ describe('the agent hook that refuses a kill of the stack processes by name', ()
     'git commit -m "do not run pkill node"',
     'grep -rn "killall dotnet" docs',
     'pgrep -fl vite',
+    'kill $(pgrep -f chromium)',
+    'kill $(cat artifacts/verify/server.pid)',
+    'timeout 5 pkill -f chromium',
     '.agents/skills/verify-recall/scripts/cleanup.sh',
   ])('allows %s', (command) => {
     const result = runHook(command)
