@@ -24,6 +24,10 @@ _Avoid_: Original, transcript
 The polished copy of Raw that Cleanup makes. The User can also edit it by hand. A new Cleanup replaces it, and the prior copy stays as a Revision. If the copy has edits by hand, Cleanup warns the User first.
 _Avoid_: Edited, final, processed
 
+**Passage**:
+A run of the blocks of the current Raw whose words came the same way: from one Take, typed by the User, or unmarked. Words that the User pastes or dictates with the mic of the keyboard are typed. Unmarked words are from before Recall kept this, or from an import. The margin of the Takes style shows the Take, the time of the typing, or nothing. Cleaned and a Revision have no Passages.
+_Avoid_: Part (a part of the audio of a cloud transcription), segment, block, provenance (who set a Topic)
+
 **Draft**:
 The current, autosaved working text of Raw or of Cleaned. A Draft changes, and a Revision does not.
 
@@ -72,8 +76,12 @@ What turns audio into Raw: the server, a cloud model, or a speech model on the d
 _Avoid_: Recognizer, bare "engine"
 
 **Recording**:
-The audio of one upload to a Session, with its slices, its status, and the point up to which its text is in Raw. Audio that did not become text stays stored, and the Recording says why.
+The audio of one upload to a Session, with its slices, its status, and the point up to which its text is in Raw. Audio that did not become text stays stored, and the Recording says why. It holds the audio of one Take.
 _Avoid_: Clip, upload, audio file
+
+**Take**:
+One recording into one Session, from the press of Record to the stop, on any Transcription engine. It has a start time and a length, and its words join Raw. A Take on the server engine has a Recording. A Take on an engine of the phone has none.
+_Avoid_: Clip, capture (the act of dictation on the phone), segment
 
 **Synopsis**:
 The short AI recap of one Session. A Summary covers a period, and a Synopsis does not. A Person rename does not change a Synopsis, so it can keep the old name _(agent default)_.
