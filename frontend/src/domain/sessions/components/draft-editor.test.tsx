@@ -9,8 +9,8 @@ import { AuthKeys } from '@/domain/auth/apis/auth.keys'
 import { PersonKeys } from '@/domain/people/apis/person.keys'
 import { memberSession } from '@/test/session'
 
-import { discardDraftSavers } from '../autosave/draft-saver'
 import { closeEntryLocks } from '../autosave/entry-lock'
+import { discardDraftSavers } from '../autosave/tab-savers'
 import { DraftEditor } from './draft-editor'
 import { DraftNotices } from './draft-notices'
 

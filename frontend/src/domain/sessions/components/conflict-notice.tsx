@@ -2,7 +2,7 @@ import { useId, type Ref } from 'react'
 
 import { Button } from '@/components/ui/button'
 
-import type { DraftConflict } from '../autosave/draft-saver'
+import type { DraftConflict } from '../autosave/draft-state'
 
 const messages: Record<NonNullable<DraftConflict>, string> = {
   wordsMovedToHistory: 'A newer save, or a recording, changed this entry after your words saved. The words on this page are safe in History.',

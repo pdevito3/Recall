@@ -3,7 +3,7 @@ import { commands } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
 import { addCapture, capturesOf, confirmSlice, endCapture, removeCapture, storeSlice, updateCapture, type UploadProblem } from '@/domain/capture/audio-store'
-import { unsentWordsOnThisDevice, type UnsentWords } from '@/domain/sessions/autosave/draft-saver'
+import { unsentWordsOnThisDevice, type UnsentWords } from '@/domain/sessions/autosave/tab-savers'
 // The app sends each request through this client.
 import '@/lib/api-client'
 import { notePageUser } from '@/lib/page-user'
@@ -11,8 +11,8 @@ import { member } from '@/test/session'
 import { settleUnsentWords } from '../apis/unsent-words-at-logout'
 import { UnsentWordsAtLogoutDialog } from './unsent-words-at-logout-dialog'
 
-vi.mock('@/domain/sessions/autosave/draft-saver', async (original) => ({
-  ...(await original<typeof import('@/domain/sessions/autosave/draft-saver')>()),
+vi.mock('@/domain/sessions/autosave/tab-savers', async (original) => ({
+  ...(await original<typeof import('@/domain/sessions/autosave/tab-savers')>()),
   settleDraftSavers: () => Promise.resolve(false),
   unsentWordsOnThisDevice: vi.fn(),
 }))

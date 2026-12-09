@@ -4,9 +4,10 @@ import { useEffect } from 'react'
 import { stopRecordingOfThisTab } from '@/domain/capture/use-capture'
 import { resumeUnsentSetting } from '@/domain/settings/apis/user-setting'
 
-import { isAnyWordOnlyInMemory, refreshWordsOfEditors, resumeUnsentDrafts, settleDraftSavers, wordsOfThisTabOnlyInMemory } from './draft-saver'
+import { resumeUnsentDrafts } from './draft-saver'
 import { prefixOfOutbox } from './outbox'
 import { joinTheOtherTabs, noteThisTabIsBack, noteThisTabLeaves, removeLeftMarksWithNoKey, watchOtherTabs } from './tab-keys'
+import { isAnyWordOnlyInMemory, refreshWordsOfEditors, settleDraftSavers, wordsOfThisTabOnlyInMemory } from './tab-savers'
 import { isAnyTagChangeUnsaved } from './tag-savers'
 import { useOwner } from './use-draft-saver'
 

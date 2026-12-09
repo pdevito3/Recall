@@ -3,7 +3,7 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 
 import { formatInstant, type TimeZone } from '@/lib/zoned-time'
 
-import type { ShownSaveStatus } from '../autosave/draft-saver'
+import type { ShownSaveStatus } from '../autosave/draft-state'
 
 interface SaveStatusLineProps {
   status: ShownSaveStatus

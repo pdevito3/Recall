@@ -2,7 +2,8 @@ import { QueryClient } from '@tanstack/react-query'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { saveRawDraft } from '@/api/generated/sessions/clients/save-raw-draft'
-import { draftSaverFor, stopDraftSavers, type DraftTarget } from '@/domain/sessions/autosave/draft-saver'
+import { draftSaverFor, stopDraftSavers } from '@/domain/sessions/autosave/draft-saver'
+import type { DraftTarget } from '@/domain/sessions/autosave/draft-state'
 import { apiClient } from '@/lib/api-client'
 
 import { logout } from './auth-actions'

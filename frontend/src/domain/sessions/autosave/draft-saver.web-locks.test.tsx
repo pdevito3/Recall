@@ -4,7 +4,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { getSession } from '@/api/generated/sessions/clients/get-session'
 import { saveRawDraft } from '@/api/generated/sessions/clients/save-raw-draft'
 
-import { draftSaverFor, resumeUnsentDrafts, type DraftTarget } from './draft-saver'
+import { draftSaverFor, resumeUnsentDrafts } from './draft-saver'
+import type { DraftTarget } from './draft-state'
 import { closeEntryLocks, handOverWaitMs, lockOfEntry, queryWaitMs, type LockParty } from './entry-lock'
 import type { OutboxEntry } from './outbox'
 

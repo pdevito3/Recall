@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 
 import type { TimeZone } from '@/lib/zoned-time'
 
-import type { ShownSaveStatus } from '../autosave/draft-saver'
+import type { ShownSaveStatus } from '../autosave/draft-state'
 import { SaveStatusLine } from './save-status'
 
 const chicago = 'America/Chicago' as TimeZone

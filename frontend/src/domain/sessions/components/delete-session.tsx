@@ -17,8 +17,8 @@ import {
 import { useDeleteSession } from '../apis/delete-session'
 import { SessionKeys } from '../apis/session.keys'
 import { removeTimelineRow } from '../apis/timeline-cache'
-import { discardDraftSavers, noteDeleteOfDrafts } from '../autosave/draft-saver'
 import { discardMetadataSaver } from '../autosave/metadata-saver'
+import { discardDraftSavers, noteDeleteOfDrafts } from '../autosave/tab-savers'
 
 export function DeleteSession({ session }: { session: SessionDto }) {
   const remove = useDeleteSession()

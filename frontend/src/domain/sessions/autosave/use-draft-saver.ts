@@ -3,7 +3,8 @@ import { useSyncExternalStore } from 'react'
 
 import { authUserQuery } from '@/domain/auth/apis/get-user'
 
-import { draftSaverFor, type DraftSaver, type DraftSnapshot, type DraftTarget } from './draft-saver'
+import { draftSaverFor, type DraftSaver } from './draft-saver'
+import type { DraftSnapshot, DraftTarget } from './draft-state'
 
 export function useOwner() {
   return useQuery(authUserQuery).data?.sub ?? ''

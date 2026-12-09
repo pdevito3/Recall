@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useJournalZone } from '@/domain/settings/apis/user-setting'
 
 import type { DraftChannel } from '../apis/session.keys'
-import { shownStatusOf, type WhyNewWords } from '../autosave/draft-saver'
+import { shownStatusOf, type WhyNewWords } from '../autosave/draft-state'
 import { useDraftSaver } from '../autosave/use-draft-saver'
 import { EditorToolbar } from '../editor/editor-toolbar'
 import { focusEditorIn } from '../editor/focus-editor'

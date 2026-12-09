@@ -12,8 +12,8 @@ let wordsInAKey: string[] = []
 const holdInMemory = (words: string[], inAKey: string[] = []) => {
   wordsInMemory = words
   wordsInAKey = inAKey
-  vi.doMock('@/domain/sessions/autosave/draft-saver', async (original) => ({
-    ...(await original<typeof import('@/domain/sessions/autosave/draft-saver')>()),
+  vi.doMock('@/domain/sessions/autosave/tab-savers', async (original) => ({
+    ...(await original<typeof import('@/domain/sessions/autosave/tab-savers')>()),
     wordsOfThisTabOnlyInMemory: () => wordsInMemory,
     unsentWordsOnThisDevice: () => [
       ...wordsInMemory.map((words) => ({ words, isRefused: false, isOnlyInMemory: true, discard: () => undefined })),
@@ -112,7 +112,7 @@ describe('a login after a sign-out', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
-    vi.doUnmock('@/domain/sessions/autosave/draft-saver')
+    vi.doUnmock('@/domain/sessions/autosave/tab-savers')
   })
 
   it('shows the words that only the memory holds after the logout, also words typed while it ran, and leaves only at Leave', async () => {
@@ -467,7 +467,7 @@ describe('a sign-out in another tab', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
-    vi.doUnmock('@/domain/sessions/autosave/draft-saver')
+    vi.doUnmock('@/domain/sessions/autosave/tab-savers')
   })
 
   it('hides the page, clears the data of this tab, and goes to the signed-out page', async () => {

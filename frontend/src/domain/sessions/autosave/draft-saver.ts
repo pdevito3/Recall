@@ -2,103 +2,27 @@ import { notifyManager, type QueryClient } from '@tanstack/react-query'
 
 import type { DraftSaveResultDto } from '@/api/generated/models/types/draft-save-result-dto'
 import type { SessionDto } from '@/api/generated/models/types/session-dto'
-import type { SessionForCreationDto } from '@/api/generated/models/types/session-for-creation-dto'
 import { addSession } from '@/api/generated/sessions/clients/add-session'
 import { getCleanedRevision } from '@/api/generated/sessions/clients/get-cleaned-revision'
 import { getRawRevision } from '@/api/generated/sessions/clients/get-raw-revision'
-import { getSession } from '@/api/generated/sessions/clients/get-session'
 import { saveCleanedDraft } from '@/api/generated/sessions/clients/save-cleaned-draft'
 import { saveRawDraft } from '@/api/generated/sessions/clients/save-raw-draft'
 import { Notification } from '@/components/notification'
 import { newUuid } from '@/lib/new-uuid'
-import { retryUnlessRefused } from '@/lib/problem-details'
 
-import { SessionKeys, type DraftChannel } from '../apis/session.keys'
-import { patchTimelineRow, refreshTimelineHead } from '../apis/timeline-cache'
-import { holdsEachWordOf, joinWords, mentionedPersonIds, mergeWords, plainPreviewOf } from '../editor/content'
+import { SessionKeys } from '../apis/session.keys'
+import { refreshTimelineHead } from '../apis/timeline-cache'
+import { holdsEachWordOf, joinWords, mergeWords } from '../editor/content'
 import { mergeDraft } from '../editor/merge-draft'
 import { pointAtCreatedSession, pointAtNewEntry } from './composer-pointer'
-import { closeEntryLocks, lockOfEntry, type EditingPlace, type EntryLock, type HandedEntry, type HandOver, type LockParty } from './entry-lock'
+import { asReadFailure, keepSessionCurrent, patchRow, readSessionNow } from './draft-cache'
+import { draftKey, fateOfWords, newestFirst, queueOf, stampAfter, statesOf, waitAfterLosses, wordsOfAState, type DraftSnapshot, type DraftTarget, type WhyNewWords } from './draft-state'
+import { closeEntryLocks, lockOfEntry, type EntryLock, type HandedEntry, type HandOver, type LockParty } from './entry-lock'
 import { readOutbox, removeFromOutbox, writeToOutbox, type OutboxEntry } from './outbox'
-import { emptyQueue, queueWithRefusal, queueWithUnanswered, type SaveQueue, type SaveStatus, type Stamped } from './save-queue'
-import { isARowThatIsGone, isFinalRefusal, SerialSaver } from './serial-saver'
-import { isKeyStored, thisTab, type OtherTabReport } from './tab-keys'
-
-export type DraftConflict = 'wordsMovedToHistory' | 'discardedInAnotherTab' | null
-
-export type ShownSaveStatus = SaveStatus | { kind: 'savedInHistory'; at: string } | { kind: 'waitingForAnotherWriter' }
-
-export interface DraftSnapshot {
-  status: SaveStatus
-  conflict: DraftConflict
-  sessionId: string | null
-  baseRevision: number
-  movedFromDeletedEntry: boolean
-  isOnlyInMemory: boolean
-  waitsForAnotherWriter: boolean
-  /** Where the entry is edited. A page edits only `here`, and it shows the words with no edit otherwise. */
-  editing: EditingPlace
-  /** The newest unsent words of the tab that edits, from its key. Null when that tab holds none. */
-  wordsOfTheEditor: string | null
-}
-
-export type DraftNotice =
-  | { kind: 'moved'; saver: DraftSaver; sessionId: string | null }
-  | { kind: 'joined'; saver: DraftSaver; sessionId: string | null }
-  | { kind: 'inHistory'; saver: DraftSaver; sessionId: string | null; words: string }
-  | { kind: 'refused'; saver: DraftSaver; reason: string; words: string }
-  | { kind: 'waiting'; saver: DraftSaver; words: string }
-  | { kind: 'onlyInMemory'; saver: DraftSaver; reason: string | null; canDiscard: boolean; words: string }
-
-export function shownStatusOf({ status, conflict, waitsForAnotherWriter }: DraftSnapshot): ShownSaveStatus {
-  if (waitsForAnotherWriter && status.kind !== 'refused') return { kind: 'waitingForAnotherWriter' }
-  if (status.kind !== 'saved' || conflict === null) return status
-  return conflict === 'wordsMovedToHistory' ? { kind: 'savedInHistory', at: status.at } : { kind: 'idle' }
-}
-
-export type WhyNewWords = 'heldWordsJoined' | 'draftHoldsMore' | 'mergedIntoNewest'
-
-const lossesBeforeAWait = 3
-const firstWaitMs = 1_000
-const longestWaitMs = 30_000
-
-/** Step 6 of the steps after `Lost` in `docs/ios-api-changes.md`, as the iOS client does it: a writer slower than another writer loses each save, so after 3 `Lost` in a row the next read waits, 1 s first, twice as long after each later `Lost` up to 30 s, plus a random part of up to half the wait. `jitter` is in 0 to 1. */
-export function waitAfterLosses(lostInARow: number, jitter: number): number {
-  const doublings = lostInARow - lossesBeforeAWait
-  if (doublings < 0) return 0
-  const wait = Math.min(firstWaitMs * 2 ** Math.min(doublings, 8), longestWaitMs)
-  return wait + (wait / 2) * Math.min(Math.max(jitter, 0), 1)
-}
-
-/** A refused read is no refusal of the words, so the save goes again. A read of an entry that is gone moves the words. */
-const asReadFailure = (error: unknown): never => {
-  throw isFinalRefusal(error) && !isARowThatIsGone(error) ? new Error('The read failed.') : error
-}
-
-const readRetryMs = 1_000
-
-/** A read with one retry, as the query of a Session has. */
-async function readSession(id: string, signal?: AbortSignal): Promise<SessionDto> {
-  const read = () => getSession({ path: { id }, signal, options: { suppressErrorToast: true } })
-  try {
-    return await read()
-  } catch (error) {
-    if (signal?.aborted || !(error instanceof Error) || !retryUnlessRefused(0, error)) throw error
-    await new Promise((resolve) => setTimeout(resolve, readRetryMs))
-    return read()
-  }
-}
-
-/** A save after a loss needs a new `savedAt`. The same `savedAt` with the same words is a replay, and it gets `Lost` again. */
-const stampAfter = (...stamps: string[]) => new Date(Math.max(Date.now(), ...stamps.map((savedAt) => Date.parse(savedAt) + 1).filter(Number.isFinite))).toISOString()
-
-/** Where the words of a save are, by the text of the Draft. A word of these words that is not in the Draft needs the person. */
-export type WordsFate = 'areTheDraft' | 'areInTheDraft' | 'onlyInHistory'
-
-export function fateOfWords(words: string, draft: string): WordsFate {
-  if (words === draft) return 'areTheDraft'
-  return holdsEachWordOf(draft, words) ? 'areInTheDraft' : 'onlyInHistory'
-}
+import type { Stamped } from './save-queue'
+import { isARowThatIsGone, SerialSaver } from './serial-saver'
+import { isKeyStored, thisTab } from './tab-keys'
+import { everySaver, helpers, isKeyOfASaverHere, refreshDraftNotices, refreshWordsOfEditors, savers, withKeyToTake, type DraftNotice } from './tab-savers'
 
 /** `reply` is null when no save went: a sign-out in another tab discarded the key, or the send was the read after `Lost`. `newest` is the read that a save needs after `Kept` or `Lost`. */
 interface SaveAnswer {
@@ -107,36 +31,10 @@ interface SaveAnswer {
   isReadAfterLoss?: boolean
 }
 
-export interface DraftTarget {
-  owner: string
-  channel: DraftChannel
-  clientSessionId: string
-  startedAt: string
-  timeZone?: SessionForCreationDto['timeZone']
-  sessionId: string | null
-  baseRevision: number
-  /** The text of the Draft at `baseRevision`, so that a merge takes only the change of the person. Null for a key of an older version, as `OutboxEntry` says. */
-  baseText: string | null
-  /** Asked at the create, because the person can turn capture off after the first word. */
-  location?: () => Promise<{ latitude: number; longitude: number } | null>
-}
-
-/** The queue of a key: the change in flight goes again first with its own `savedAt`, so a save that won answers `Kept`, and then the newest change goes. */
-function queueOf({ change, sent, refusal }: OutboxEntry): SaveQueue<string> {
-  if (change && refusal) return queueWithRefusal(change, refusal)
-  if (change) return sent ? queueWithUnanswered(sent, change) : queueWithUnanswered(change)
-  return emptyQueue()
-}
-
-/** What a tab that takes a key sends: the words, their base, and the entry. A change of `sent` alone sends no other words. */
-const wordsOfAState = ({ sessionId, baseRevision, baseText, change, held, wordsInHistory, refusal, readsFirst }: OutboxEntry) =>
-  JSON.stringify([sessionId, baseRevision, baseText, change?.value ?? null, held ?? null, wordsInHistory ?? null, refusal ?? null, readsFirst ?? false])
-
 const pauseInTypingMs = 800
 const holdReadLimitMs = 30_000
 const holdReadRetryMs = 2_000
 const takeReadLimitMs = 3_000
-const previewLength = 200
 
 export class DraftSaver implements LockParty {
   private target: DraftTarget
@@ -283,7 +181,7 @@ export class DraftSaver implements LockParty {
       const limit = setTimeout(() => stopRead.abort(), holdReadLimitMs)
       const session = id === null
         ? null
-        : await this.readSessionNow(id, stopRead.signal).catch((error: unknown) => (isARowThatIsGone(error) ? null : undefined))
+        : await readSessionNow(this.queryClient, id, stopRead.signal).catch((error: unknown) => (isARowThatIsGone(error) ? null : undefined))
       clearTimeout(limit)
       if (!isCurrent()) return
       if (session === undefined) {
@@ -415,7 +313,7 @@ export class DraftSaver implements LockParty {
     if (!id) return null
     const repliesBefore = this.replyCount
     const unsettledBefore = this.unsettledText()
-    const newest = await this.readSessionNow(id).catch(() => {
+    const newest = await readSessionNow(this.queryClient, id).catch(() => {
       Notification.error('The newest words did not load. Try again.')
       return null
     })
@@ -652,7 +550,7 @@ export class DraftSaver implements LockParty {
     // Offline, a read waits for the network, and the person must not wait for it.
     const limit = new Promise<null>((resolve) => setTimeout(() => resolve(null), takeReadLimitMs))
     const take = this.takeCount
-    const read = id ? await Promise.race([this.readSessionNow(id).catch(() => null), limit]) : null
+    const read = id ? await Promise.race([readSessionNow(this.queryClient, id).catch(() => null), limit]) : null
     // A later take during the read can bring words on an older base. They keep that base until they merge, and the page shows the words of that take.
     if (this.isStopped || this.lock.editingPlace !== 'here' || take !== this.takeCount) return
     if (read) this.moveBaseToDraftIn(read)
@@ -741,19 +639,7 @@ export class DraftSaver implements LockParty {
   private async readForAnswer(signal: AbortSignal) {
     const id = this.snapshot.sessionId
     if (!id) return null
-    return this.readSessionNow(id, signal).catch(asReadFailure)
-  }
-
-  /**
-   * A read of the server that no other read answers. In the query cache, a second read or a stop cancels the first read,
-   * and the first read then gives the older data of the cache. An older base makes the next save `Lost`, and its merge shows words twice.
-   */
-  private async readSessionNow(id: string, signal?: AbortSignal) {
-    // A poll that started before the save can still run, and its older answer must not replace this read in the cache.
-    await this.queryClient.cancelQueries({ queryKey: SessionKeys.detail(id), exact: true })
-    const session = await readSession(id, signal)
-    this.queryClient.setQueryData(SessionKeys.detail(id), session)
-    return session
+    return readSessionNow(this.queryClient, id, signal).catch(asReadFailure)
   }
 
   private async saveWords(change: Stamped<string>, signal: AbortSignal) {
@@ -803,7 +689,7 @@ export class DraftSaver implements LockParty {
       this.lostInARow = 0
       if (this.snapshot.waitsForAnotherWriter) this.update({ waitsForAnotherWriter: false })
     }
-    if (newest && id && this.isRaw) this.patchRow(id, newest.rawText, newest)
+    if (newest && id && this.isRaw) patchRow(this.queryClient, id, newest.rawText, newest)
     if (isReadAfterLoss) {
       this.readsBeforeNextSave = false
       if (newest) this.mergeIntoRead(change, newest)
@@ -811,7 +697,7 @@ export class DraftSaver implements LockParty {
     }
     if (reply && !newest) {
       this.noteWordsAreTheDraft(change.value, reply.draftRevision ?? this.snapshot.baseRevision, change)
-      if (id) this.keepSessionCurrent(id, reply, change.value)
+      if (id) keepSessionCurrent(this.queryClient, this.target.channel, id, reply, change.value)
       return
     }
     const fate = newest ? fateOfWords(change.value, this.draftTextIn(newest)) : 'onlyInHistory'
@@ -904,33 +790,6 @@ export class DraftSaver implements LockParty {
     this.update({ conflict: 'wordsMovedToHistory' })
   }
 
-  private keepSessionCurrent(id: string, reply: DraftSaveResultDto, words: string) {
-    const key = SessionKeys.detail(id)
-    const isLoaded = this.queryClient.getQueryData(key) !== undefined
-    void this.queryClient.cancelQueries({ queryKey: key, exact: true }).then(() => {
-      if (!isLoaded) void this.queryClient.invalidateQueries({ queryKey: key, exact: true })
-    })
-    this.queryClient.setQueryData<SessionDto>(key, (session) => {
-      if (!session) return session
-      const draftRevision = reply.draftRevision ?? session.rawDraftRevision
-      const draft = this.isRaw
-        ? { rawLatestRevision: reply.latestRevision, rawDraftRevision: draftRevision, rawText: words, rawSavedAt: reply.savedAt, personIds: mentionedPersonIds(words, session.cleanedText) }
-        : { cleanedLatestRevision: reply.latestRevision, cleanedDraftRevision: draftRevision, cleanedText: words, cleanedSavedAt: reply.savedAt, personIds: mentionedPersonIds(session.rawText, words) }
-      return { ...session, ...draft, cleanupStatus: reply.cleanupStatus, version: reply.version }
-    })
-    if (this.isRaw) this.patchRow(id, words, reply)
-  }
-
-  private patchRow(id: string, words: string, current: Pick<SessionDto, 'cleanupStatus' | 'version'>) {
-    const cleaned = this.queryClient.getQueryData<SessionDto>(SessionKeys.detail(id))?.cleanedText ?? null
-    patchTimelineRow(this.queryClient, id, {
-      preview: plainPreviewOf(words, previewLength),
-      personIds: mentionedPersonIds(words, cleaned),
-      cleanupStatus: current.cleanupStatus,
-      version: current.version,
-    })
-  }
-
   /**
    * One key holds all the text of this saver, with its base. A write replaces the older key. A failed write removes it when it holds other words, so the words are only in this page, and its notice says so.
    * Only the tab that edits writes words to send. A hold is the words of this tab, so it stays in a key in any tab.
@@ -992,28 +851,12 @@ export class DraftSaver implements LockParty {
   }
 }
 
-const savers = new Map<string, DraftSaver>()
-
 /** Each saver of this tab names its states from one count, so two savers of one entry never name a state the same. */
 let stateCount = 0
 const nextStateId = () => `${thisTab}.${(stateCount += 1)}`
 
-/** Savers that finish the words of a tab that left beside the saver of this tab. Each goes with its own base, as that tab would have. */
-const helpers = new Set<DraftSaver>()
-
 /** A tab that leaves takes no more text, also when the answer of another tab comes after the leave. */
 let hasStopped = false
-
-const draftKey = ({ clientSessionId, channel }: Pick<DraftTarget, 'clientSessionId' | 'channel'>) =>
-  `${clientSessionId}.${channel}`
-
-const newestFirst = (one: HandedEntry, other: HandedEntry) =>
-  (other.entry.change?.savedAt ?? other.entry.startedAt).localeCompare(one.entry.change?.savedAt ?? one.entry.startedAt)
-
-const isKeyOfASaverHere = (storageKey: string | null) => storageKey !== null && everySaver().some((saver) => saver.writesKey(storageKey))
-/** A handed key that is gone, or that a saver of this tab writes now, is not the key of these words. */
-const withKeyToTake = (handed: HandedEntry): HandedEntry => ({ ...handed, storageKey: handed.storageKey !== null && isKeyStored(handed.storageKey) && !isKeyOfASaverHere(handed.storageKey) ? handed.storageKey : null })
-const statesOf = (drafts: HandedEntry[]) => drafts.flatMap(({ entry }) => entry.stateId ?? [])
 
 /** The saver of a draft in this tab. It edits when this tab holds the lock of the entry, and it starts from the words and base of the last editor. */
 export function draftSaverFor(target: DraftTarget, queryClient: QueryClient, isNewEntry = false): DraftSaver {
@@ -1023,18 +866,6 @@ export function draftSaverFor(target: DraftTarget, queryClient: QueryClient, isN
   const saver = new DraftSaver(target, queryClient, { isNewEntry })
   savers.set(key, saver)
   return saver
-}
-
-export function discardDraftSavers(clientSessionId: string) {
-  for (const channel of ['raw', 'cleaned'] as const) {
-    savers.get(draftKey({ clientSessionId, channel }))?.discard()
-  }
-}
-
-export function noteDeleteOfDrafts(clientSessionId: string, isRunning: boolean) {
-  for (const channel of ['raw', 'cleaned'] as const) {
-    savers.get(draftKey({ clientSessionId, channel }))?.noteDelete(isRunning)
-  }
 }
 
 /** Each draft with words in a key of another tab gets a saver here. It takes the words when the lock of the entry comes to this tab, after the tab that edits left. */
@@ -1053,80 +884,8 @@ export function resumeUnsentDrafts(owner: string, queryClient: QueryClient) {
   refreshDraftNotices()
 }
 
-export function refreshWordsOfEditors() {
-  for (const saver of savers.values()) saver.refreshWordsOfTheEditor()
-}
-
-const everySaver = () => [...new Set([...savers.values(), ...helpers])]
-
-let shownNotices: DraftNotice[] = []
-const noticeListeners = new Set<() => void>()
-
-const isSameNotice = (one: DraftNotice, other: DraftNotice) =>
-  Object.keys(one).length === Object.keys(other).length && Object.entries(one).every(([key, value]) => Object.is(value, other[key as keyof DraftNotice]))
-
-function refreshDraftNotices() {
-  const notices = everySaver().flatMap((saver) => saver.notice() ?? [])
-  if (notices.length === shownNotices.length && notices.every((notice, index) => isSameNotice(notice, shownNotices[index]))) return
-  shownNotices = notices
-  for (const listener of noticeListeners) listener()
-}
-
-export const draftNotices = () => shownNotices
-
-export function subscribeToDraftNotices(listener: () => void) {
-  noticeListeners.add(listener)
-  return () => {
-    noticeListeners.delete(listener)
-  }
-}
-
-export const isAnyWordOnlyInMemory = () => everySaver().some((saver) => saver.isHoldingWordsOnlyInMemory())
-
-export async function settleDraftSavers() {
-  const settled = await Promise.all(everySaver().map((saver) => saver.settle()))
-  return settled.every(Boolean)
-}
-
 export function stopDraftSavers() {
   hasStopped = true
   for (const saver of everySaver()) saver.stop()
   closeEntryLocks()
 }
-
-/** A key that only keeps a notice about words in History holds words that the Server has, so no key stays for the next person of this device. */
-export function removeNoticesOfWordsInHistory(owner: string | null) {
-  if (owner === null) return
-  for (const { storageKey, entry } of readOutbox(owner)) {
-    if (entry.change === null && !entry.held) removeFromOutbox(storageKey)
-  }
-}
-
-export const wordsOfThisTabOnlyInMemory = () =>
-  everySaver().flatMap((saver) => (saver.isHoldingWordsOnlyInMemory() ? (saver.unsentWords() ?? []) : []))
-
-export interface UnsentWords {
-  words: string
-  isRefused: boolean
-  isOnlyInMemory: boolean
-  discard: () => void
-}
-
-/** All the words that a sign-out leaves on this device or loses. A discard removes only the text of this list. Words typed after the list stay in their key, and they return with a notice. */
-export function unsentWordsOnThisDevice(owner: string | null, otherTabs: OtherTabReport[]): UnsentWords[] {
-  const ofThisTab = everySaver().flatMap((saver) => {
-    const words = saver.unsentWords()
-    return words === null ? [] : { words, isRefused: saver.getSnapshot().status.kind === 'refused', isOnlyInMemory: saver.isHoldingWordsOnlyInMemory(), discard: () => saver.unsentWords() === words && saver.discard() }
-  })
-  // A key that a saver of this tab took from another tab is in the list of this tab, with the words of that saver.
-  const inKeysOfOtherTabs = (owner === null ? [] : readOutbox(owner)).filter(({ writer, storageKey }) => writer !== thisTab && !isKeyOfASaverHere(storageKey)).flatMap(({ storageKey, entry }) => {
-    const unsent = [entry.change?.value ?? null, entry.held ?? null].filter((text) => text !== null)
-    return unsent.length === 0 ? [] : { words: unsent.reduce(joinWords), isRefused: Boolean(entry.refusal), isOnlyInMemory: false, discard: () => removeFromOutbox(storageKey) }
-  })
-  const inMemoryOfOtherTabs = otherTabs.flatMap(({ wordsOnlyInMemory }) => wordsOnlyInMemory.map((words) => ({ words, isRefused: false, isOnlyInMemory: true, discard: () => undefined })))
-  return [...ofThisTab, ...inKeysOfOtherTabs, ...inMemoryOfOtherTabs]
-}
-
-/** A list goes stale: a tab whose write finds no room removes its key, and its words are then only in its memory. So an answer holds only while each word that a sign-out loses now is a word that the answered list named as lost. */
-export const losesOnlyNamedWords = (answered: UnsentWords[], now: UnsentWords[]) =>
-  now.every(({ words, isOnlyInMemory }) => !isOnlyInMemory || answered.some((named) => named.isOnlyInMemory && named.words === words))

@@ -3,7 +3,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
 import { saveRawDraft } from '@/api/generated/sessions/clients/save-raw-draft'
-import { draftSaverFor, stopDraftSavers, type DraftTarget } from '@/domain/sessions/autosave/draft-saver'
+import { draftSaverFor, stopDraftSavers } from '@/domain/sessions/autosave/draft-saver'
+import type { DraftTarget } from '@/domain/sessions/autosave/draft-state'
 
 import { ProblemDetailsError } from '@/lib/problem-details'
 
