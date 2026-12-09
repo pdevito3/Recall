@@ -26,6 +26,8 @@ export type RevokePersonalAccessTokenStatus403 = ProblemDetails;
 
 export type RevokePersonalAccessTokenStatus404 = ProblemDetails;
 
+export type RevokePersonalAccessTokenStatus409 = ValidationProblemDetails;
+
 export type RevokePersonalAccessTokenStatus422 = ValidationProblemDetails;
 
 export type RevokePersonalAccessTokenStatus507 = ProblemDetails;
@@ -42,6 +44,7 @@ export type RevokePersonalAccessTokenResponses = {
     "401": RevokePersonalAccessTokenStatus401;
     "403": RevokePersonalAccessTokenStatus403;
     "404": RevokePersonalAccessTokenStatus404;
+    "409": RevokePersonalAccessTokenStatus409;
     "422": RevokePersonalAccessTokenStatus422;
     "507": RevokePersonalAccessTokenStatus507;
 };

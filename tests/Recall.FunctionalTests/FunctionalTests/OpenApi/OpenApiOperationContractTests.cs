@@ -89,22 +89,42 @@ public class OpenApiOperationContractTests
     }
 
     [Test]
+    public async Task each_operation_that_sends_a_command_that_runs_again_when_raced_declares_a_conflict()
+    {
+        // Arrange
+        var root = await LoadDocumentAsync();
+        var reach = EndpointReach.Of(typeof(BaseEntity).Assembly);
+        var methods = EndpointMethods();
+
+        // Act
+        var raced = Operations(root)
+            .Where(o => methods.TryGetValue(Text(o.Operation["operationId"]) ?? "", out var method) && reach.SendsRacedCommand(method))
+            .ToList();
+        var gaps = raced
+            .Where(o => o.Operation["responses"]?["409"] is null)
+            .Select(o => $"{o.Name}: it sends an IRunsAgainWhenRaced command, and RaceRetryBehavior gives 409 when the "
+                + "command loses each race. Add .ProducesValidationProblem(StatusCodes.Status409Conflict) to the endpoint.")
+            .ToList();
+
+        // Assert
+        raced.ShouldNotBeEmpty();
+        gaps.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task each_operation_whose_handler_can_refuse_the_caller_declares_forbidden()
     {
         // Arrange
         var root = await LoadDocumentAsync();
-        var reach = ForbiddenReach.Of(typeof(BaseEntity).Assembly);
-        // Reflection, a test: it reads the method of each named endpoint
-        var methods = TestingWebApplicationFactory.Instance.Services.GetRequiredService<EndpointDataSource>().Endpoints
-            .Where(e => e.Metadata.GetMetadata<IEndpointNameMetadata>() is not null && e.Metadata.OfType<MethodInfo>().Any())
-            .ToDictionary(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()!.EndpointName, e => e.Metadata.OfType<MethodInfo>().First());
+        var reach = EndpointReach.Of(typeof(BaseEntity).Assembly);
+        var methods = EndpointMethods();
 
         // Act
         var gaps = Operations(root)
             .Where(o => o.Operation["responses"]?["403"] is null)
             .Select(o => (o.Name, Id: Text(o.Operation["operationId"]) ?? ""))
             .Where(o => !EndpointAccessSweepTests.OpenToEachMember.ContainsKey(o.Id)
-                || (methods.TryGetValue(o.Id, out var method) && reach.CanThrow(method)))
+                || (methods.TryGetValue(o.Id, out var method) && reach.CanThrowForbidden(method)))
             .Select(o => $"{o.Name}: its handler checks a permission or the journal of the caller (a Require* method "
                 + "that throws ForbiddenAccessException), so it gives 403. Add .ProducesProblem(StatusCodes.Status403Forbidden) "
                 + "to the endpoint. If each member can call it and the handler throws no ForbiddenAccessException, add its "
@@ -213,4 +233,10 @@ public class OpenApiOperationContractTests
 
     private static string? Text(JsonNode? node)
         => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    // Reflection, a test: it reads the method of each named endpoint
+    private static Dictionary<string, MethodInfo> EndpointMethods()
+        => TestingWebApplicationFactory.Instance.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .Where(e => e.Metadata.GetMetadata<IEndpointNameMetadata>() is not null && e.Metadata.OfType<MethodInfo>().Any())
+            .ToDictionary(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()!.EndpointName, e => e.Metadata.OfType<MethodInfo>().First());
 }

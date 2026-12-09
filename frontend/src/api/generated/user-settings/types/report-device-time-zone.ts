@@ -24,6 +24,8 @@ export type ReportDeviceTimeZoneStatus401 = unknown;
 
 export type ReportDeviceTimeZoneStatus403 = ProblemDetails;
 
+export type ReportDeviceTimeZoneStatus409 = ValidationProblemDetails;
+
 export type ReportDeviceTimeZoneStatus422 = ValidationProblemDetails;
 
 export type ReportDeviceTimeZoneStatus507 = ProblemDetails;
@@ -42,6 +44,7 @@ export type ReportDeviceTimeZoneResponses = {
     "400": ReportDeviceTimeZoneStatus400;
     "401": ReportDeviceTimeZoneStatus401;
     "403": ReportDeviceTimeZoneStatus403;
+    "409": ReportDeviceTimeZoneStatus409;
     "422": ReportDeviceTimeZoneStatus422;
     "507": ReportDeviceTimeZoneStatus507;
 };

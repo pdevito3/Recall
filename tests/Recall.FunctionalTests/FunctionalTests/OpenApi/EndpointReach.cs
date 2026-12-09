@@ -7,13 +7,15 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Recall.Server.Databases;
 using Recall.Server.Exceptions;
+using Recall.Server.Resources;
 
 /// <summary>
-/// Finds the endpoint handlers of the Server that can throw <see cref="ForbiddenAccessException"/>. It follows each call
-/// inside the Server from the endpoint method, through the MediatR request that the method makes, to the handler of the
-/// request. A call through an interface or into another assembly ends the walk.
+/// Finds what the endpoint methods of the Server can reach: a throw of <see cref="ForbiddenAccessException"/>, or a
+/// command that <see cref="RaceRetryBehavior{TRequest,TResponse}"/> runs again. It follows each call inside the Server
+/// from the endpoint method, through the MediatR request that the method makes, to the handler of the request. A call
+/// through an interface or into another assembly ends the walk.
 /// </summary>
-internal sealed class ForbiddenReach
+internal sealed class EndpointReach
 {
     // The save maps the trigger of a deleted journal owner to 403 for each write. That is not a check of the caller.
     private static readonly HashSet<string> NotACheckOfTheCaller = [typeof(DatabaseConflict).FullName!];
@@ -27,13 +29,19 @@ internal sealed class ForbiddenReach
         typeof(IteratorStateMachineAttribute).FullName!,
     ];
 
+    private static readonly string RacedType = typeof(IRunsAgainWhenRaced).FullName!;
+
     private readonly ModuleDefinition _module;
     private readonly ILookup<string, MethodDefinition> _handlersByRequest;
-    private readonly Dictionary<MethodDefinition, bool> _throws = [];
+    private readonly HashSet<string> _racedCommands;
 
-    private ForbiddenReach(ModuleDefinition module)
+    private EndpointReach(ModuleDefinition module)
     {
         _module = module;
+        _racedCommands = module.GetTypes()
+            .Where(type => type.Interfaces.Any(i => i.InterfaceType.FullName == RacedType))
+            .Select(type => type.FullName)
+            .ToHashSet(StringComparer.Ordinal);
         _handlersByRequest = module.GetTypes()
             .SelectMany(type => type.Interfaces
                 .Select(i => i.InterfaceType)
@@ -45,10 +53,16 @@ internal sealed class ForbiddenReach
             .ToLookup(h => h.Request, h => h.Handle, StringComparer.Ordinal);
     }
 
-    public static ForbiddenReach Of(Assembly server)
+    public static EndpointReach Of(Assembly server)
         => new(ModuleDefinition.ReadModule(new MemoryStream(File.ReadAllBytes(server.Location))));
 
-    public bool CanThrow(MethodInfo endpointMethod)
+    public bool CanThrowForbidden(MethodInfo endpointMethod)
+        => Reaches(endpointMethod, method => Creates(method, type => type == ForbiddenType));
+
+    public bool SendsRacedCommand(MethodInfo endpointMethod)
+        => Reaches(endpointMethod, method => Creates(method, _racedCommands.Contains));
+
+    private bool Reaches(MethodInfo endpointMethod, Func<MethodDefinition, bool> found)
     {
         var start = (MethodDefinition)_module.LookupToken(endpointMethod.MetadataToken);
         var seen = new HashSet<MethodDefinition>();
@@ -57,7 +71,7 @@ internal sealed class ForbiddenReach
         {
             if (!seen.Add(method) || !method.HasBody || NotACheckOfTheCaller.Contains(Outermost(method.DeclaringType).FullName))
                 continue;
-            if (ThrowsForbidden(method))
+            if (found(method))
                 return true;
             foreach (var callee in Callees(method))
                 queue.Enqueue(callee);
@@ -66,17 +80,9 @@ internal sealed class ForbiddenReach
         return false;
     }
 
-    private bool ThrowsForbidden(MethodDefinition method)
-    {
-        if (!_throws.TryGetValue(method, out var throws))
-        {
-            throws = method.Body.Instructions.Any(i => i.OpCode.Code == Code.Newobj
-                && i.Operand is MethodReference { DeclaringType.FullName: var type } && type == ForbiddenType);
-            _throws[method] = throws;
-        }
-
-        return throws;
-    }
+    private static bool Creates(MethodDefinition method, Func<string, bool> isType)
+        => method.Body.Instructions.Any(i => i.OpCode.Code == Code.Newobj
+            && i.Operand is MethodReference { DeclaringType: var type } && isType(type.GetElementType().FullName));
 
     private IEnumerable<MethodDefinition> Callees(MethodDefinition method)
     {

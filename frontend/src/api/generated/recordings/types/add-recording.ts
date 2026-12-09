@@ -32,6 +32,8 @@ export type AddRecordingStatus403 = ProblemDetails;
 
 export type AddRecordingStatus404 = ProblemDetails;
 
+export type AddRecordingStatus409 = ValidationProblemDetails;
+
 export type AddRecordingStatus422 = ValidationProblemDetails;
 
 export type AddRecordingStatus507 = ProblemDetails;
@@ -52,6 +54,7 @@ export type AddRecordingResponses = {
     "401": AddRecordingStatus401;
     "403": AddRecordingStatus403;
     "404": AddRecordingStatus404;
+    "409": AddRecordingStatus409;
     "422": AddRecordingStatus422;
     "507": AddRecordingStatus507;
 };
