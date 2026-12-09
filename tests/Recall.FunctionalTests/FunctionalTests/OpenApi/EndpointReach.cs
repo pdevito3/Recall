@@ -37,6 +37,7 @@ internal sealed class EndpointReach
 
     private readonly ModuleDefinition _module;
     private readonly ILookup<string, MethodDefinition> _handlersByMessage;
+    private readonly ILookup<string, MethodDefinition> _implementations;
     private readonly HashSet<string> _racedCommands;
     private readonly HashSet<string> _journalTypes;
 
@@ -58,6 +59,13 @@ internal sealed class EndpointReach
                     .Where(m => m.Name == nameof(IRequestHandler<IRequest>.Handle))
                     .Select(m => (Message: i.GenericArguments[0].GetElementType().FullName, Handle: m))))
             .ToLookup(h => h.Message, h => h.Handle, StringComparer.Ordinal);
+        _implementations = module.GetTypes()
+            .Where(type => !type.IsInterface)
+            .SelectMany(type => Supertypes(module, type)
+                .SelectMany(super => type.Methods
+                    .Where(m => m.HasBody)
+                    .Select(m => (Key: ImplementationKey(super, m.Name), Method: m))))
+            .ToLookup(i => i.Key, i => i.Method, StringComparer.Ordinal);
     }
 
     public static EndpointReach Of(Assembly server, IModel model)
@@ -137,13 +145,32 @@ internal sealed class EndpointReach
             if (instruction.Operand is not MethodReference reference || reference.DeclaringType.GetElementType().Scope != _module)
                 continue;
             if (reference.Resolve() is { } callee)
+            {
                 yield return callee;
+                if (!callee.HasBody)
+                {
+                    foreach (var implementation in _implementations[ImplementationKey(callee.DeclaringType.FullName, callee.Name)])
+                        yield return implementation;
+                }
+            }
             if (instruction.OpCode.Code == Code.Newobj)
             {
                 foreach (var handle in _handlersByMessage[reference.DeclaringType.GetElementType().FullName])
                     yield return handle;
             }
         }
+    }
+
+    // A call through an interface or an abstract method goes to each method of the same name in a type that implements
+    // or derives from it. An explicit implementation has the name of the interface in front of its own.
+    private static string ImplementationKey(string supertype, string method) => $"{supertype}::{method[(method.LastIndexOf('.') + 1)..]}";
+
+    private static IEnumerable<string> Supertypes(ModuleDefinition module, TypeDefinition type)
+    {
+        foreach (var implemented in type.Interfaces)
+            yield return implemented.InterfaceType.GetElementType().FullName;
+        for (var baseType = type.BaseType; baseType?.GetElementType().Scope == module; baseType = baseType.Resolve()?.BaseType)
+            yield return baseType.GetElementType().FullName;
     }
 
     private static TypeDefinition Outermost(TypeDefinition type)
