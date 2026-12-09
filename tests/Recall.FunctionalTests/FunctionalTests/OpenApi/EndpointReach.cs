@@ -8,16 +8,17 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Recall.Server.Databases;
+using Recall.Server.Domain;
 using Recall.Server.Exceptions;
 using Recall.Server.Resources;
 
 /// <summary>
 /// Finds what the endpoint methods of the Server can reach: a throw of <see cref="ForbiddenAccessException"/>, or a
 /// command that <see cref="RaceRetryBehavior{TRequest,TResponse}"/> runs again. It follows each call inside the Server
-/// from the endpoint method, through the MediatR request that the method makes, to the handler of the request. A call
-/// through an interface or into another assembly ends the walk, so a save through <c>DbContext.SaveChangesAsync</c>
-/// does not reach <see cref="JournalWriteRule"/>. The walk counts that 403 when the endpoint uses a journal type and
-/// calls a save.
+/// from the endpoint method, through the MediatR request that the method makes, to the handler of the request, and from
+/// a new domain event to each of its handlers, which run in the save. Any other call through an interface or into
+/// another assembly ends the walk, so a save through <c>DbContext.SaveChangesAsync</c> does not reach
+/// <see cref="JournalWriteRule"/>. The walk counts that 403 when the endpoint uses a journal type and calls a save.
 /// </summary>
 internal sealed class EndpointReach
 {
@@ -41,8 +42,12 @@ internal sealed class EndpointReach
 
     private static readonly string RacedType = typeof(IRunsAgainWhenRaced).FullName!;
 
+    private static readonly string RequestHandlerPrefix = typeof(IRequestHandler<>).Namespace + ".IRequestHandler`";
+
+    private static readonly string EventHandlerType = typeof(IDomainEventHandler<>).FullName!;
+
     private readonly ModuleDefinition _module;
-    private readonly ILookup<string, MethodDefinition> _handlersByRequest;
+    private readonly ILookup<string, MethodDefinition> _handlersByMessage;
     private readonly HashSet<string> _racedCommands;
     private readonly HashSet<string> _journalTypes;
 
@@ -54,15 +59,16 @@ internal sealed class EndpointReach
             .Where(type => type.Interfaces.Any(i => i.InterfaceType.FullName == RacedType))
             .Select(type => type.FullName)
             .ToHashSet(StringComparer.Ordinal);
-        _handlersByRequest = module.GetTypes()
+        _handlersByMessage = module.GetTypes()
             .SelectMany(type => type.Interfaces
                 .Select(i => i.InterfaceType)
                 .OfType<GenericInstanceType>()
-                .Where(i => i.ElementType.FullName.StartsWith(typeof(IRequestHandler<>).Namespace + ".IRequestHandler`", StringComparison.Ordinal))
+                .Where(i => i.ElementType.FullName.StartsWith(RequestHandlerPrefix, StringComparison.Ordinal)
+                    || i.ElementType.FullName == EventHandlerType)
                 .SelectMany(i => type.Methods
                     .Where(m => m.Name == nameof(IRequestHandler<IRequest>.Handle))
-                    .Select(m => (Request: i.GenericArguments[0].GetElementType().FullName, Handle: m))))
-            .ToLookup(h => h.Request, h => h.Handle, StringComparer.Ordinal);
+                    .Select(m => (Message: i.GenericArguments[0].GetElementType().FullName, Handle: m))))
+            .ToLookup(h => h.Message, h => h.Handle, StringComparer.Ordinal);
     }
 
     /// <param name="server">The assembly of the Server.</param>
@@ -144,7 +150,7 @@ internal sealed class EndpointReach
                 yield return callee;
             if (instruction.OpCode.Code == Code.Newobj)
             {
-                foreach (var handle in _handlersByRequest[reference.DeclaringType.GetElementType().FullName])
+                foreach (var handle in _handlersByMessage[reference.DeclaringType.GetElementType().FullName])
                     yield return handle;
             }
         }
