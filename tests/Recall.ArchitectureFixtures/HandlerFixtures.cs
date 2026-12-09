@@ -165,6 +165,53 @@ public static class SaveThenAHelperThatSaves
     }
 }
 
+// Rule 11: a command that runs again commits a first save inside a catch of each exception, then saves again
+public static class FirstSaveTakesEachException
+{
+    public sealed record Command(string Id) : IRequest<int>, Recall.Server.Resources.IRunsAgainWhenRaced;
+
+    public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Command, int>
+    {
+        public async Task<int> Handle(Command request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return 0;
+            }
+
+            return await dbContext.SaveChangesAsync(cancellationToken);
+        }
+    }
+}
+
+// Rule 11: the second save is inside a catch of one exception type, so a stale version leaves it and runs the command again
+public static class SecondSaveInANarrowFilter
+{
+    public sealed record Command(string Id) : IRequest<int>, Recall.Server.Resources.IRunsAgainWhenRaced;
+
+    public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Command, int>
+    {
+        public async Task<int> Handle(Command request, CancellationToken cancellationToken)
+        {
+            var first = await dbContext.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateException exception) when (exception.InnerException is not null)
+            {
+                return first;
+            }
+
+            return first;
+        }
+    }
+}
+
 // Not rule 11: a command that runs again saves one time on each of two paths
 public static class SaveOnEachPath
 {

@@ -555,27 +555,35 @@ public sealed class BoundaryScanner(
     private static bool SavesMoreThanOnceInARun(TypeDefinition handler)
     {
         var methods = MethodsOf(handler).ToList();
+        var commits = SavingMethods(methods, escapingOnly: false);
+        var runsAgain = SavingMethods(methods, escapingOnly: true);
+        return methods.Any(method =>
+        {
+            var later = SaveSites(method, runsAgain, escapingOnly: true).ToHashSet();
+            return later.Count > 0
+                   && SaveSites(method, commits, escapingOnly: false).Any(site => Reachable(site).Any(later.Contains));
+        });
+    }
+
+    private static HashSet<MethodDefinition> SavingMethods(List<MethodDefinition> methods, bool escapingOnly)
+    {
         var saving = new HashSet<MethodDefinition>();
         for (var added = true; added;)
         {
             added = false;
             foreach (var method in methods.Where(m => !saving.Contains(m)))
-                if (SaveSites(method, saving).Any())
+                if (SaveSites(method, saving, escapingOnly).Any())
                     added |= saving.Add(method);
         }
-
-        return methods.Any(method =>
-        {
-            var sites = SaveSites(method, saving).ToHashSet();
-            return sites.Any(site => Reachable(site).Any(sites.Contains));
-        });
+        return saving;
     }
 
-    private static IEnumerable<Instruction> SaveSites(MethodDefinition method, HashSet<MethodDefinition> saving)
+    // A save whose exception a catch of each exception takes cannot run the command again, but its commit still counts
+    private static IEnumerable<Instruction> SaveSites(MethodDefinition method, HashSet<MethodDefinition> saving, bool escapingOnly)
     {
         var body = BodyMethodOf(method);
         return BodyOf(method).Where(i =>
-            IsSave(i) && !IsInATryThatTakesEachException(body, i)
+            IsSave(i) && !(escapingOnly && IsInATryThatTakesEachException(body, i))
             || i is { OpCode.Code: Code.Call or Code.Callvirt or Code.Ldftn or Code.Ldvirtftn, Operand: MethodReference called }
                && called.Resolve() is { } target && target != method && saving.Contains(target));
     }
@@ -585,6 +593,7 @@ public sealed class BoundaryScanner(
             handler.TryStart.Offset <= instruction.Offset && instruction.Offset < handler.TryEnd.Offset
             && !IsAsyncMachineCatch(handler)
             && (handler.HandlerType == ExceptionHandlerType.Filter
+                   && handler.FilterStart is { OpCode.Code: Code.Isinst, Operand: TypeReference { FullName: "System.Exception" } }
                 || handler.HandlerType == ExceptionHandlerType.Catch
                    && handler.CatchType.FullName is "System.Exception" or "System.Object"));
 

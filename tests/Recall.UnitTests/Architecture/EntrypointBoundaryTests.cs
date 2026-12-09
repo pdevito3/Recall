@@ -330,9 +330,11 @@ public class EntrypointBoundaryTests
         // Act & Assert
         Fixtures.Value.RunAgainHandlersThatSaveMoreThanOnce().ShouldBe(
         [
+            "Recall.ArchitectureFixtures.Core.Handlers.FirstSaveTakesEachException/Handler",
             "Recall.ArchitectureFixtures.Core.Handlers.SaveInALoop/Handler",
             "Recall.ArchitectureFixtures.Core.Handlers.SaveThenAHelperThatSaves/Handler",
             "Recall.ArchitectureFixtures.Core.Handlers.SaveTwice/Handler",
+            "Recall.ArchitectureFixtures.Core.Handlers.SecondSaveInANarrowFilter/Handler",
         ]);
     }
 
