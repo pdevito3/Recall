@@ -24,7 +24,12 @@ Run:
 node .agents/skills/verify-recall/scripts/browse.mjs .agents/skills/verify-recall/recipes/job-dashboard.mjs
 ```
 
-## Proof
+Proof:
 
 - A screenshot and an ARIA snapshot of `/backwave/jobs` for the Owner.
 - The status of `/backwave` for a new browser context with no session.
+
+## Gotchas
+
+- The health job runs at each start of the host, so it can still be queued when the recipe opens the console. The recipe loads `/backwave/jobs` again until the row shows `Succeeded`.
+- The restore of `browse.mjs` leaves out the `backwave_*` tables, so the job rows of earlier starts stay. Do not assert a count of job rows.

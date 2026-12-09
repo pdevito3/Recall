@@ -124,7 +124,7 @@ The BFF had three metrics of its own. The BFF kept each session and refreshed it
 
 Traces, metrics, and logs share the same resource attributes: `service.name`, `service.version`, `service.instance.id`, `deployment.environment`, and `host.name`. `service.version` is `Telemetry.ServiceVersion`, the informational version of the build. The release workflow gives the tag to the image build (`--build-arg VERSION=1.4.2`), and a local image build gets `0.0.0-local`. The `version.json` of a support bundle has the same value. Serilog exports logs with its own OTLP sink, not with the OpenTelemetry SDK. For this reason, `HostExtensions.ResourceAttributes` gives the one list to both. As a result, the dashboard shows one resource for all three signals.
 
-The values in `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` win over the defaults in the code. Aspire sets `service.name` to the resource name (`server`) and `service.instance.id` to the replica id. The dashboard finds the telemetry of a resource by these two values. Thus `dotnet aspire otel traces server` finds the traces of the server. With no such variables, as in a deployment that does not set them, `service.name` is the application name, for example `Recall.Server`.
+The values in `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` win over the defaults in the code. Aspire sets `service.name` to the resource name (`server`) and `service.instance.id` to the replica id. The dashboard finds the telemetry of a resource by these two values. Thus `dotnet aspire otel traces server --apphost Recall.AppHost` finds the traces of the server. With no such variables, as in a deployment that does not set them, `service.name` is the application name, for example `Recall.Server`.
 
 ## Sampling
 

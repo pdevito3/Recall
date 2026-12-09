@@ -545,7 +545,7 @@ The `AuthProvider` setting in `Recall.AppHost/appsettings.json` selects the prov
 - To use another provider for one run, you can also give the setting as an AppHost argument after `--`:
 
   ```bash
-  dotnet aspire run -- --AuthProvider Keycloak
+  dotnet aspire start --isolated --non-interactive --apphost Recall.AppHost -- --AuthProvider Keycloak
   ```
 
 The `None` provider adds no container. The AppHost then forwards `Auth:Providers:*` and `Auth:OpenSignup` from its own configuration, so with no such setting the Server boots with no login method.

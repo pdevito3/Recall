@@ -51,16 +51,19 @@ public partial class RecallImportSkillTests
 
     // The tools of the import are the MCP tools of the ImportBatches domain, and the journal read that finds an overlap with
     // the journal. Another journal tool, such as a later list of Sessions, is not for the import, so the skill need not name it.
-    private static HashSet<string> ImportToolNames()
+    private static HashSet<string> ImportToolNames() => ImportTools().Select(t => t.Name!).ToHashSet(StringComparer.Ordinal);
+
+    internal static List<McpServerToolAttribute> ImportTools()
     {
         var domain = typeof(ImportBatch).Namespace!;
         return typeof(ImportBatch).Assembly.GetTypes()
             .Where(t => t.GetCustomAttribute<McpServerToolTypeAttribute>() is not null)
             .Where(t => t == typeof(GetJournalDaysTool) || t.Namespace == domain || t.Namespace!.StartsWith(domain + ".", StringComparison.Ordinal))
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
-            .Select(m => m.GetCustomAttribute<McpServerToolAttribute>()?.Name)
-            .OfType<string>()
-            .ToHashSet(StringComparer.Ordinal);
+            .Select(m => m.GetCustomAttribute<McpServerToolAttribute>())
+            .OfType<McpServerToolAttribute>()
+            .Where(a => a.Name is not null)
+            .ToList();
     }
 
     private static string SkillText()

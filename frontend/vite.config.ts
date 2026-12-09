@@ -140,7 +140,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          include: ['src/**/*.test.ts', 'e2e/**/*.test.ts', 'lint/**/*.test.{js,ts}', 'first-page-chunks.test.ts', 'refuse-prettier-hook.test.ts'],
+          include: ['src/**/*.test.ts', 'e2e/**/*.test.ts', 'lint/**/*.test.{js,ts}', 'first-page-chunks.test.ts', 'refuse-prettier-hook.test.ts', 'aspire-stack-flags-hook.test.ts', 'refuse-kill-by-name-hook.test.ts'],
           // A zone far from UTC, so that a test that takes a date from UTC or from the machine fails on every machine.
           // See docs/frontend/testing.md, section "Time zones".
           env: { TZ: 'Pacific/Pago_Pago' },

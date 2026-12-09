@@ -22,6 +22,7 @@ services:
       - Auth__OpenSignup
       - AllowedHosts
       - Transcription__Threads
+      - Transcription__ModelRetryMinutes
     volumes:
       - ${RECALL_DATA:-recall-data}:/data
     healthcheck:
