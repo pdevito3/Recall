@@ -79,7 +79,7 @@ The resource names are the names in `Recall.AppHost/AppHost.cs`: `server`, `webf
 | You changed | Do |
 |---|---|
 | Frontend code | Nothing. Vite reloads the page. |
-| Server code | `dotnet aspire resource server rebuild` |
+| Server code | `dotnet aspire resource server rebuild --apphost Recall.AppHost` |
 | `AppHost.cs` or another AppHost file | Stop the stack, then start it again |
 
 ## Stop
