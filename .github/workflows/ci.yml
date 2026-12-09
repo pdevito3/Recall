@@ -5,7 +5,7 @@ name: CI
 # The job also builds, lints, and tests the frontend against the contract. The test job runs the .NET tests.
 # The functional job runs the functional suite of the frontend in shards. The suite mocks the Server, so it needs no .NET build.
 # The line-endings job fails when a tracked text file has a CR. .gitattributes stores each text file with LF.
-# The secrets job fails when gitleaks finds a secret, such as an API key, in a file of the checkout.
+# The secrets job fails when gitleaks finds a secret, such as an API key, in a file of the checkout or in a commit of the pull request or the push.
 # The template-name job fails when code or config has the template name. See docs/adr/0017-template-fixes-by-cherry-pick.md.
 # The new-feature job runs scripts/ci/new-feature.cs, which runs scripts/new-feature.cs for two sample entities, then lints, builds, and tests the result.
 # A job that calls a script under scripts/ci/ keeps its steps there, so that an agent can run them locally. The script works on a throwaway copy of the checkout.
@@ -166,7 +166,6 @@ jobs:
             exit 2
           fi
 
-  # gitleaks reads the files of the checkout. The release archive is pinned by its version and its SHA-256.
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -174,6 +173,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Install gitleaks
         env:
@@ -185,10 +185,30 @@ jobs:
           echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
 
-      - name: Fail on a secret in the checkout
+      - name: Fail on a secret in the checkout or in the new commits
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          if ! "$RUNNER_TEMP/gitleaks" dir . --redact --no-banner --verbose; then
-            echo "::error::gitleaks found a secret above. Remove it from the file, rotate it, and read it from user secrets or an environment variable. For a test value, use a value with no entropy, such as pat_00000000000000000000000000000001."
+          commits=
+          if [ "$EVENT" = pull_request ]; then
+            commits="origin/$BASE_REF..HEAD"
+          elif [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            commits="$BEFORE..HEAD"
+          fi
+          found=0
+          "$RUNNER_TEMP/gitleaks" dir . --redact --no-banner --verbose || found=1
+          if [ -n "$commits" ]; then
+            # gitleaks scans no commit and passes on a range that git cannot read.
+            if ! git rev-list --quiet "$commits"; then
+              echo "::error::git cannot read the commits $commits."
+              exit 1
+            fi
+            "$RUNNER_TEMP/gitleaks" git . --log-opts="$commits" --redact --no-banner --verbose || found=1
+          fi
+          if [ "$found" -ne 0 ]; then
+            echo "::error::gitleaks found a secret above, or it failed. Remove the secret from the file and from the commits, rotate it, and read it from user secrets or an environment variable. For a test value, use a value with no entropy, such as pat_00000000000000000000000000000001."
             exit 1
           fi
 
