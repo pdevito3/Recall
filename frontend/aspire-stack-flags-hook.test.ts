@@ -75,6 +75,7 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
     'dotnet aspire start --isolated=false --apphost Recall.AppHost',
     'dotnet aspire start --isolated false --apphost Recall.AppHost',
     'timeout 600 dotnet aspire start --non-interactive --apphost Recall.AppHost',
+    'dotnet aspire run --dashboard-url http://localhost:18888',
   ])('refuses %s in a worktree, which has no --isolated', (command) => {
     const result = runHook(command, worktree)
 
@@ -127,6 +128,13 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
 
   it('allows a start with no --isolated after a cd from a worktree into the main checkout', () => {
     const result = runHook(`cd ${mainCheckout} && dotnet aspire start --non-interactive --apphost Recall.AppHost`, worktree)
+
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+  })
+
+  it('allows a run with --dashboard-url and no --apphost in the main checkout', () => {
+    const result = runHook('dotnet aspire run --dashboard-url http://localhost:18888', mainCheckout)
 
     expect(result.status).toBe(0)
     expect(result.stderr).toBe('')

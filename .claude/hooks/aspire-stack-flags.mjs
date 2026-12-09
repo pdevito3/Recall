@@ -105,6 +105,7 @@ function changedDirectory(words, cwd) {
 // checkout of the AppHost and not only the current directory.
 function appHostDirectory(args, cwd) {
   const at = args.findIndex((arg) => arg === '--apphost' || arg.startsWith('--apphost='))
+  if (at < 0) return cwd
   const value = args[at].includes('=') ? args[at].slice('--apphost='.length) : args[at + 1]
   if (!value || value.includes('$')) return cwd
   let directory = resolve(cwd, value)
