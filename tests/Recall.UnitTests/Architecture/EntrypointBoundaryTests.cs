@@ -334,6 +334,8 @@ public class EntrypointBoundaryTests
             "Recall.ArchitectureFixtures.Core.Handlers.SaveInALoop/Handler",
             "Recall.ArchitectureFixtures.Core.Handlers.SaveThenAHelperThatSaves/Handler",
             "Recall.ArchitectureFixtures.Core.Handlers.SaveTwice/Handler",
+            "Recall.ArchitectureFixtures.Core.Handlers.SecondSaveInACatchThatThrowsAgain/Handler",
+            "Recall.ArchitectureFixtures.Core.Handlers.SecondSaveInAConditionOnEachException/Handler",
             "Recall.ArchitectureFixtures.Core.Handlers.SecondSaveInANarrowFilter/Handler",
         ]);
     }

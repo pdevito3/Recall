@@ -212,6 +212,53 @@ public static class SecondSaveInANarrowFilter
     }
 }
 
+// Rule 11: the second save is inside a catch of each exception that throws it again
+public static class SecondSaveInACatchThatThrowsAgain
+{
+    public sealed record Command(string Id) : IRequest<int>, Recall.Server.Resources.IRunsAgainWhenRaced;
+
+    public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Command, int>
+    {
+        public async Task<int> Handle(Command request, CancellationToken cancellationToken)
+        {
+            var first = await dbContext.SaveChangesAsync(cancellationToken);
+            try
+            {
+                return first + await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (Exception)
+            {
+                first = 0;
+                throw;
+            }
+        }
+    }
+}
+
+// Rule 11: the second save is inside a filter on each exception whose condition lets a stale version out
+public static class SecondSaveInAConditionOnEachException
+{
+    public sealed record Command(string Id) : IRequest<int>, Recall.Server.Resources.IRunsAgainWhenRaced;
+
+    public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Command, int>
+    {
+        public async Task<int> Handle(Command request, CancellationToken cancellationToken)
+        {
+            var first = await dbContext.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is Microsoft.EntityFrameworkCore.DbUpdateException)
+            {
+                return 0;
+            }
+
+            return first;
+        }
+    }
+}
+
 // Not rule 11: a command that runs again saves one time on each of two paths
 public static class SaveOnEachPath
 {

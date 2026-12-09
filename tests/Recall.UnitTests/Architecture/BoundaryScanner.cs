@@ -588,14 +588,33 @@ public sealed class BoundaryScanner(
                && called.Resolve() is { } target && target != method && saving.Contains(target));
     }
 
+    // A catch that takes each exception and throws none again. A catch of the compiler that keeps the exception for
+    // an await in the catch throws it again through ExceptionDispatchInfo, so such a method gets no exemption
     private static bool IsInATryThatTakesEachException(MethodDefinition body, Instruction instruction)
-        => body.HasBody && body.Body.ExceptionHandlers.Any(handler =>
-            handler.TryStart.Offset <= instruction.Offset && instruction.Offset < handler.TryEnd.Offset
-            && !IsAsyncMachineCatch(handler)
-            && (handler.HandlerType == ExceptionHandlerType.Filter
-                   && handler.FilterStart is { OpCode.Code: Code.Isinst, Operand: TypeReference { FullName: "System.Exception" } }
-                || handler.HandlerType == ExceptionHandlerType.Catch
-                   && handler.CatchType.FullName is "System.Exception" or "System.Object"));
+        => body.HasBody
+           && !body.Body.Instructions.Any(i => i.Operand is MethodReference { DeclaringType.Name: "ExceptionDispatchInfo" })
+           && body.Body.ExceptionHandlers.Any(handler =>
+               handler.TryStart.Offset <= instruction.Offset && instruction.Offset < handler.TryEnd.Offset
+               && !IsAsyncMachineCatch(handler)
+               && (handler.HandlerType == ExceptionHandlerType.Filter && FiltersOnlyCancellation(handler)
+                   || handler.HandlerType == ExceptionHandlerType.Catch
+                      && handler.CatchType.FullName is "System.Exception" or "System.Object")
+               && !Between(handler.HandlerStart, handler.HandlerEnd).Any(i => i.OpCode.Code is Code.Throw or Code.Rethrow));
+
+    private static bool FiltersOnlyCancellation(ExceptionHandler handler)
+    {
+        var filter = Between(handler.FilterStart, handler.HandlerStart).ToList();
+        return filter is [{ OpCode.Code: Code.Isinst, Operand: TypeReference { FullName: "System.Exception" } }, ..]
+               && filter.All(i => i.OpCode.Code is not (Code.Call or Code.Callvirt or Code.Newobj))
+               && filter.All(i => i.OpCode.Code != Code.Isinst
+                   || i.Operand is TypeReference { FullName: "System.Exception" or "System.OperationCanceledException" });
+    }
+
+    private static IEnumerable<Instruction> Between(Instruction start, Instruction? end)
+    {
+        for (var instruction = start; instruction is not null && instruction != end; instruction = instruction.Next)
+            yield return instruction;
+    }
 
     private static MethodDefinition BodyMethodOf(MethodDefinition method)
         => (method.CustomAttributes

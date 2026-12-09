@@ -27,7 +27,7 @@ async function findUser(identifier: string, signal: AbortSignal): Promise<UserDt
     : new Error(`The membership check failed with status ${result.status}.`)
 }
 
-/** A refusal of the Server, such as a 403 for a user that a tenant admin has not added, does not change on an immediate retry. */
+/** A refusal of the Server, such as a 404 for a user with no user record, does not change on an immediate retry. */
 const isRefusal = (error: unknown): error is ProblemDetailsError =>
   isProblemDetailsError(error) && (error.status ?? 500) < 500
 
