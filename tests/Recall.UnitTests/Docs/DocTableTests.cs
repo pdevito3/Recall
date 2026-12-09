@@ -31,13 +31,29 @@ public partial class DocTableTests
 
         // Act
         var passed = ComposeEnvironment().Matches(compose).Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
-        var named = Setting().Matches(install).Select(m => m.Groups["name"].Value).Distinct().Order(StringComparer.Ordinal).ToList();
+        var named = SettingsToSet(install).Distinct().Order(StringComparer.Ordinal).ToList();
 
         // Assert
         named.ShouldNotBeEmpty();
         named.Where(name => !passed.Contains(name))
             .Select(name => $"docs/install.md tells the person to set {name}, but the environment list of the recall service in compose.yaml does not pass it, so a value in .env has no effect. Add \"- {name}\" to that list.")
             .ShouldBeEmpty();
+    }
+
+    [Test]
+    public void a_setting_in_a_negated_instruction_is_not_one_to_set()
+    {
+        // Arrange
+        const string prose = """
+            Set `Transcription__Threads` to 4. Do not set `ConnectionStrings__Recall`, because compose sets it.
+            You never need to set `Storage__Root`. If you do not use Keycloak, set `Auth__OpenSignup=true`.
+            """;
+
+        // Act
+        var named = SettingsToSet(prose);
+
+        // Assert
+        named.ShouldBe(["Transcription__Threads", "Auth__OpenSignup"]);
     }
 
     [Test]
@@ -132,6 +148,13 @@ public partial class DocTableTests
         rows.ShouldBe(["`read | write` ; Change", "`list` ; Read"]);
     }
 
+    // The settings that the prose tells the person to set. "Do not set `X`" or "You never need to set `X`" does not.
+    private static List<string> SettingsToSet(string prose) =>
+        Setting().Matches(prose)
+            .Where(m => !NegatedInstruction().IsMatch(prose[..m.Index]))
+            .Select(m => m.Groups["name"].Value)
+            .ToList();
+
     // A path of a doc names a route when each segment is the same, or when the route has a parameter there. Thus an
     // example such as /summaries/Week/2026-06-01 names /summaries/{period}/{date}, but a {name} of the doc must be a
     // parameter of the route.
@@ -186,6 +209,11 @@ public partial class DocTableTests
     // A whole setting such as `Transcription__Threads`, not a prefix such as `Auth__Providers__0__`.
     [GeneratedRegex(@"`(?<name>[A-Z][A-Za-z0-9]*(?:__[A-Za-z0-9]+)+)(?:=[^`]*)?`")]
     private static partial Regex Setting();
+
+    // The words just before a setting that make the instruction a negation, such as "do not set " or "never need to set ".
+    // The words hold no punctuation, so the match stays in the sentence of the setting.
+    [GeneratedRegex(@"\b(?:do not|don't|never|must not|need not|should not)\s+(?:\w+\s+){0,3}$", RegexOptions.IgnoreCase | RegexOptions.RightToLeft)]
+    private static partial Regex NegatedInstruction();
 
     [GeneratedRegex(@"^\s+-\s+(?<name>[A-Za-z][A-Za-z0-9_]*)\s*$", RegexOptions.Multiline)]
     private static partial Regex ComposeEnvironment();
