@@ -43,15 +43,25 @@ describe('the agent hook that refuses a kill of the stack processes by name', ()
     'pgrep -f Recall.AppHost | xargs kill',
     'timeout 5 pkill node',
     'time -p sudo -u paul nice -n 5 pkill -f dotnet',
+    'pkill -f Recall.Server',
+    'pgrep -f Recall.Server | xargs kill',
+    'pids=$(pgrep dotnet); kill $pids',
   ])('refuses %s', (command) => {
     const result = runHook(command)
 
     expect(result.status).toBe(2)
-    expect(result.stderr).toContain('Do not kill dotnet, node, vite, aspire, or Recall.AppHost by name')
+    expect(result.stderr).toContain('Do not kill dotnet, node, vite, aspire, Recall.AppHost, or Recall.Server by name')
   })
 
   it.each([
     'kill 12345',
+    // A kill of literal pids passes, even when the line also looks for a stack process with pgrep.
+    'kill 12345; sleep 1; pgrep -f dotnet',
+    'kill 12345 && pgrep -fl vite || echo gone',
+    'pgrep -fl dotnet; kill 4242',
+    'kill -0 4242 && echo alive; pgrep node',
+    'kill -s TERM 4242; pgrep dotnet',
+    'kill 4242; rg -n "pgrep node" docs',
     'pkill -f chromium',
     "pkill -f 'Recall.Transcriber'",
     'killall Simulator',
