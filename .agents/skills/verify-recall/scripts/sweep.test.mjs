@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { after, before, test } from 'node:test'
-import { knownMissingRings, knownSmallTargets, markFocusRingFaults, markTouchTargetFaults } from './sweep.mjs'
+import { knownMissingRings, knownSmallTargets, markFocusRingFaults, markTouchTargetFaults, ownsPageOf } from './sweep.mjs'
 
 const requireFromFrontend = createRequire(new URL('../../../../frontend/package.json', import.meta.url))
 const { chromium } = requireFromFrontend('@playwright/test')
@@ -155,3 +155,15 @@ test('turns off the transitions with no style element, which the Content Securit
     page.off('console', listen)
   }
 })
+
+const web = 'https://localhost:5173'
+for (const url of [`${web}/`, `${web}/settings`]) {
+  test(`checks ${url}, a page of Recall`, () => {
+    assert.equal(ownsPageOf(url, web), true)
+  })
+}
+for (const url of ['http://localhost:8180/realms/recall/protocol/openid-connect/auth', `${web}/backwave`, `${web}/backwave/queues`]) {
+  test(`does not check ${url}, a page that Recall does not make`, () => {
+    assert.equal(ownsPageOf(url, web), false)
+  })
+}

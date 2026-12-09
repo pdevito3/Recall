@@ -500,6 +500,10 @@ export function markTouchTargetFaults({ known }) {
   return faults
 }
 
+// The focus ring and touch target checks hold the UI of Recall. The login page of the provider and the BackWave dashboard
+// under /backwave come from other projects, so Recall cannot change them.
+export const ownsPageOf = (url, webUrl) => new URL(url).origin === new URL(webUrl).origin && !new URL(url).pathname.startsWith('/backwave')
+
 function recordFault(faults, measured, { at, url, config }) {
   const key = [new URL(url).pathname, measured.kind, measured.element, measured.text, measured.how.replace(/-?\d+/g, '')].join('|')
   const known = faults.find((fault) => fault.key === key)
@@ -519,9 +523,7 @@ function recordFault(faults, measured, { at, url, config }) {
 // A capture that holds an open overlay is swept at the size and the font of the recipe, and its screenshots do not scroll.
 export async function sweepCapture({ page, cdp, settle, outDir, capture, faults, holdsOverlay, webUrl }) {
   const url = page.url()
-  // The focus ring and touch target checks hold the UI of Recall. The login page of the provider and the BackWave dashboard
-  // under /backwave come from other projects.
-  const ownsPage = new URL(url).origin === new URL(webUrl).origin && !new URL(url).pathname.startsWith('/backwave')
+  const ownsPage = ownsPageOf(url, webUrl)
   const resting = { ...page.viewportSize(), scheme: 'light', fontSize: 16 }
   const scroll = await page.evaluate(() => [scrollX, scrollY])
   const focused = await page.evaluateHandle(() => document.activeElement)
