@@ -30,6 +30,8 @@ export type ApplyWaitingCleanupStatus400 = ValidationProblemDetails;
 
 export type ApplyWaitingCleanupStatus401 = unknown;
 
+export type ApplyWaitingCleanupStatus403 = ProblemDetails;
+
 export type ApplyWaitingCleanupStatus404 = ProblemDetails;
 
 export type ApplyWaitingCleanupStatus409 = ValidationProblemDetails;
@@ -51,6 +53,7 @@ export type ApplyWaitingCleanupResponses = {
     "200": ApplyWaitingCleanupStatus200;
     "400": ApplyWaitingCleanupStatus400;
     "401": ApplyWaitingCleanupStatus401;
+    "403": ApplyWaitingCleanupStatus403;
     "404": ApplyWaitingCleanupStatus404;
     "409": ApplyWaitingCleanupStatus409;
     "422": ApplyWaitingCleanupStatus422;

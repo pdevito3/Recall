@@ -16,7 +16,8 @@ public sealed class RenamePersonEndpoint : IEndpoint
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
-        .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>
     /// Renames a Person. Each mention in each Session changes its label, and each text that changes makes a Revision.

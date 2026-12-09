@@ -33,6 +33,8 @@ export type DeleteLifeDetailStatus400 = ValidationProblemDetails;
 
 export type DeleteLifeDetailStatus401 = unknown;
 
+export type DeleteLifeDetailStatus403 = ProblemDetails;
+
 export type DeleteLifeDetailStatus404 = ProblemDetails;
 
 export type DeleteLifeDetailStatus409 = ValidationProblemDetails;
@@ -52,6 +54,7 @@ export type DeleteLifeDetailResponses = {
     "204": DeleteLifeDetailStatus204;
     "400": DeleteLifeDetailStatus400;
     "401": DeleteLifeDetailStatus401;
+    "403": DeleteLifeDetailStatus403;
     "404": DeleteLifeDetailStatus404;
     "409": DeleteLifeDetailStatus409;
     "422": DeleteLifeDetailStatus422;

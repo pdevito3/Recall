@@ -15,7 +15,8 @@ public sealed class DeleteLifeDetailEndpoint : IEndpoint
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem()
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
-        .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>
     /// Deletes a Life detail of the caller and each proposal about it. Send `ifVersion`, the version that the caller saw, so that a Life detail that changed after it stays and the reply is 409. With no `ifVersion`, the delete goes at any version.

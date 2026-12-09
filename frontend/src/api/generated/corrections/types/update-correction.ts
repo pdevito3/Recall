@@ -26,6 +26,8 @@ export type UpdateCorrectionStatus400 = ValidationProblemDetails;
 
 export type UpdateCorrectionStatus401 = unknown;
 
+export type UpdateCorrectionStatus403 = ProblemDetails;
+
 export type UpdateCorrectionStatus404 = ProblemDetails;
 
 export type UpdateCorrectionStatus409 = ValidationProblemDetails;
@@ -47,6 +49,7 @@ export type UpdateCorrectionResponses = {
     "200": UpdateCorrectionStatus200;
     "400": UpdateCorrectionStatus400;
     "401": UpdateCorrectionStatus401;
+    "403": UpdateCorrectionStatus403;
     "404": UpdateCorrectionStatus404;
     "409": UpdateCorrectionStatus409;
     "422": UpdateCorrectionStatus422;

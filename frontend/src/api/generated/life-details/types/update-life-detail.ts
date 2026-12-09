@@ -26,6 +26,8 @@ export type UpdateLifeDetailStatus400 = ValidationProblemDetails;
 
 export type UpdateLifeDetailStatus401 = unknown;
 
+export type UpdateLifeDetailStatus403 = ProblemDetails;
+
 export type UpdateLifeDetailStatus404 = ProblemDetails;
 
 export type UpdateLifeDetailStatus409 = ValidationProblemDetails;
@@ -47,6 +49,7 @@ export type UpdateLifeDetailResponses = {
     "200": UpdateLifeDetailStatus200;
     "400": UpdateLifeDetailStatus400;
     "401": UpdateLifeDetailStatus401;
+    "403": UpdateLifeDetailStatus403;
     "404": UpdateLifeDetailStatus404;
     "409": UpdateLifeDetailStatus409;
     "422": UpdateLifeDetailStatus422;

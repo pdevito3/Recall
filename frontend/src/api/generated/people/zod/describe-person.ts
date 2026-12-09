@@ -19,6 +19,8 @@ export const describePersonStatus400Schema = validationProblemDetailsSchema
 
 export const describePersonStatus401Schema = z.unknown()
 
+export const describePersonStatus403Schema = problemDetailsSchema
+
 export const describePersonStatus404Schema = problemDetailsSchema
 
 export const describePersonStatus409Schema = validationProblemDetailsSchema
@@ -29,6 +31,6 @@ export const describePersonStatus507Schema = problemDetailsSchema
 
 export const describePersonResponseSchema = describePersonStatus200Schema
 
-export const describePersonErrorSchema = z.union([describePersonStatus400Schema, describePersonStatus401Schema, describePersonStatus404Schema, describePersonStatus409Schema, describePersonStatus422Schema, describePersonStatus507Schema])
+export const describePersonErrorSchema = z.union([describePersonStatus400Schema, describePersonStatus401Schema, describePersonStatus403Schema, describePersonStatus404Schema, describePersonStatus409Schema, describePersonStatus422Schema, describePersonStatus507Schema])
 
 export const describePersonBodySchema = personDetailsDtoSchema.describe('The details replace the stored details. A null or blank detail clears it.')

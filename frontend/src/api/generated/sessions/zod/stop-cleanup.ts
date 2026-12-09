@@ -16,6 +16,8 @@ export const stopCleanupStatus200Schema = sessionDtoSchema.describe('A Session a
 
 export const stopCleanupStatus401Schema = z.unknown()
 
+export const stopCleanupStatus403Schema = problemDetailsSchema
+
 export const stopCleanupStatus404Schema = problemDetailsSchema
 
 export const stopCleanupStatus409Schema = validationProblemDetailsSchema
@@ -26,4 +28,4 @@ export const stopCleanupStatus507Schema = problemDetailsSchema
 
 export const stopCleanupResponseSchema = stopCleanupStatus200Schema
 
-export const stopCleanupErrorSchema = z.union([stopCleanupStatus401Schema, stopCleanupStatus404Schema, stopCleanupStatus409Schema, stopCleanupStatus422Schema, stopCleanupStatus507Schema])
+export const stopCleanupErrorSchema = z.union([stopCleanupStatus401Schema, stopCleanupStatus403Schema, stopCleanupStatus404Schema, stopCleanupStatus409Schema, stopCleanupStatus422Schema, stopCleanupStatus507Schema])

@@ -15,6 +15,8 @@ export const deleteSessionStatus204Schema = z.unknown()
 
 export const deleteSessionStatus401Schema = z.unknown()
 
+export const deleteSessionStatus403Schema = problemDetailsSchema
+
 export const deleteSessionStatus404Schema = problemDetailsSchema
 
 export const deleteSessionStatus409Schema = validationProblemDetailsSchema
@@ -25,4 +27,4 @@ export const deleteSessionStatus507Schema = problemDetailsSchema
 
 export const deleteSessionResponseSchema = deleteSessionStatus204Schema
 
-export const deleteSessionErrorSchema = z.union([deleteSessionStatus401Schema, deleteSessionStatus404Schema, deleteSessionStatus409Schema, deleteSessionStatus422Schema, deleteSessionStatus507Schema])
+export const deleteSessionErrorSchema = z.union([deleteSessionStatus401Schema, deleteSessionStatus403Schema, deleteSessionStatus404Schema, deleteSessionStatus409Schema, deleteSessionStatus422Schema, deleteSessionStatus507Schema])

@@ -26,6 +26,8 @@ export type DescribePersonStatus400 = ValidationProblemDetails;
 
 export type DescribePersonStatus401 = unknown;
 
+export type DescribePersonStatus403 = ProblemDetails;
+
 export type DescribePersonStatus404 = ProblemDetails;
 
 export type DescribePersonStatus409 = ValidationProblemDetails;
@@ -51,6 +53,7 @@ export type DescribePersonResponses = {
     "200": DescribePersonStatus200;
     "400": DescribePersonStatus400;
     "401": DescribePersonStatus401;
+    "403": DescribePersonStatus403;
     "404": DescribePersonStatus404;
     "409": DescribePersonStatus409;
     "422": DescribePersonStatus422;

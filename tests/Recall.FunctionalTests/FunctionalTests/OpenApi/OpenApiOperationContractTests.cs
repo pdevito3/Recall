@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Recall.FunctionalTests.FunctionalTests.Access;
+using Recall.Server.Databases;
 using Recall.Server.Domain;
 using Shouldly;
 using static OpenApiDocumentTests;
@@ -93,7 +94,7 @@ public class OpenApiOperationContractTests
     {
         // Arrange
         var root = await LoadDocumentAsync();
-        var reach = EndpointReach.Of(typeof(BaseEntity).Assembly);
+        var reach = Reach();
         var methods = EndpointMethods();
 
         // Act
@@ -116,7 +117,7 @@ public class OpenApiOperationContractTests
     {
         // Arrange
         var root = await LoadDocumentAsync();
-        var reach = EndpointReach.Of(typeof(BaseEntity).Assembly);
+        var reach = Reach();
         var methods = EndpointMethods();
 
         // Act
@@ -239,4 +240,10 @@ public class OpenApiOperationContractTests
         => TestingWebApplicationFactory.Instance.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .Where(e => e.Metadata.GetMetadata<IEndpointNameMetadata>() is not null && e.Metadata.OfType<MethodInfo>().Any())
             .ToDictionary(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()!.EndpointName, e => e.Metadata.OfType<MethodInfo>().First());
+
+    private static EndpointReach Reach()
+    {
+        using var scope = TestingWebApplicationFactory.Instance.Services.CreateScope();
+        return EndpointReach.Of(typeof(BaseEntity).Assembly, scope.ServiceProvider.GetRequiredService<AppDbContext>().Model);
+    }
 }

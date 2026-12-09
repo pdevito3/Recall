@@ -14,7 +14,8 @@ public sealed class DeleteSessionEndpoint : IEndpoint
         .RequireAuthorization()
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
-        .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>
     /// Deletes a Session and each of its Revisions. The sync feed gives each device a tombstone.

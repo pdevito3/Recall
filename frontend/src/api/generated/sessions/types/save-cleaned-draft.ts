@@ -26,6 +26,8 @@ export type SaveCleanedDraftStatus400 = ValidationProblemDetails;
 
 export type SaveCleanedDraftStatus401 = unknown;
 
+export type SaveCleanedDraftStatus403 = ProblemDetails;
+
 export type SaveCleanedDraftStatus404 = ProblemDetails;
 
 export type SaveCleanedDraftStatus409 = ValidationProblemDetails;
@@ -47,6 +49,7 @@ export type SaveCleanedDraftResponses = {
     "200": SaveCleanedDraftStatus200;
     "400": SaveCleanedDraftStatus400;
     "401": SaveCleanedDraftStatus401;
+    "403": SaveCleanedDraftStatus403;
     "404": SaveCleanedDraftStatus404;
     "409": SaveCleanedDraftStatus409;
     "422": SaveCleanedDraftStatus422;

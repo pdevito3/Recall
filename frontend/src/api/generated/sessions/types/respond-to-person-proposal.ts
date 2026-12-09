@@ -30,6 +30,8 @@ export type RespondToPersonProposalStatus400 = ValidationProblemDetails;
 
 export type RespondToPersonProposalStatus401 = unknown;
 
+export type RespondToPersonProposalStatus403 = ProblemDetails;
+
 export type RespondToPersonProposalStatus404 = ProblemDetails;
 
 export type RespondToPersonProposalStatus409 = ValidationProblemDetails;
@@ -51,6 +53,7 @@ export type RespondToPersonProposalResponses = {
     "200": RespondToPersonProposalStatus200;
     "400": RespondToPersonProposalStatus400;
     "401": RespondToPersonProposalStatus401;
+    "403": RespondToPersonProposalStatus403;
     "404": RespondToPersonProposalStatus404;
     "409": RespondToPersonProposalStatus409;
     "422": RespondToPersonProposalStatus422;

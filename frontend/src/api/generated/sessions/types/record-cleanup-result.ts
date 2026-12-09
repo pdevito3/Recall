@@ -30,6 +30,8 @@ export type RecordCleanupResultStatus400 = ValidationProblemDetails;
 
 export type RecordCleanupResultStatus401 = unknown;
 
+export type RecordCleanupResultStatus403 = ProblemDetails;
+
 export type RecordCleanupResultStatus404 = ProblemDetails;
 
 export type RecordCleanupResultStatus409 = ValidationProblemDetails;
@@ -55,6 +57,7 @@ export type RecordCleanupResultResponses = {
     "200": RecordCleanupResultStatus200;
     "400": RecordCleanupResultStatus400;
     "401": RecordCleanupResultStatus401;
+    "403": RecordCleanupResultStatus403;
     "404": RecordCleanupResultStatus404;
     "409": RecordCleanupResultStatus409;
     "422": RecordCleanupResultStatus422;

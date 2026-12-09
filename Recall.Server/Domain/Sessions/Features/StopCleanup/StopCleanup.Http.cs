@@ -15,7 +15,8 @@ public sealed class StopCleanupEndpoint : IEndpoint
         .RequireAuthorization()
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
-        .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>
     /// Stops a running Cleanup. Raw and Cleaned stay as they are, and a new Cleanup can start. A Session with no running Cleanup stays as it is.
