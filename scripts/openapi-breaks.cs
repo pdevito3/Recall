@@ -13,8 +13,9 @@ string[] header =
 [
     "# The routes, the parameters, and the body values of the released v1 OpenAPI contract of the Server, one on each line:",
     "# route METHOD path",
-    "# param METHOD path in name: type [required] [enum(values)]",
-    "# body METHOD path request|status media-type $.json.path: type [required] [enum(values)]",
+    "# param METHOD path query|header|cookie name: type [required] [enum[values]]",
+    "# param METHOD path path #place: type [required] [enum[values]]",
+    "# body METHOD path request|status media-type $.json.path: type [required] [enum[values]]",
     "# A released client keeps working: see scripts/openapi-breaks.cs for the rules.",
 ];
 
@@ -135,28 +136,32 @@ static List<string> Entries(JsonElement document)
         {
             // A client sends a path value by its place, not its name, so a renamed path parameter is not a break
             var route = $"{operation.Name.ToUpperInvariant()} {PathParameter().Replace(path.Name, "{}")}";
+            var places = PathParameter().Matches(path.Name).Select(m => m.Value[1..^1]).ToList();
             Add(new Entry("route", route, "", [], false, null));
             var parameters = Child(operation.Value, "parameters") is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray() : default;
-            foreach (var parameter in parameters.Where(p => Text(Child(p, "in")) is { } place && place != "path"))
+            foreach (var parameter in parameters)
             {
+                var (place, name) = (Text(Child(parameter, "in")), Text(Child(parameter, "name")));
                 var (types, values) = Describe(schemas, Child(parameter, "schema"));
-                Add(new Entry("param", route, $"{Text(Child(parameter, "in"))} {Text(Child(parameter, "name"))}", types,
+                Add(new Entry("param", route, place == "path" ? $"path #{places.IndexOf(name!)}" : $"{place} {name}", types,
                     Child(parameter, "required").ValueKind == JsonValueKind.True, values));
             }
 
-            var bodies = Child(Child(operation.Value, "requestBody"), "content") is { ValueKind: JsonValueKind.Object } request
-                ? request.EnumerateObject().Select(media => (Where: $"request {media.Name}", media.Value))
+            var requestBody = Child(operation.Value, "requestBody");
+            var bodyRequired = Child(requestBody, "required").ValueKind == JsonValueKind.True;
+            var bodies = Child(requestBody, "content") is { ValueKind: JsonValueKind.Object } request
+                ? request.EnumerateObject().Select(media => (Where: $"request {media.Name}", media.Value, Required: bodyRequired))
                 : [];
             if (Child(operation.Value, "responses") is { ValueKind: JsonValueKind.Object } responses)
             {
                 bodies = bodies.Concat(responses.EnumerateObject()
                     .Where(status => Child(status.Value, "content").ValueKind == JsonValueKind.Object)
                     .SelectMany(status => Child(status.Value, "content").EnumerateObject()
-                        .Select(media => (Where: $"{status.Name} {media.Name}", media.Value))));
+                        .Select(media => (Where: $"{status.Name} {media.Name}", media.Value, Required: false))));
             }
 
-            foreach (var (where, media) in bodies)
-                Walk(schemas, Child(media, "schema"), "$", false, [], (value, schema, required) =>
+            foreach (var (where, media, required) in bodies)
+                Walk(schemas, Child(media, "schema"), "$", required, [], (value, schema, required) =>
                 {
                     var (types, values) = Describe(schemas, schema);
                     Add(new Entry("body", route, $"{where} {value}", types, required, values));
@@ -258,10 +263,16 @@ internal sealed record Entry(string Kind, string Route, string Where, SortedSet<
 
     public bool IsRequest => Kind == "param" || Where.StartsWith("request ", StringComparison.Ordinal);
 
-    // The key of the entry that holds this one: the route of a parameter, or the object of a body value
-    public string Parent => Kind == "param" || !Where.Contains('.', StringComparison.Ordinal)
-        ? $"route {Route}"
-        : $"{Kind} {Route} {Where[..Where.LastIndexOf('.')]}";
+    // The key of the entry that holds this one: the route of a parameter or a body, or the object of a body value
+    public string Parent
+    {
+        get
+        {
+            var path = Kind == "param" ? "" : Where[(Where.IndexOf(" $", StringComparison.Ordinal) + 1)..];
+            var dot = path.LastIndexOf('.');
+            return dot < 0 ? $"route {Route}" : $"{Kind} {Route} {Where[..(Where.Length - path.Length + dot)]}";
+        }
+    }
 
     public Entry Merge(Entry other)
     {
@@ -293,8 +304,9 @@ internal sealed record Entry(string Kind, string Route, string Where, SortedSet<
         }
     }
 
+    // The enum values go last, as a JSON array, because a value can have any character in it
     public override string ToString()
-        => Kind == "route" ? Key : $"{Key}: {string.Join('|', Types)}{(Required ? " required" : "")}{(Values is null ? "" : $" enum({string.Join(',', Values)})")}";
+        => Kind == "route" ? Key : $"{Key}: {string.Join('|', Types)}{(Required ? " required" : "")}{(Values is null ? "" : $" enum[{string.Join(',', Values.Select(v => $"\"{JsonEncodedText.Encode(v)}\""))}]")}";
 
     public static Entry Parse(string line)
     {
@@ -302,25 +314,19 @@ internal sealed record Entry(string Kind, string Route, string Where, SortedSet<
         if (kind == "route")
             return new Entry(kind, line["route ".Length..], "", [], false, null);
 
-        var colon = line.LastIndexOf(": ", StringComparison.Ordinal);
-        var head = line[(kind.Length + 1)..colon].Split(' ');
-        var route = $"{head[0]} {head[1]}";
-        var tail = line[(colon + 2)..].Split(' ');
-        var types = new List<string>();
-        var required = false;
-        SortedSet<string>? values = null;
-        foreach (var token in tail)
-        {
-            if (token == "required")
-                required = true;
-            else if (token.StartsWith("enum(", StringComparison.Ordinal))
-                values = new(token[5..^1].Split(',', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
-            else
-                types.Add(token);
-        }
+        var enumStart = line.IndexOf(" enum[", StringComparison.Ordinal);
+        SortedSet<string>? values = enumStart < 0
+            ? null
+            : new(JsonDocument.Parse(line[(enumStart + " enum".Length)..]).RootElement.EnumerateArray().Select(v => v.GetString()!), StringComparer.Ordinal);
+        var rest = enumStart < 0 ? line : line[..enumStart];
+        var colon = rest.LastIndexOf(": ", StringComparison.Ordinal);
+        var head = rest[(kind.Length + 1)..colon].Split(' ');
+        var tail = rest[(colon + 2)..];
+        var required = tail.EndsWith(" required", StringComparison.Ordinal);
 
         // A type with a format, such as "integer int32", has a space in it
-        return new Entry(kind, route, string.Join(' ', head[2..]), new(string.Join(' ', types).Split('|'), StringComparer.Ordinal), required, values);
+        var types = required ? tail[..^" required".Length] : tail;
+        return new Entry(kind, $"{head[0]} {head[1]}", string.Join(' ', head[2..]), new(types.Split('|'), StringComparer.Ordinal), required, values);
     }
 
     private static string ListOf(SortedSet<string>? values) => values is null ? "any value" : string.Join(',', values);
