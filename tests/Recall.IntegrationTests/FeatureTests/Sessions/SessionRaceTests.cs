@@ -11,11 +11,6 @@ using Recall.SharedTestHelpers.EntityGraphs;
 using Recall.SharedTestHelpers.Utilities;
 using Shouldly;
 
-/// <summary>
-/// Each command here sends no version. A rival commits a change to the same Session after the load of the command, so the
-/// first save of the command loses on the version of the Session. The command then runs again on the new row, and the change
-/// of the rival stays. See <c>docs/backend/concurrency.md</c>.
-/// </summary>
 public class SessionRaceTests : TestBase
 {
     private const string Words = "Anna walked by the river with Ben";
@@ -235,7 +230,6 @@ public class SessionRaceTests : TestBase
         return scope;
     }
 
-    /// <summary>A Session whose Raw holds <see cref="Words"/> as its first Revision.</summary>
     private static async Task<SessionDto> AddSessionAsync(User owner)
     {
         var added = await ScopeOf(owner).SendAsync(new AddSession.Command(new SessionForCreationDto
@@ -255,7 +249,6 @@ public class SessionRaceTests : TestBase
         await ScopeOf(owner).InsertAsync(provider);
     }
 
-    /// <summary>Begins a Cleanup run as the start does, with no job, so nothing ends the run but the command under test.</summary>
     private static Task<string> BeginCleanupAsync(User owner, string sessionId)
         => ScopeOf(owner).ExecuteDbContextAsync(async db =>
         {

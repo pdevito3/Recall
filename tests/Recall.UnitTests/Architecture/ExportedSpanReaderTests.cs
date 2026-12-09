@@ -6,10 +6,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Shouldly;
 
 /// <summary>
-/// <c>TestBase.AllExportedSpans()</c> gives the spans of each test of the run. A test that counts or picks from them
-/// while another test runs sees the spans of that test too, so it fails at random. Each caller is a test that runs
-/// alone: <c>[NotInParallel]</c> with no key, on the test or on its class. A key only keeps out the tests with the same
-/// key. See <c>docs/backend/feature-telemetry.md</c>.
+/// Each caller of <c>TestBase.AllExportedSpans()</c> runs alone: <c>[NotInParallel]</c> with no key, on the test or on its
+/// class. A key only keeps out the tests with the same key.
 /// </summary>
 public class ExportedSpanReaderTests
 {

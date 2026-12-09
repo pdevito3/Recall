@@ -10,8 +10,7 @@ using Shouldly;
 /// An <see cref="IRunsAgainWhenRaced"/> request has no <c>Version</c>. With a version, a lost race is a stale version
 /// on each run, so the behavior runs the command <c>MaxRuns</c> times, and the caller gets a concurrent change, not the
 /// stale version that tells it to load the record again. The rule reads the request and each DTO in it, at any depth.
-/// A DTO is a class or a struct of the assembly of the request, or a list of these types. A <c>uint</c> named
-/// <c>[Name]Version</c>, such as the version of a parent, is a version too.
+/// A DTO is a class or a struct of the assembly of the request, or a list of these types.
 /// </summary>
 public class RunAgainRequestTests
 {

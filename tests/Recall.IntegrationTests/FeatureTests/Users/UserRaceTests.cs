@@ -16,11 +16,6 @@ using Recall.SharedTestHelpers.EntityGraphs;
 using Recall.SharedTestHelpers.Utilities;
 using Shouldly;
 
-/// <summary>
-/// A command here sends no version. A rival commits a change to the same row after the load of the command, so the first save
-/// of the command loses on the version of the row. The command then runs again on the new row. See
-/// <c>docs/backend/concurrency.md</c>.
-/// </summary>
 public class UserRaceTests : TestBase
 {
     [Test]
@@ -69,7 +64,6 @@ public class UserRaceTests : TestBase
         return scope;
     }
 
-    /// <summary>The sign-in of the password page. Only the web host registers it, and a sign-in reads no claim-owner file.</summary>
     private static PasswordLogin SignInOf(TestingServiceScope scope)
         => ActivatorUtilities.CreateInstance<PasswordLogin>(scope.GetService<IServiceProvider>(),
             new OwnerClaim(Path.Combine(Path.GetTempPath(), $"no-claim-{Guid.NewGuid():N}"), TimeProvider.System));

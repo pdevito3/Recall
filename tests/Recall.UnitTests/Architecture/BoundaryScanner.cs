@@ -49,7 +49,6 @@ public sealed class BoundaryScanner(
         "ModelContextProtocol",
     ];
 
-    /// <summary>The types whose <c>Require*</c> methods check a permission.</summary>
     private static readonly string[] PermissionCheckTypes =
         [typeof(Caller).FullName!, typeof(IPermissionGuard).FullName!, typeof(JournalOwnerExtensions).FullName!];
 
@@ -492,11 +491,6 @@ public sealed class BoundaryScanner(
         return reflected is not null && typeof(IRunsAgainWhenRaced).IsAssignableFrom(reflected) ? reflected : null;
     }
 
-    /// <summary>
-    /// The full names of the methods of the assembly that check a permission: each method whose body calls a
-    /// <c>Require*</c> method of <see cref="Caller"/> or <see cref="IPermissionGuard"/>, or another such method, to any
-    /// depth.
-    /// </summary>
     private HashSet<string> PermissionChecks()
     {
         var checks = new HashSet<string>(StringComparer.Ordinal);
@@ -511,14 +505,12 @@ public sealed class BoundaryScanner(
         return checks;
     }
 
-    // A Require* method of Caller, IPermissionGuard, or JournalOwnerExtensions, or a method that calls one
     private static bool CallsAny(Instruction instruction, HashSet<string> checks)
         => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
            && (method.Name.StartsWith("Require", StringComparison.Ordinal)
                    && PermissionCheckTypes.Contains(method.DeclaringType.GetElementType().FullName)
                || checks.Contains(method.GetElementMethod().FullName));
 
-    // A DbSet property of the context, or Set<T>() of any context
     private static bool ReadsADbSet(Instruction instruction)
         => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
            && IsContext(method.DeclaringType)
@@ -537,14 +529,12 @@ public sealed class BoundaryScanner(
         => type is { IsClass: true, IsAbstract: false }
            && type.Interfaces.Any(i => i.InterfaceType.GetElementType().FullName.StartsWith("MediatR.IRequestHandler`", StringComparison.Ordinal));
 
-    /// <summary>The instructions of a method. The body of an async method is the <c>MoveNext</c> of its state machine.</summary>
     private static Mono.Collections.Generic.Collection<Instruction> BodyOf(MethodDefinition method)
     {
         var body = BodyMethodOf(method);
         return body.HasBody ? body.Body.Instructions : [];
     }
 
-    // The type that an instruction builds: a new object, a struct in place, or a copy of a record
     private static TypeReference? CreatedType(Instruction instruction) => instruction switch
     {
         { OpCode.Code: Code.Newobj, Operand: MethodReference constructor } => constructor.DeclaringType,
@@ -555,7 +545,6 @@ public sealed class BoundaryScanner(
 
     private IEnumerable<TypeDefinition> RequestHandlers() => AllTypes().Where(IsRequestHandler);
 
-    // The request types of the IRequestHandler interfaces of a handler
     private static IEnumerable<TypeReference> HandledRequests(TypeDefinition handler)
         => handler.Interfaces
             .Select(i => i.InterfaceType)
@@ -563,7 +552,6 @@ public sealed class BoundaryScanner(
             .Where(i => i.ElementType.FullName.StartsWith("MediatR.IRequestHandler`", StringComparison.Ordinal))
             .Select(i => i.GenericArguments[0]);
 
-    // The call sites in the methods of a type and of its nested types, such as its lambdas and its state machines
     private static bool SavesMoreThanOnceInARun(TypeDefinition handler)
     {
         var methods = MethodsOf(handler).ToList();
@@ -583,8 +571,6 @@ public sealed class BoundaryScanner(
         });
     }
 
-    // The saves of the body of a method whose exception can leave the handler, and the calls and delegates of the
-    // methods of the handler that save
     private static IEnumerable<Instruction> SaveSites(MethodDefinition method, HashSet<MethodDefinition> saving)
     {
         var body = BodyMethodOf(method);
@@ -621,11 +607,9 @@ public sealed class BoundaryScanner(
            && method.Name.StartsWith("Run", StringComparison.Ordinal)
            && method.DeclaringType.FullName == "Recall.Server.Databases.RootLock";
 
-    // The methods of a type and of its nested types, such as its lambdas and its state machines
     private static IEnumerable<MethodDefinition> MethodsOf(TypeDefinition type)
         => type.Methods.Where(m => m.HasBody).Concat(type.NestedTypes.SelectMany(MethodsOf));
 
-    // The effect calls of a body from which the control flow can reach a save of the same body
     private static IEnumerable<MethodReference> EffectsBeforeASave(Mono.Collections.Generic.Collection<Instruction> body)
     {
         var saves = body.Where(IsSave).ToHashSet();
@@ -637,7 +621,6 @@ public sealed class BoundaryScanner(
             .Select(effect => (MethodReference)effect.Operand);
     }
 
-    // The instructions after an instruction along the branches of its method
     private static IEnumerable<Instruction> Reachable(Instruction start)
     {
         var seen = new HashSet<Instruction>();
@@ -669,7 +652,6 @@ public sealed class BoundaryScanner(
         };
     }
 
-    // A call whose work leaves the process: a log, a metric, an HTTP call, or an enqueue of a job
     private static bool IsEffect(MethodReference method)
     {
         var type = method.DeclaringType.GetElementType().FullName;
@@ -692,7 +674,6 @@ public sealed class BoundaryScanner(
     private static bool IsSaveHookName(string name) => name.StartsWith("SavingChanges", StringComparison.Ordinal)
                                                        || name.StartsWith("SavedChanges", StringComparison.Ordinal);
 
-    // The methods that a body subscribes to the SavingChanges or SavedChanges event of a context, with ldftn before add_
     private static IEnumerable<MethodDefinition> SubscribedSaveHooks(MethodDefinition method)
     {
         MethodDefinition? pending = null;
@@ -706,7 +687,6 @@ public sealed class BoundaryScanner(
         }
     }
 
-    // A method and each method of its outermost type that it calls, at any depth
     private static IEnumerable<MethodDefinition> ReachableInType(MethodDefinition start)
     {
         var outer = Outermost(start.DeclaringType);

@@ -101,8 +101,6 @@ public partial class RaceTestTests
             .ToList();
     }
 
-    // A Task.WhenAll whose arguments, up to its closing statement, send a MediatR request. A SendAsync of an HttpClient
-    // named client sends no MediatR request
     [GeneratedRegex(@"Task\.WhenAll\((?:[^;]*?)(?<![Cc]lient\.)\bSendAsync\b", RegexOptions.Singleline)]
     private static partial Regex WhenAllOfSend();
 

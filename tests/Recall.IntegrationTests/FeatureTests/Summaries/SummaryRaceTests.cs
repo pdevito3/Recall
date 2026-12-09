@@ -11,11 +11,6 @@ using Recall.SharedTestHelpers.EntityGraphs;
 using Recall.SharedTestHelpers.Utilities;
 using Shouldly;
 
-/// <summary>
-/// Each command here sends no version. A rival commits a change to the same Summary after the load of the command, so the
-/// first save of the command loses on the version of the Summary. The command then runs again on the new row. See
-/// <c>docs/backend/concurrency.md</c>.
-/// </summary>
 public class SummaryRaceTests : TestBase
 {
     private static readonly PeriodKey Monday = new(SummaryPeriod.Day, new DateOnly(2026, 3, 2));

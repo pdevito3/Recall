@@ -287,7 +287,6 @@ public class RecordingRaceTests : TestBase
         saved.ByteLength.ShouldBe(Slice.Length);
     }
 
-    /// <summary>A Recording whose first slice came and whose run began on the local engine.</summary>
     private static void InARun(Recording recording)
     {
         recording.StoreSlice(0, Slice.Length);

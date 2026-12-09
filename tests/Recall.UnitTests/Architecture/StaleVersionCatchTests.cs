@@ -16,7 +16,6 @@ using Shouldly;
 /// </summary>
 public class StaleVersionCatchTests
 {
-    /// <summary>The types that may catch a stale version, each with the reason.</summary>
     private static readonly string[] AllowedCatchers =
     [
         // It runs the command again, and gives the last stale version to the caller
@@ -25,9 +24,9 @@ public class StaleVersionCatchTests
         "Recall.Server.Auth.LinkExternalLogin",
         "Recall.Server.Auth.PasswordLogin",
         "Recall.Server.Resources.Entrypoints.Auth.PasswordEndpoints",
-        // IMP-16: a lost race of the accept gives its own refusal, not a run again
+        // IMP-16: a lost race with a device Session runs the accept again once, and a moved batch version gives the 409
         "Recall.Server.Domain.ImportBatches.Features.AcceptImportBatch",
-        // It deletes the stored slice after a lost race, then throws the exception again
+        // It removes the late slice file when the Recording is gone, and else throws the stale version again
         "Recall.Server.Domain.Recordings.Features.StoreRecordingSlice",
     ];
 
@@ -64,7 +63,6 @@ public class StaleVersionCatchTests
             .ToArray();
     }
 
-    // A catch of the type, or a filter that tests for it
     private static bool CatchesAStaleVersion(ExceptionHandler handler)
     {
         if (handler.HandlerType == ExceptionHandlerType.Catch)

@@ -10,10 +10,6 @@ using Recall.SharedTestHelpers.EntityGraphs;
 using Recall.SharedTestHelpers.Utilities;
 using Shouldly;
 
-/// <summary>
-/// An add with an ID that the device made runs again when a rival add of the same ID commits after its replay check. The run
-/// again finds the row of the rival and answers as a repeat. See <c>docs/backend/concurrency.md</c>.
-/// </summary>
 public class CorrectionRaceTests : TestBase
 {
     [Test]
