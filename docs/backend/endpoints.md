@@ -36,7 +36,7 @@ The shared plumbing is in `Resources/Entrypoints/`: the registration, the proble
 2. Do not put transport types in the core. A request, a handler, an entity, a DTO, or a service must not use `Microsoft.AspNetCore.Http`, `Microsoft.AspNetCore.Mvc`, `Microsoft.AspNetCore.Routing`, or MCP. `EntrypointBoundaryTests` fails if it does. When the core needs a value of the request, add an interface in the core and implement it in `Resources/Entrypoints/`. For example, `CurrentUserService` reads the caller from `ICurrentPrincipalAccessor`, and `HttpContextPrincipalAccessor` gives the principal of the HTTP request.
 
 `BoundaryScanner` in the unit tests applies these rules. It reads the compiled code, so it also sees a method body, an attribute argument, and a generic constraint. The tests also run it on `tests/Recall.ArchitectureFixtures`, which has one violation for each rule. If the scan stops finding a violation, that test fails. `HostExtensions` wires the host, the same as `Program`, so the scan does not check it. Add a type to this list or to the allowed transport types only with a reason in `EntrypointBoundaryTests`.
-3. Do not catch exceptions. The shared plumbing of each transport maps the domain exceptions: problem details for HTTP and a tool error for MCP. See [backend.md](../backend.md#error-responses).
+3. Do not catch exceptions. The shared plumbing of each transport maps the domain exceptions: problem details for HTTP and a tool error for MCP. See [backend.md](../backend.md#error-responses). `EntrypointBoundaryTests` fails on a catch or a filter in an adapter.
 
 ## HTTP
 
