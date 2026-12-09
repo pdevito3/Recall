@@ -21,6 +21,7 @@ public static class ReportDeviceTimeZone
         public async Task<UserSettingDto> Handle(Command request, CancellationToken cancellationToken)
         {
             var owner = dbContext.RequireJournalOwner();
+            dbContext.RequireJournalWriter();
             Activity.Current?.SetTag("app.user_id", owner.UserId);
 
             var applied = false;

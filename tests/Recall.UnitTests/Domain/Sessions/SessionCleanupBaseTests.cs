@@ -118,6 +118,27 @@ public class SessionCleanupBaseTests
     }
 
     [Test]
+    public void a_revision_below_its_bound_is_refused_and_leaves_the_waiting_result()
+    {
+        // Arrange
+        var session = CleanSession();
+        session.BeginCleanup();
+        session.SaveCleaned(DraftSave.Of("my own words", session.Cleaned.DraftRevision, Noon));
+        session.CompleteCleanup(Outcome("second clean words"), session.Raw.DraftRevision, Noon);
+        var waiting = session.WaitingCleanupRevision!.Value;
+
+        // Act
+        var noRevision = Should.Throw<ValidationException>(() => session.ApplyWaitingCleanup(DraftSlot.NoRevision, "second clean words", session.Cleaned.DraftRevision, Noon));
+        var negativeBase = Should.Throw<ValidationException>(() => session.ApplyWaitingCleanup(waiting, "second clean words", DraftSlot.NoRevision - 1, Noon));
+
+        // Assert
+        noRevision.Property.ShouldBe("revision");
+        negativeBase.Property.ShouldBe("baseCleanedRevision");
+        session.Cleaned.Text.ShouldBe("my own words");
+        session.WaitingCleanupRevision.ShouldBe(waiting);
+    }
+
+    [Test]
     public void the_waiting_result_is_not_used_while_a_new_cleanup_runs()
     {
         // Arrange

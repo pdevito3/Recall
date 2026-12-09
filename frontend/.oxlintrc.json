@@ -12,6 +12,7 @@
     "react/exhaustive-deps": "warn",
     "react/only-export-components": ["error", { "allowConstantExport": true, "customHOCs": ["createRouterLink", "createFileRoute", "createRootRoute", "createRootRouteWithContext", "createLazyFileRoute"] }],
     "recall/import-order": "error",
+    "max-lines": ["error", 1000],
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/no-conditional-empty-object-spread": "error",
@@ -102,6 +103,10 @@
         "playwright/no-selector-string": ["error", "stack"],
         "playwright/no-test-only": "error"
       }
+    },
+    {
+      "files": ["src/routeTree.gen.ts"],
+      "rules": { "max-lines": "off" }
     }
   ]
 }

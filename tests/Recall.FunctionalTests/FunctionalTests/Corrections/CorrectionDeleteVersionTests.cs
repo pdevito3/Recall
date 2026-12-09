@@ -21,7 +21,7 @@ public class CorrectionDeleteVersionTests : TestBase
         // Arrange
         var seen = await SignInWithCorrectionAsync();
         var edited = await FactoryClient.PutAsJsonAsync(ApiRoutes.Corrections.GetRecord(seen.Id),
-            new { canonicalTerm = "Tallinn", mishearings = WebEdit, version = seen.Version });
+            new { canonicalTerm = "Tallinn", mishearings = WebEdit, hardReplace = false, version = seen.Version });
         edited.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         // Act
@@ -63,7 +63,7 @@ public class CorrectionDeleteVersionTests : TestBase
         // Arrange
         var seen = await SignInWithCorrectionAsync();
         await FactoryClient.PutAsJsonAsync(ApiRoutes.Corrections.GetRecord(seen.Id),
-            new { canonicalTerm = "Tallinn", mishearings = WebEdit, version = seen.Version });
+            new { canonicalTerm = "Tallinn", mishearings = WebEdit, hardReplace = false, version = seen.Version });
 
         // Act
         var deleted = await FactoryClient.DeleteAsync(ApiRoutes.Corrections.GetRecord(seen.Id));
@@ -81,7 +81,7 @@ public class CorrectionDeleteVersionTests : TestBase
         var (_, member) = await JournalScenario.AddPeopleAsync();
         FactoryClient.SignInAsAppUser(member.Identifier);
         var created = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root,
-            new { canonicalTerm = "Tallinn", mishearings = Seen });
+            new { canonicalTerm = "Tallinn", mishearings = Seen, hardReplace = false });
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return (await created.Content.ReadFromJsonAsync<CorrectionDto>())!;
     }

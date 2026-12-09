@@ -21,6 +21,7 @@ public static class ChangeUserSetting
         public async Task<UserSettingDto> Handle(Command request, CancellationToken cancellationToken)
         {
             var owner = dbContext.RequireJournalOwner();
+            dbContext.RequireJournalWriter();
             var dto = request.Dto;
             Activity.Current?.SetTag("app.user_id", owner.UserId);
 

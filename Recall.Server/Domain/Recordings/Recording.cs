@@ -87,7 +87,7 @@ public class Recording : BaseEntity, ITenantable, IJournalOwned
 
     /// <summary>
     /// The file in the folder of the Recording that holds its joined audio, or null before the first join. Each join writes a
-    /// new file, and only the save that names it here makes it the audio. See <see cref="Features.RecordingWork.JoinAudioAndSaveAsync"/>.
+    /// new file, and only the save that names it here makes it the audio. See <see cref="RecordingWork.JoinAudioAndSaveAsync"/>.
     /// </summary>
     [NotSensitive] public string? AudioFile { get; private set; }
 

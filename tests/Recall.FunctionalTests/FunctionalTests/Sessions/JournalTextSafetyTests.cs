@@ -152,10 +152,10 @@ public class JournalTextSafetyTests : TestBase
         var personId = (await person.Content.ReadFromJsonAsync<PersonDto>())!.Id;
         responses.Add(person);
         responses.Add(await FactoryClient.PutAsJsonAsync(ApiRoutes.People.GetRecord(personId), new { label = $"Samuel {marker}" }));
-        var correction = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { canonicalTerm = $"term {marker}", mishearings = new[] { $"heard {marker}" } });
+        var correction = await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { hardReplace = false, canonicalTerm = $"term {marker}", mishearings = new[] { $"heard {marker}" } });
         var added = (await correction.Content.ReadFromJsonAsync<CorrectionDto>())!;
         responses.Add(correction);
-        responses.Add(await FactoryClient.PutAsJsonAsync(ApiRoutes.Corrections.GetRecord(added.Id), new { canonicalTerm = $"changed {marker}", mishearings = new[] { $"misheard {marker}" }, version = added.Version }));
+        responses.Add(await FactoryClient.PutAsJsonAsync(ApiRoutes.Corrections.GetRecord(added.Id), new { hardReplace = false, canonicalTerm = $"changed {marker}", mishearings = new[] { $"misheard {marker}" }, version = added.Version }));
         responses.Add(await FactoryClient.PutAsJsonAsync(ApiRoutes.UserSettings.Root, new UserSettingChangeDto { TimeZoneMode = "Fixed", TimeZone = "Europe/Tallinn", LocationCaptureEnabled = true, RequirePeopleProposalApproval = true, Version = 0 }));
         responses.Add(await FactoryClient.PutAsJsonAsync(ApiRoutes.Sessions.Draft(session.Id), new { text = new string('x', 1_000_001) + marker, baseRevision = 1, savedAt = JournalScenario.Morning }));
         responses.Add(await FactoryClient.DeleteAsync(ApiRoutes.Corrections.GetRecord(added.Id)));

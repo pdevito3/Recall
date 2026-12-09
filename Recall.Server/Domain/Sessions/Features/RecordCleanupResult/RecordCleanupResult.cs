@@ -37,8 +37,8 @@ public static partial class RecordCleanupResult
                 .GetById(request.Id, cancellationToken);
 
             var dto = request.Dto;
-            ValidationException.Must(dto.BaseRawRevision >= 1 && dto.BaseRawRevision <= session.Raw.LatestRevision, BaseField, "The base Raw Revision is not a Revision of this Session.");
-            ValidationException.Must(dto.BaseCleanedRevision <= session.Cleaned.LatestRevision, CleanedBaseField, "The base Cleaned Revision is not a Revision of this Session.");
+            ValidationException.Must(dto.BaseRawRevision >= DraftSlot.FirstRevision && dto.BaseRawRevision <= session.Raw.LatestRevision, BaseField, "The base Raw Revision is not a Revision of this Session.");
+            ValidationException.Must(dto.BaseCleanedRevision >= DraftSlot.NoRevision && dto.BaseCleanedRevision <= session.Cleaned.LatestRevision, CleanedBaseField, "The base Cleaned Revision is not a Revision of this Session.");
 
             var output = CleanupOutput.Checked(dto.CleanedMarkdown, dto.Synopsis, dto.TopicSuggestions, dto.PeopleProposal, dto.MoodSuggestions, new LifeDetailReading.NotRead());
             ValidationException.Must(output is not null, CleanedField, UnusableText);

@@ -409,6 +409,16 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
             .ToListAsync(cancellationToken));
     }
 
+    /// <summary>
+    /// Removes each session and each PAT of the user in the next save of <paramref name="dbContext"/>, so they go in the
+    /// save of the delete of the user.
+    /// </summary>
+    public static async Task RemoveSessionsOfUserInSaveAsync(AppDbContext dbContext, string userId, CancellationToken cancellationToken)
+        => dbContext.Set<AuthSession>().RemoveRange(await dbContext.Set<AuthSession>()
+            .TagWithOperationCallSite("auth.user_deleted.sessions")
+            .Where(s => s.UserId == userId)
+            .ToListAsync(cancellationToken));
+
     public async Task RevokeOthersAsync(string userId, string keepSessionId)
     {
         var now = timeProvider.GetUtcNow();

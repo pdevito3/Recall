@@ -288,6 +288,8 @@ public class Session : BaseEntity, ITenantable, IJournalOwned
     /// <summary>The person takes the waiting result into Cleaned. It is not a hand edit. Like a save, it wins only from the current Draft.</summary>
     public void ApplyWaitingCleanup(int revision, string waitingText, int baseCleanedRevision, DateTimeOffset now)
     {
+        ValidationException.Must(revision >= DraftSlot.FirstRevision, "revision", "The Revision is not a Revision of this Session.");
+        ValidationException.Must(baseCleanedRevision >= DraftSlot.NoRevision, "baseCleanedRevision", "The base Cleaned Revision is not a Revision of this Session.");
         if (CleanupRun == CleanupRunState.Running)
             throw new ConflictException(CleanupField, "A new Cleanup of this Session runs now, and its result can replace this one. Look again when it ends.");
         if (WaitingCleanupRevision != revision)

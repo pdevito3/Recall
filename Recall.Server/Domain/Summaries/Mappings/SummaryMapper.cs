@@ -1,23 +1,32 @@
 namespace Recall.Server.Domain.Summaries.Mappings;
 
 using Dtos;
+using Riok.Mapperly.Abstractions;
 
-public static class SummaryMapper
+[Mapper]
+public static partial class SummaryMapper
 {
     public static SummaryDto ToSummaryDto(this Summary? summary, PeriodKey key, SourceState sources)
     {
         var status = summary?.StatusFor(sources) ?? SummaryStatus.Missing;
-        return new SummaryDto
+        return key.ToSummaryDtoWithoutStatus(sources.Count) with
         {
             Id = status == SummaryStatus.Missing ? null : summary!.Id,
-            Period = key.Period.ToString(),
-            PeriodDate = key.Start,
-            PeriodLastDate = key.Last,
             Status = status.ToString(),
             Failure = (status == SummaryStatus.Failed ? summary!.Failure : SummaryFailure.None).ToString(),
             Content = status is SummaryStatus.Ready or SummaryStatus.Stale ? summary!.Content ?? string.Empty : string.Empty,
-            SourceCount = sources.Count,
             GeneratedAt = status is SummaryStatus.Ready or SummaryStatus.Stale ? summary!.GeneratedAt : null,
         };
     }
+
+    [MapProperty(nameof(PeriodKey.Start), nameof(SummaryDto.PeriodDate))]
+    [MapProperty(nameof(PeriodKey.Last), nameof(SummaryDto.PeriodLastDate))]
+    [MapperIgnoreSource(nameof(PeriodKey.End))]
+    [MapperIgnoreSource(nameof(PeriodKey.SourcePeriod))]
+    [MapperIgnoreTarget(nameof(SummaryDto.Id))]
+    [MapperIgnoreTarget(nameof(SummaryDto.Status))]
+    [MapperIgnoreTarget(nameof(SummaryDto.Failure))]
+    [MapperIgnoreTarget(nameof(SummaryDto.Content))]
+    [MapperIgnoreTarget(nameof(SummaryDto.GeneratedAt))]
+    private static partial SummaryDto ToSummaryDtoWithoutStatus(this PeriodKey key, int sourceCount);
 }

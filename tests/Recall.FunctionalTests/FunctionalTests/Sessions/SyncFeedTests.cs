@@ -114,7 +114,7 @@ public class SyncFeedTests : TestBase
         var (_, member) = await JournalScenario.AddPeopleAsync();
         FactoryClient.SignInAsAppUser(member.Identifier);
         await FactoryClient.PostAsJsonAsync(ApiRoutes.People.Root, new { label = "Sam" });
-        await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { canonicalTerm = "Kubernetes" });
+        await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { hardReplace = false, canonicalTerm = "Kubernetes" });
         await FactoryClient.PutAsJsonAsync(ApiRoutes.UserSettings.Root, new
         {
             timeZoneMode = "Fixed",

@@ -19,6 +19,6 @@ public sealed record ModelProviderForUpdateDto
     public string? Model { get; init; }
 
     /// <summary>True makes this one the active provider. False changes nothing.</summary>
-    public bool MakeActive { get; init; }
+    public required bool MakeActive { get; init; }
     public required uint Version { get; init; }
 }

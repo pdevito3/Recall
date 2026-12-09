@@ -3,6 +3,7 @@ namespace Recall.Server.Domain.Sessions;
 public sealed record DraftSlot(string Text, int DraftRevision, int LatestRevision, DateTimeOffset? SavedAt)
 {
     public const int NoRevision = 0;
+    public const int FirstRevision = 1;
 
     public static readonly DraftSlot Empty = new(string.Empty, NoRevision, NoRevision, null);
 

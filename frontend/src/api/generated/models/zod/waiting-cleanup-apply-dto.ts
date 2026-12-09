@@ -6,6 +6,6 @@
 import * as z from 'zod'
 
 export const waitingCleanupApplyDtoSchema = z.object({
-  revision: z.int32().min(1).max(2147483647).describe('The Cleaned Revision that holds the waiting result, from `waitingCleanupRevision` of the Session.'),
-  baseCleanedRevision: z.int32().min(0).max(2147483647).describe('The number of the Cleaned Draft that the person read.'),
+  revision: z.int32().min(1).describe('The Cleaned Revision that holds the waiting result, from `waitingCleanupRevision` of the Session.'),
+  baseCleanedRevision: z.int32().min(0).describe('The number of the Cleaned Draft that the person read.'),
 })

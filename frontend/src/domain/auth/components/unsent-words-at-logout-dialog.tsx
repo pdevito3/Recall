@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/responsive-dialog'
 
 import { waitsOnlyForItsEnd } from '@/domain/capture/capture-view'
-import type { UnsentWords } from '@/domain/sessions/autosave/draft-saver'
+import type { UnsentWords } from '@/domain/sessions/autosave/tab-savers'
 import { CopyWords } from '@/domain/sessions/components/draft-notices'
 import { plainPreviewOf } from '@/domain/sessions/editor/content'
 

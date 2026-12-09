@@ -6,7 +6,7 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { Link } from '@/components/ui/link'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
 
-import { draftNotices, subscribeToDraftNotices, type DraftNotice } from '../autosave/draft-saver'
+import { draftNotices, subscribeToDraftNotices, type DraftNotice } from '../autosave/tab-savers'
 import { plainPreviewOf, plainWordsOf } from '../editor/content'
 
 const previewLength = 160

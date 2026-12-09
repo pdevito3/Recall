@@ -86,7 +86,7 @@ public class JournalAccessTests : TestBase
         var (admin, member) = await JournalScenario.AddPeopleAsync();
         var session = await SessionOfTheMemberAsync(member);
         await FactoryClient.PostAsJsonAsync(ApiRoutes.People.Root, new { label = "A friend of the member" });
-        await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { canonicalTerm = "A term of the member" });
+        await FactoryClient.PostAsJsonAsync(ApiRoutes.Corrections.Root, new { hardReplace = false, canonicalTerm = "A term of the member" });
         await FactoryClient.PutAsJsonAsync(ApiRoutes.UserSettings.Root, new
         {
             timeZoneMode = "Fixed",

@@ -6,7 +6,7 @@ import { render } from 'vitest-browser-react'
 import { PersonKeys } from '@/domain/people/apis/person.keys'
 import { SettingKeys } from '@/domain/settings/apis/setting.keys'
 
-import type { ShownSaveStatus } from '../autosave/draft-saver'
+import type { ShownSaveStatus } from '../autosave/draft-state'
 import { ComposerForm } from './composer'
 import { mergedNote } from './conflict-notice'
 import type { Composer } from './use-composer'

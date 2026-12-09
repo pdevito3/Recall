@@ -19,6 +19,6 @@ public sealed record PersonProposalResponseDto
     [SchemaMaxLength(typeof(EntityId), nameof(EntityId.MaxLength))]
     public string? BindToPersonId { get; init; }
 
-    /// <summary>True adds a Person with this label, also when one has that label. Send it only when a person asks for a second one.</summary>
-    public bool CreateNew { get; init; }
+    /// <summary>True adds a Person with this label, also when one has that label. Send true only when a person asks for a second one.</summary>
+    public required bool CreateNew { get; init; }
 }

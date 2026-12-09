@@ -5,7 +5,6 @@ using Databases;
 using Databases.Sqlite;
 using MediatR;
 using Recordings;
-using Recordings.Features;
 using Microsoft.EntityFrameworkCore;
 using Resources;
 using Resources.Storage;
@@ -22,6 +21,7 @@ public static class DeleteSession
 
         public async Task Handle(Command request, CancellationToken cancellationToken)
         {
+            dbContext.RequireJournalWriter();
             Activity.Current?.SetTag("app.session_id", request.Id);
 
             var session = await dbContext.Sessions

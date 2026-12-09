@@ -43,7 +43,7 @@ public partial class SupportBundleTests
 
     private static async Task<CorrectionDto> AddCorrectionAsync(AuthBrowser owner, string term, string heard)
     {
-        using var added = await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.Corrections.Root, new { canonicalTerm = term, mishearings = new[] { heard } });
+        using var added = await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.Corrections.Root, new { hardReplace = false, canonicalTerm = term, mishearings = new[] { heard } });
         added.StatusCode.ShouldBe(HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
         return (await added.Content.ReadFromJsonAsync<CorrectionDto>()).ShouldNotBeNull();
     }
@@ -203,7 +203,7 @@ public partial class SupportBundleTests
             await SendJsonAsync(owner, HttpMethod.Put, ApiRoutes.People.GetRecord(person.Id), new { label = $"Samuel {marker}" }),
         };
         var correction = await AddCorrectionAsync(owner, $"term {marker}", $"heard {marker}");
-        saves.Add(await SendJsonAsync(owner, HttpMethod.Put, ApiRoutes.Corrections.GetRecord(correction.Id), new { canonicalTerm = $"changed {marker}", mishearings = new[] { $"misheard {marker}" }, version = correction.Version }));
+        saves.Add(await SendJsonAsync(owner, HttpMethod.Put, ApiRoutes.Corrections.GetRecord(correction.Id), new { hardReplace = false, canonicalTerm = $"changed {marker}", mishearings = new[] { $"misheard {marker}" }, version = correction.Version }));
         using var rawRevision = await owner.GetAsync($"/{ApiRoutes.Sessions.RawRevision(session.Id, 2)}", csrf: true);
         using var cleanedRevision = await owner.GetAsync($"/{ApiRoutes.Sessions.CleanedRevision(session.Id, 2)}", csrf: true);
         var reads = new List<HttpResponseMessage>();
@@ -312,11 +312,11 @@ public partial class SupportBundleTests
             await SaveDraftAsync(owner, cleaned, $"\u0000{marker}", revision, revision + 1),
             await SendJsonAsync(owner, HttpMethod.Put, ApiRoutes.Sessions.Metadata(session.Id), new { activity = marker + new string('x', Session.MetadataValueMaxLength + 1), moods = Array.Empty<string>(), userTopics = Array.Empty<string>(), metadataVersion = 0 }),
             await SendJsonAsync(owner, HttpMethod.Put, ApiRoutes.Sessions.Metadata(session.Id), new { activity = "None", moods = new[] { $"\u0000{marker}" }, userTopics = Array.Empty<string>(), metadataVersion = 0 }),
-            await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.Corrections.Root, new { canonicalTerm = marker + new string('x', Correction.CanonicalTermMaxLength + 1), mishearings = Array.Empty<string>() }),
-            await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.Corrections.Root, new { canonicalTerm = "t", mishearings = new[] { marker + new string('x', Correction.MishearingMaxLength + 1) } }),
+            await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.Corrections.Root, new { hardReplace = false, canonicalTerm = marker + new string('x', Correction.CanonicalTermMaxLength + 1), mishearings = Array.Empty<string>() }),
+            await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.Corrections.Root, new { hardReplace = false, canonicalTerm = "t", mishearings = new[] { marker + new string('x', Correction.MishearingMaxLength + 1) } }),
             await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.People.Root, new { label = marker + new string('x', Person.LabelMaxLength + 1) }),
         };
-        using var stale = await SendJsonAsync(owner, HttpMethod.Put, correctionRoute, new { canonicalTerm = marker, mishearings = new[] { marker }, version = correction.Version + 99 });
+        using var stale = await SendJsonAsync(owner, HttpMethod.Put, correctionRoute, new { hardReplace = false, canonicalTerm = marker, mishearings = new[] { marker }, version = correction.Version + 99 });
 
         // Each of these fails in the database, so the server logs the exception, and the span records it.
         var failed = new List<HttpResponseMessage>();
@@ -326,8 +326,8 @@ public partial class SupportBundleTests
             failed.Add(await SaveDraftAsync(owner, cleaned, $"cleaned {marker}", revision, revision + 1));
             failed.Add(await SendJsonAsync(owner, HttpMethod.Put, ApiRoutes.Sessions.Metadata(session.Id), new { activity = marker, moods = new[] { marker }, userTopics = new[] { marker }, metadataVersion = 0 }));
             failed.Add(await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.Sessions.Root, new { clientSessionId = marker, startedAt = Morning }));
-            failed.Add(await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.Corrections.Root, new { canonicalTerm = marker, mishearings = new[] { marker } }));
-            failed.Add(await SendJsonAsync(owner, HttpMethod.Put, correctionRoute, new { canonicalTerm = marker, mishearings = new[] { marker }, version = correction.Version }));
+            failed.Add(await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.Corrections.Root, new { hardReplace = false, canonicalTerm = marker, mishearings = new[] { marker } }));
+            failed.Add(await SendJsonAsync(owner, HttpMethod.Put, correctionRoute, new { hardReplace = false, canonicalTerm = marker, mishearings = new[] { marker }, version = correction.Version }));
             failed.Add(await SendJsonAsync(owner, HttpMethod.Post, ApiRoutes.People.Root, new { label = marker }));
             failed.Add(await SendJsonAsync(owner, HttpMethod.Put, ApiRoutes.People.GetRecord(person.Id), new { label = marker }));
         });

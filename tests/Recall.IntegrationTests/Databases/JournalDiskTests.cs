@@ -70,7 +70,7 @@ public class JournalDiskTests
         await using var server = await QuietServer.StartAsync();
         var marker = $"DISKMARKER{Guid.NewGuid():N}";
         var scope = server.AsOwner();
-        var correction = await scope.SendAsync(new AddCorrection.Command(new CorrectionForCreationDto { CanonicalTerm = marker, Mishearings = [$"heard {marker}"] }));
+        var correction = await scope.SendAsync(new AddCorrection.Command(new CorrectionForCreationDto { CanonicalTerm = marker, Mishearings = [$"heard {marker}"], HardReplace = false }));
         server.FilesHold(marker).ShouldBeTrue();
 
         // Act
@@ -137,7 +137,7 @@ public class JournalDiskTests
         // Arrange
         await using var server = await QuietServer.StartAsync();
         var marker = $"DISKMARKER{Guid.NewGuid():N}";
-        var correction = await server.AsOwner().SendAsync(new AddCorrection.Command(new CorrectionForCreationDto { CanonicalTerm = marker, Mishearings = [$"heard {marker}"] }));
+        var correction = await server.AsOwner().SendAsync(new AddCorrection.Command(new CorrectionForCreationDto { CanonicalTerm = marker, Mishearings = [$"heard {marker}"], HardReplace = false }));
 
         // Act
         await QuietServer.SendAndAbortAfterTheCommitAsync(server.AsOwner(), new DeleteCorrection.Command(correction.Correction.Id, null));

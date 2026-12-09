@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { capturesOf, type StoredCapture } from '@/domain/capture/audio-store'
 import { unsentAudioOf } from '@/domain/capture/upload-plan'
 import { stopRecordingOfThisTab } from '@/domain/capture/use-capture'
-import { wordsOfThisTabOnlyInMemory } from '@/domain/sessions/autosave/draft-saver'
+import { wordsOfThisTabOnlyInMemory } from '@/domain/sessions/autosave/tab-savers'
 import { pageUserOf } from '@/lib/page-user'
 
 import { isAnsweredAtSignOut, stopSaversBeforeLeaving } from './unsent-words-at-logout'
