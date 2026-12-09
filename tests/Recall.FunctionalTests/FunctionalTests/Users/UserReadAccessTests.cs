@@ -154,6 +154,25 @@ public class UserReadAccessTests : TestBase
         await ShouldBeForbiddenAsync(result, "You are not a member of a tenant. Ask a tenant admin to add you.");
     }
 
+    // The delete skips the save, so the tenant of the user stays cached. See the test above.
+    [Test]
+    [NotInParallel]
+    public async Task deleted_user_with_a_cached_tenant_gets_not_found_for_its_own_identifier()
+    {
+        // Arrange
+        var (member, _) = await AddTwoUsersAsync("Member", "Member");
+        SignInAs(member);
+        (await FactoryClient.GetRequestAsync(ApiRoutes.Users.GetRecord(member.Id))).StatusCode
+            .ShouldBe(HttpStatusCode.OK);
+        await DeleteOutsideTheServerAsync(member);
+
+        // Act
+        var result = await FactoryClient.GetRequestAsync(ApiRoutes.Users.GetByIdentifier(member.Identifier));
+
+        // Assert
+        result.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     [Test]
     public async Task user_role_member_granted_read_users_can_list_the_users()
     {

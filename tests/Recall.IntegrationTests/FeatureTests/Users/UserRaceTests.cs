@@ -24,6 +24,8 @@ public class UserRaceTests : TestBase
     {
         // Arrange
         await new TestingServiceScope().StartGraph(out _)
+            .AddTenant(out var tenant)
+            .Under(tenant)
             .AddUsers(out var users, u => u.Roles = ["Admin"], u => u.Roles = [])
             .BuildAsync();
         var (admin, person) = (users[0], users[1]);

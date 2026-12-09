@@ -412,7 +412,7 @@ public class RecordingRaceTests : TestBase
     }
 
     [Test]
-    public async Task a_retry_that_a_rival_retry_beat_after_the_load_runs_again_and_leaves_one_waiting_run()
+    public async Task a_retry_that_a_rival_retry_beat_after_the_load_runs_again_and_leaves_the_recording_waiting()
     {
         // Arrange
         var pause = PauseAtQuery.After("recordings.retry.load");

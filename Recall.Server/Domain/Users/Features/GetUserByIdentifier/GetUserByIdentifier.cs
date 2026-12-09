@@ -23,9 +23,13 @@ public static class GetUserByIdentifier
         {
             var caller = await permissionGuard.GetCallerAsync(cancellationToken);
 
+            // A user who reads their own identifier learns nothing from the 404. A delete can commit after this request
+            // found the caller, and the next request gets this 404.
             var readsOwnIdentifier = await callerIdentityResolver.GetAsync(cancellationToken)
                 is CallerIdentity.User { Subject: var subject } && subject == request.Identifier;
 
+            // A user with no user record and no tenant sees no rows, so the 404 tells it nothing. The scope is checked
+            // too, because a cached tenant of a user who was just deleted can still give rows.
             var seesNoRows = caller is Caller.Outsider { Kind: OutsiderKind.NoUserRecord }
                 && dbContext.CurrentTenantScope == TenantScope.NoTenant;
             if (!readsOwnIdentifier && !seesNoRows)
