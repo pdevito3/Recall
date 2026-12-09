@@ -22,6 +22,8 @@ export type RejectLifeDetailProposalStatus204 = unknown;
 
 export type RejectLifeDetailProposalStatus401 = unknown;
 
+export type RejectLifeDetailProposalStatus403 = ProblemDetails;
+
 export type RejectLifeDetailProposalStatus404 = ProblemDetails;
 
 export type RejectLifeDetailProposalStatus409 = ValidationProblemDetails;
@@ -40,6 +42,7 @@ export type RejectLifeDetailProposalOptions = {
 export type RejectLifeDetailProposalResponses = {
     "204": RejectLifeDetailProposalStatus204;
     "401": RejectLifeDetailProposalStatus401;
+    "403": RejectLifeDetailProposalStatus403;
     "404": RejectLifeDetailProposalStatus404;
     "409": RejectLifeDetailProposalStatus409;
     "422": RejectLifeDetailProposalStatus422;

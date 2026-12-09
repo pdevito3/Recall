@@ -19,6 +19,8 @@ export const setSessionMetadataStatus400Schema = validationProblemDetailsSchema
 
 export const setSessionMetadataStatus401Schema = z.unknown()
 
+export const setSessionMetadataStatus403Schema = problemDetailsSchema
+
 export const setSessionMetadataStatus404Schema = problemDetailsSchema
 
 export const setSessionMetadataStatus409Schema = validationProblemDetailsSchema
@@ -29,6 +31,6 @@ export const setSessionMetadataStatus507Schema = problemDetailsSchema
 
 export const setSessionMetadataResponseSchema = setSessionMetadataStatus200Schema
 
-export const setSessionMetadataErrorSchema = z.union([setSessionMetadataStatus400Schema, setSessionMetadataStatus401Schema, setSessionMetadataStatus404Schema, setSessionMetadataStatus409Schema, setSessionMetadataStatus422Schema, setSessionMetadataStatus507Schema])
+export const setSessionMetadataErrorSchema = z.union([setSessionMetadataStatus400Schema, setSessionMetadataStatus401Schema, setSessionMetadataStatus403Schema, setSessionMetadataStatus404Schema, setSessionMetadataStatus409Schema, setSessionMetadataStatus422Schema, setSessionMetadataStatus507Schema])
 
 export const setSessionMetadataBodySchema = sessionMetadataChangeDtoSchema

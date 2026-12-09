@@ -30,6 +30,8 @@ export type SetSessionMetadataStatus400 = ValidationProblemDetails;
 
 export type SetSessionMetadataStatus401 = unknown;
 
+export type SetSessionMetadataStatus403 = ProblemDetails;
+
 export type SetSessionMetadataStatus404 = ProblemDetails;
 
 export type SetSessionMetadataStatus409 = ValidationProblemDetails;
@@ -51,6 +53,7 @@ export type SetSessionMetadataResponses = {
     "200": SetSessionMetadataStatus200;
     "400": SetSessionMetadataStatus400;
     "401": SetSessionMetadataStatus401;
+    "403": SetSessionMetadataStatus403;
     "404": SetSessionMetadataStatus404;
     "409": SetSessionMetadataStatus409;
     "422": SetSessionMetadataStatus422;

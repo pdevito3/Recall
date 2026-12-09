@@ -16,7 +16,8 @@ public sealed class UpdateLifeDetailEndpoint : IEndpoint
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
-        .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>
     /// Changes the words of a Life detail of the caller, with no model call.

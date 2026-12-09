@@ -16,7 +16,8 @@ public sealed class DescribePersonEndpoint : IEndpoint
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
-        .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>
     /// Sets the full name and the notes of a Person, which tell People of one label apart. The label and each mention stay.

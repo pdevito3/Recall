@@ -13,6 +13,7 @@ public sealed class StreamCleanupEndpoint : IEndpoint
         .WithTags("Sessions")
         .MapToApiVersion(ApiVersions.V1)
         .RequireAuthorization()
+        .ProducesProblem(StatusCodes.Status403Forbidden)
         .Produces<CleanupEventDto>(StatusCodes.Status200OK, "text/event-stream")
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)

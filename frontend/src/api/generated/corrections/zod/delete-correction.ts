@@ -15,7 +15,11 @@ export const deleteCorrectionHeaderXRecallUserSchema = z.string().optional().des
 
 export const deleteCorrectionStatus204Schema = z.unknown()
 
+export const deleteCorrectionStatus400Schema = validationProblemDetailsSchema
+
 export const deleteCorrectionStatus401Schema = z.unknown()
+
+export const deleteCorrectionStatus403Schema = problemDetailsSchema
 
 export const deleteCorrectionStatus404Schema = problemDetailsSchema
 
@@ -27,4 +31,4 @@ export const deleteCorrectionStatus507Schema = problemDetailsSchema
 
 export const deleteCorrectionResponseSchema = deleteCorrectionStatus204Schema
 
-export const deleteCorrectionErrorSchema = z.union([deleteCorrectionStatus401Schema, deleteCorrectionStatus404Schema, deleteCorrectionStatus409Schema, deleteCorrectionStatus422Schema, deleteCorrectionStatus507Schema])
+export const deleteCorrectionErrorSchema = z.union([deleteCorrectionStatus400Schema, deleteCorrectionStatus401Schema, deleteCorrectionStatus403Schema, deleteCorrectionStatus404Schema, deleteCorrectionStatus409Schema, deleteCorrectionStatus422Schema, deleteCorrectionStatus507Schema])

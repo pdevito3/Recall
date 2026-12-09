@@ -14,7 +14,8 @@ public sealed class RevokePersonalAccessTokenEndpoint : IEndpoint
         .RequireAuthorization()
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
-        .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
+        .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
+        .ProducesValidationProblem(StatusCodes.Status409Conflict);
 
     /// <summary>
     /// Revokes a personal access token. Its next request gets 401. A token that has ended stays as it is, so a second

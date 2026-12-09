@@ -13,6 +13,7 @@ public sealed class GetSummaryEndpoint : IEndpoint
         .WithTags("Summaries")
         .MapToApiVersion(ApiVersions.V1)
         .RequireAuthorization()
+        .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
     /// <summary>

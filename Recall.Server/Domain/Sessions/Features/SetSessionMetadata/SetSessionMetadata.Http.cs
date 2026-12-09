@@ -16,7 +16,8 @@ public sealed class SetSessionMetadataEndpoint : IEndpoint
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
-        .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>
     /// Replaces the activity, the moods, and the Topics that the caller chose for a Session. A save from another

@@ -15,7 +15,11 @@ export const deletePersonHeaderXRecallUserSchema = z.string().optional().describ
 
 export const deletePersonStatus204Schema = z.unknown()
 
+export const deletePersonStatus400Schema = validationProblemDetailsSchema
+
 export const deletePersonStatus401Schema = z.unknown()
+
+export const deletePersonStatus403Schema = problemDetailsSchema
 
 export const deletePersonStatus404Schema = problemDetailsSchema
 
@@ -27,4 +31,4 @@ export const deletePersonStatus507Schema = problemDetailsSchema
 
 export const deletePersonResponseSchema = deletePersonStatus204Schema
 
-export const deletePersonErrorSchema = z.union([deletePersonStatus401Schema, deletePersonStatus404Schema, deletePersonStatus409Schema, deletePersonStatus422Schema, deletePersonStatus507Schema])
+export const deletePersonErrorSchema = z.union([deletePersonStatus400Schema, deletePersonStatus401Schema, deletePersonStatus403Schema, deletePersonStatus404Schema, deletePersonStatus409Schema, deletePersonStatus422Schema, deletePersonStatus507Schema])

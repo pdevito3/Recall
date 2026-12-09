@@ -11,7 +11,12 @@
         <PackageReference Include="AutoBogusLifesupport" />
         <PackageReference Include="Bogus" />
         <PackageReference Include="NSubstitute" />
+        <PackageReference Include="TUnit.Core" />
     </ItemGroup>
+
+    <PropertyGroup Condition="'$(FreezeContracts)' == 'true'">
+        <DefineConstants>$(DefineConstants);FREEZE_CONTRACTS</DefineConstants>
+    </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\Recall.Server\Recall.Server.csproj" />

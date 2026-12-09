@@ -19,12 +19,14 @@ export const reportDeviceTimeZoneStatus401Schema = z.unknown()
 
 export const reportDeviceTimeZoneStatus403Schema = problemDetailsSchema
 
+export const reportDeviceTimeZoneStatus409Schema = validationProblemDetailsSchema
+
 export const reportDeviceTimeZoneStatus422Schema = validationProblemDetailsSchema
 
 export const reportDeviceTimeZoneStatus507Schema = problemDetailsSchema
 
 export const reportDeviceTimeZoneResponseSchema = reportDeviceTimeZoneStatus200Schema
 
-export const reportDeviceTimeZoneErrorSchema = z.union([reportDeviceTimeZoneStatus400Schema, reportDeviceTimeZoneStatus401Schema, reportDeviceTimeZoneStatus403Schema, reportDeviceTimeZoneStatus422Schema, reportDeviceTimeZoneStatus507Schema])
+export const reportDeviceTimeZoneErrorSchema = z.union([reportDeviceTimeZoneStatus400Schema, reportDeviceTimeZoneStatus401Schema, reportDeviceTimeZoneStatus403Schema, reportDeviceTimeZoneStatus409Schema, reportDeviceTimeZoneStatus422Schema, reportDeviceTimeZoneStatus507Schema])
 
 export const reportDeviceTimeZoneBodySchema = deviceTimeZoneDtoSchema

@@ -70,6 +70,9 @@ jobs:
           git add --intent-to-add --all
           git diff --exit-code --stat -- Recall.Server/openapi ':(glob)frontend/src/api/generated*/**'
 
+      - name: Fail on a breaking change of the v1 contract
+        run: dotnet run scripts/openapi-breaks.cs
+
       - name: Build the frontend
         working-directory: frontend
         run: pnpm build

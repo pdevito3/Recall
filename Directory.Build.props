@@ -15,5 +15,6 @@
     <!-- CS8524 asks for a discard arm in a switch over an enum that names each member. A discard hides a member that a
          switch forgets, so CS8509 can no longer fail the build when a new member is added. -->
     <NoWarn>$(NoWarn);CS8524</NoWarn>
+    <FreezeContracts>false</FreezeContracts>
   </PropertyGroup>
 </Project>

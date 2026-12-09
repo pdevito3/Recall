@@ -119,8 +119,10 @@ public sealed class StoreRecordingSliceEndpoint : IEndpoint
         .RequireAuthorization()
         .WithMetadata(new RequestSizeLimitAttribute(Recording.MaxSliceBytes), QuietRequestLog.Instance)
         .Accepts<byte[]>(BodyType)
+        .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+        .ProducesValidationProblem()
         .ProducesValidationProblem(StatusCodes.Status409Conflict)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 

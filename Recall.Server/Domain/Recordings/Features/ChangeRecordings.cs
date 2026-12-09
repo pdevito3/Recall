@@ -47,6 +47,7 @@ public sealed class RetryRecordingEndpoint : IEndpoint
         .WithTags("Recordings")
         .MapToApiVersion(ApiVersions.V1)
         .RequireAuthorization()
+        .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status409Conflict)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
@@ -90,7 +91,8 @@ public sealed class DeleteRecordingEndpoint : IEndpoint
         .RequireAuthorization()
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status409Conflict)
-        .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
+        .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>Deletes a Recording of the caller and its audio. Text that is saved in the Session stays.</summary>
     public static async Task<NoContent> Handle(string id, IMediator mediator, CancellationToken cancellationToken)

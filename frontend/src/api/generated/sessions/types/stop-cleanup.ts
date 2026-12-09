@@ -27,6 +27,8 @@ export type StopCleanupStatus200 = SessionDto;
 
 export type StopCleanupStatus401 = unknown;
 
+export type StopCleanupStatus403 = ProblemDetails;
+
 export type StopCleanupStatus404 = ProblemDetails;
 
 export type StopCleanupStatus409 = ValidationProblemDetails;
@@ -45,6 +47,7 @@ export type StopCleanupOptions = {
 export type StopCleanupResponses = {
     "200": StopCleanupStatus200;
     "401": StopCleanupStatus401;
+    "403": StopCleanupStatus403;
     "404": StopCleanupStatus404;
     "409": StopCleanupStatus409;
     "422": StopCleanupStatus422;

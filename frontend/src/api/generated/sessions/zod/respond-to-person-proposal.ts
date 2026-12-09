@@ -19,6 +19,8 @@ export const respondToPersonProposalStatus400Schema = validationProblemDetailsSc
 
 export const respondToPersonProposalStatus401Schema = z.unknown()
 
+export const respondToPersonProposalStatus403Schema = problemDetailsSchema
+
 export const respondToPersonProposalStatus404Schema = problemDetailsSchema
 
 export const respondToPersonProposalStatus409Schema = validationProblemDetailsSchema
@@ -29,6 +31,6 @@ export const respondToPersonProposalStatus507Schema = problemDetailsSchema
 
 export const respondToPersonProposalResponseSchema = respondToPersonProposalStatus200Schema
 
-export const respondToPersonProposalErrorSchema = z.union([respondToPersonProposalStatus400Schema, respondToPersonProposalStatus401Schema, respondToPersonProposalStatus404Schema, respondToPersonProposalStatus409Schema, respondToPersonProposalStatus422Schema, respondToPersonProposalStatus507Schema])
+export const respondToPersonProposalErrorSchema = z.union([respondToPersonProposalStatus400Schema, respondToPersonProposalStatus401Schema, respondToPersonProposalStatus403Schema, respondToPersonProposalStatus404Schema, respondToPersonProposalStatus409Schema, respondToPersonProposalStatus422Schema, respondToPersonProposalStatus507Schema])
 
 export const respondToPersonProposalBodySchema = personProposalResponseDtoSchema

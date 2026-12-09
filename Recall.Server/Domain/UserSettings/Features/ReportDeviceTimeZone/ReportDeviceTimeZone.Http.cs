@@ -15,7 +15,8 @@ public sealed class ReportDeviceTimeZoneEndpoint : IEndpoint
         .RequireAuthorization()
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status403Forbidden)
-        .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
+        .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
+        .ProducesValidationProblem(StatusCodes.Status409Conflict);
 
     /// <summary>
     /// Takes the zone that a device is in now. A row that follows the device stores it, and the Journaling day of new Sessions comes

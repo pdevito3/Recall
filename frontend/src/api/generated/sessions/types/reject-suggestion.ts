@@ -30,6 +30,8 @@ export type RejectSuggestionStatus400 = ValidationProblemDetails;
 
 export type RejectSuggestionStatus401 = unknown;
 
+export type RejectSuggestionStatus403 = ProblemDetails;
+
 export type RejectSuggestionStatus404 = ProblemDetails;
 
 export type RejectSuggestionStatus409 = ValidationProblemDetails;
@@ -51,6 +53,7 @@ export type RejectSuggestionResponses = {
     "200": RejectSuggestionStatus200;
     "400": RejectSuggestionStatus400;
     "401": RejectSuggestionStatus401;
+    "403": RejectSuggestionStatus403;
     "404": RejectSuggestionStatus404;
     "409": RejectSuggestionStatus409;
     "422": RejectSuggestionStatus422;

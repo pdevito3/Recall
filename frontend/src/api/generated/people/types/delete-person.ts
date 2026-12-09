@@ -29,7 +29,11 @@ export type DeletePersonHeaders = {
 
 export type DeletePersonStatus204 = unknown;
 
+export type DeletePersonStatus400 = ValidationProblemDetails;
+
 export type DeletePersonStatus401 = unknown;
+
+export type DeletePersonStatus403 = ProblemDetails;
 
 export type DeletePersonStatus404 = ProblemDetails;
 
@@ -48,7 +52,9 @@ export type DeletePersonOptions = {
 
 export type DeletePersonResponses = {
     "204": DeletePersonStatus204;
+    "400": DeletePersonStatus400;
     "401": DeletePersonStatus401;
+    "403": DeletePersonStatus403;
     "404": DeletePersonStatus404;
     "409": DeletePersonStatus409;
     "422": DeletePersonStatus422;

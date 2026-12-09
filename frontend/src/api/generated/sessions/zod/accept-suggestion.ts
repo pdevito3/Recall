@@ -19,6 +19,8 @@ export const acceptSuggestionStatus400Schema = validationProblemDetailsSchema
 
 export const acceptSuggestionStatus401Schema = z.unknown()
 
+export const acceptSuggestionStatus403Schema = problemDetailsSchema
+
 export const acceptSuggestionStatus404Schema = problemDetailsSchema
 
 export const acceptSuggestionStatus409Schema = validationProblemDetailsSchema
@@ -29,6 +31,6 @@ export const acceptSuggestionStatus507Schema = problemDetailsSchema
 
 export const acceptSuggestionResponseSchema = acceptSuggestionStatus200Schema
 
-export const acceptSuggestionErrorSchema = z.union([acceptSuggestionStatus400Schema, acceptSuggestionStatus401Schema, acceptSuggestionStatus404Schema, acceptSuggestionStatus409Schema, acceptSuggestionStatus422Schema, acceptSuggestionStatus507Schema])
+export const acceptSuggestionErrorSchema = z.union([acceptSuggestionStatus400Schema, acceptSuggestionStatus401Schema, acceptSuggestionStatus403Schema, acceptSuggestionStatus404Schema, acceptSuggestionStatus409Schema, acceptSuggestionStatus422Schema, acceptSuggestionStatus507Schema])
 
 export const acceptSuggestionBodySchema = suggestionResponseDtoSchema

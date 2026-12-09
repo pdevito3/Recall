@@ -19,6 +19,8 @@ export const renamePersonStatus400Schema = validationProblemDetailsSchema
 
 export const renamePersonStatus401Schema = z.unknown()
 
+export const renamePersonStatus403Schema = problemDetailsSchema
+
 export const renamePersonStatus404Schema = problemDetailsSchema
 
 export const renamePersonStatus409Schema = validationProblemDetailsSchema
@@ -29,6 +31,6 @@ export const renamePersonStatus507Schema = problemDetailsSchema
 
 export const renamePersonResponseSchema = renamePersonStatus200Schema
 
-export const renamePersonErrorSchema = z.union([renamePersonStatus400Schema, renamePersonStatus401Schema, renamePersonStatus404Schema, renamePersonStatus409Schema, renamePersonStatus422Schema, renamePersonStatus507Schema])
+export const renamePersonErrorSchema = z.union([renamePersonStatus400Schema, renamePersonStatus401Schema, renamePersonStatus403Schema, renamePersonStatus404Schema, renamePersonStatus409Schema, renamePersonStatus422Schema, renamePersonStatus507Schema])
 
 export const renamePersonBodySchema = personLabelDtoSchema

@@ -14,7 +14,8 @@ public sealed class RejectLifeDetailProposalEndpoint : IEndpoint
         .RequireAuthorization()
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
-        .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>
     /// Rejects a Life detail proposal of the caller: it goes, and no Life detail changes.

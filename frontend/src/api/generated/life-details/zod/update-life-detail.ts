@@ -19,6 +19,8 @@ export const updateLifeDetailStatus400Schema = validationProblemDetailsSchema
 
 export const updateLifeDetailStatus401Schema = z.unknown()
 
+export const updateLifeDetailStatus403Schema = problemDetailsSchema
+
 export const updateLifeDetailStatus404Schema = problemDetailsSchema
 
 export const updateLifeDetailStatus409Schema = validationProblemDetailsSchema
@@ -29,6 +31,6 @@ export const updateLifeDetailStatus507Schema = problemDetailsSchema
 
 export const updateLifeDetailResponseSchema = updateLifeDetailStatus200Schema
 
-export const updateLifeDetailErrorSchema = z.union([updateLifeDetailStatus400Schema, updateLifeDetailStatus401Schema, updateLifeDetailStatus404Schema, updateLifeDetailStatus409Schema, updateLifeDetailStatus422Schema, updateLifeDetailStatus507Schema])
+export const updateLifeDetailErrorSchema = z.union([updateLifeDetailStatus400Schema, updateLifeDetailStatus401Schema, updateLifeDetailStatus403Schema, updateLifeDetailStatus404Schema, updateLifeDetailStatus409Schema, updateLifeDetailStatus422Schema, updateLifeDetailStatus507Schema])
 
 export const updateLifeDetailBodySchema = lifeDetailForUpdateDtoSchema

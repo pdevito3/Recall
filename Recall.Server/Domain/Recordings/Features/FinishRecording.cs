@@ -71,6 +71,7 @@ public sealed class FinishRecordingEndpoint : IEndpoint
         .WithTags("Recordings")
         .MapToApiVersion(ApiVersions.V1)
         .RequireAuthorization()
+        .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status409Conflict)

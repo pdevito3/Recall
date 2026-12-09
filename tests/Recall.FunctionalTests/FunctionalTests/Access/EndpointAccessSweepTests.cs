@@ -32,9 +32,11 @@ using Recall.Server.Resources.Entrypoints.Mcp;
 using Recall.SharedTestHelpers.EntityGraphs;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol;
+using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using OpenApi;
@@ -48,7 +50,7 @@ public class EndpointAccessSweepTests : TestBase
     // An entry that matches no entrypoint does no harm, so that the removal of a feature does not break the sweep
     private const string JournalOfEachMember = "Each member owns a journal, and the journal owner filter limits each member to it.";
 
-    private static readonly IReadOnlyDictionary<string, Open> OpenToEachMember = new Dictionary<string, Open>
+    internal static readonly IReadOnlyDictionary<string, Open> OpenToEachMember = new Dictionary<string, Open>
     {
         ["GetTenant"] = new("Each member reads the own tenant. The tenant filter hides each other tenant."),
         ["GetTenantList"] = new("Each member lists the own tenant. The tenant filter hides each other tenant."),
@@ -243,27 +245,119 @@ public class EndpointAccessSweepTests : TestBase
         await using var client = await CreateMcpClientAsync();
 
         // Act
-        var report = await SweepAsync(scenario, entrypoints, t => t.Target, McpCodes, async (tool, ids) =>
-        {
-            try
-            {
-                var result = await client.CallToolAsync(tool.Target.Key, tool.ArgumentsFor(ids));
-                if (result.IsError != true)
-                    return new Outcome("ok", "");
-                var text = string.Join(" ", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
-                var code = result.StructuredContent is { ValueKind: JsonValueKind.Object } content
-                    && content.TryGetProperty("code", out var property) ? property.GetString() : null;
-                return new Outcome(code ?? "tool error", text);
-            }
-            catch (McpException exception)
-            {
-                return new Outcome("protocol error", exception.Message);
-            }
-        }, [.. unregisteredTools]);
+        var report = await SweepAsync(scenario, entrypoints, t => t.Target, McpCodes,
+            (tool, ids) => CallToolAsync(client, tool, ids), [.. unregisteredTools]);
 
         // Assert
         report.WriteCoverageTable();
         report.ShouldHaveNoGaps();
+    }
+
+    [Test]
+    public async Task each_mcp_tool_lets_a_caller_with_only_its_tool_access_see_and_call_it()
+    {
+        // Arrange
+        var tools = (Services.GetRequiredService<IOptions<McpServerOptions>>().Value.ToolCollection ?? [])
+            .Where(tool => tool.Metadata.OfType<ToolAccessAttribute>().Any())
+            .OrderBy(tool => tool.ProtocolTool.Name, StringComparer.Ordinal)
+            .ToList();
+        var gaps = new List<string>();
+
+        // Act
+        foreach (var tool in tools)
+        {
+            var entrypoint = McpEntrypoint.From(tool);
+            var access = tool.Metadata.OfType<ToolAccessAttribute>().Single();
+            var scenario = await SweepScenario.AddAsync();
+            var (grantAccessAndSignIn, signInWithNoAccess) = CallersOf(access, scenario.Own);
+            var accessName = access.PermissionName ?? access.Kind.ToString();
+            var fix = "Give [ToolAccess] of the tool the permission that its handler checks, so that tools/list and the "
+                + "call agree with the handler.";
+
+            if (signInWithNoAccess is not null)
+            {
+                signInWithNoAccess();
+                await using var client = await CreateMcpClientAsync();
+                if ((await client.ListToolsAsync()).Any(listed => listed.Name == tool.ProtocolTool.Name))
+                    gaps.Add($"{tool.ProtocolTool.Name}: a caller with no {accessName} sees it in tools/list. {fix}");
+            }
+
+            await grantAccessAndSignIn();
+            await using (var client = await CreateMcpClientAsync())
+            {
+                if (!(await client.ListToolsAsync()).Any(listed => listed.Name == tool.ProtocolTool.Name))
+                    gaps.Add($"{tool.ProtocolTool.Name}: a caller with only {accessName} does not see it in tools/list. {fix}");
+                var outcome = await CallToolAsync(client, entrypoint, scenario.Unknown);
+                if (outcome.Code == McpCodes.Forbidden)
+                    gaps.Add($"{tool.ProtocolTool.Name}: a caller with only {accessName} gets {outcome.Code} from the "
+                        + $"handler ({outcome.Detail}). {fix}");
+            }
+        }
+
+        // Assert
+        tools.ShouldNotBeEmpty();
+        gaps.ShouldBeEmpty();
+    }
+
+    private (Func<Task> GrantAccessAndSignIn, Action? SignInWithNoAccess) CallersOf(ToolAccessAttribute access, TenantRecords tenant)
+    {
+        void SignInAsMember() => FactoryClient.SignInAsAppUser(tenant.Member.Identifier);
+        void SignInAsJournalReader()
+            => FactoryClient.SignInAsPersonalAccessToken(tenant.Member.Identifier, new TokenGrant([], JournalAccess.Read));
+
+        if (access.PermissionName is { } permission)
+        {
+            return (async () =>
+            {
+                await ExecuteDbContextAsync(async db =>
+                {
+                    var member = await db.Set<User>().Include(u => u.UserPermissions).SingleAsync(u => u.Id == tenant.Member.Id);
+                    member.AddPermission(Permission.Of(permission));
+                    await db.SaveChangesAsync();
+                });
+                SignInAsMember();
+            }, SignInAsMember);
+        }
+
+        Func<Task> withAccess = () =>
+        {
+            SignInAsMember();
+            return Task.CompletedTask;
+        };
+        return access.Kind switch
+        {
+            ToolAccessKind.Read => (withAccess, null),
+            ToolAccessKind.ManageAllTenants => (() =>
+            {
+                FactoryClient.SignInAsTrustedMachineClient();
+                return Task.CompletedTask;
+            }, () => FactoryClient.SignInAsAppUser(tenant.Admin.Identifier)),
+            ToolAccessKind.JournalRead => (() =>
+            {
+                SignInAsJournalReader();
+                return Task.CompletedTask;
+            }, FactoryClient.SignInAsTrustedMachineClient),
+            ToolAccessKind.JournalWrite => (withAccess, SignInAsJournalReader),
+            _ => throw new ArgumentOutOfRangeException(nameof(access), access.Kind, null),
+        };
+    }
+
+    private static async Task<Outcome> CallToolAsync(McpClient client, McpEntrypoint tool, RecordIds ids)
+    {
+        try
+        {
+            var result = await client.CallToolAsync(tool.Target.Key, tool.ArgumentsFor(ids));
+            if (result.IsError != true)
+                return new Outcome("ok", "");
+            var text = string.Join(" ", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+            var code = result.StructuredContent is { ValueKind: JsonValueKind.Object } content
+                && content.TryGetProperty("code", out var property) ? property.GetString() : null;
+            return new Outcome(code ?? "tool error", text);
+        }
+        catch (McpException exception)
+        {
+            return new Outcome("protocol error", exception.Message);
+        }
     }
 
     // Reflection, a test: it walks the outer types of a nested type

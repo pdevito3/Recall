@@ -22,6 +22,8 @@ export type DeleteSessionStatus204 = unknown;
 
 export type DeleteSessionStatus401 = unknown;
 
+export type DeleteSessionStatus403 = ProblemDetails;
+
 export type DeleteSessionStatus404 = ProblemDetails;
 
 export type DeleteSessionStatus409 = ValidationProblemDetails;
@@ -40,6 +42,7 @@ export type DeleteSessionOptions = {
 export type DeleteSessionResponses = {
     "204": DeleteSessionStatus204;
     "401": DeleteSessionStatus401;
+    "403": DeleteSessionStatus403;
     "404": DeleteSessionStatus404;
     "409": DeleteSessionStatus409;
     "422": DeleteSessionStatus422;

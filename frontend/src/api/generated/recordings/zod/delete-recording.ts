@@ -15,6 +15,8 @@ export const deleteRecordingStatus204Schema = z.unknown()
 
 export const deleteRecordingStatus401Schema = z.unknown()
 
+export const deleteRecordingStatus403Schema = problemDetailsSchema
+
 export const deleteRecordingStatus404Schema = problemDetailsSchema
 
 export const deleteRecordingStatus409Schema = validationProblemDetailsSchema
@@ -25,4 +27,4 @@ export const deleteRecordingStatus507Schema = problemDetailsSchema
 
 export const deleteRecordingResponseSchema = deleteRecordingStatus204Schema
 
-export const deleteRecordingErrorSchema = z.union([deleteRecordingStatus401Schema, deleteRecordingStatus404Schema, deleteRecordingStatus409Schema, deleteRecordingStatus422Schema, deleteRecordingStatus507Schema])
+export const deleteRecordingErrorSchema = z.union([deleteRecordingStatus401Schema, deleteRecordingStatus403Schema, deleteRecordingStatus404Schema, deleteRecordingStatus409Schema, deleteRecordingStatus422Schema, deleteRecordingStatus507Schema])

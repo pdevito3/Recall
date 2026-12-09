@@ -26,6 +26,8 @@ export type SaveRawDraftStatus400 = ValidationProblemDetails;
 
 export type SaveRawDraftStatus401 = unknown;
 
+export type SaveRawDraftStatus403 = ProblemDetails;
+
 export type SaveRawDraftStatus404 = ProblemDetails;
 
 export type SaveRawDraftStatus409 = ValidationProblemDetails;
@@ -47,6 +49,7 @@ export type SaveRawDraftResponses = {
     "200": SaveRawDraftStatus200;
     "400": SaveRawDraftStatus400;
     "401": SaveRawDraftStatus401;
+    "403": SaveRawDraftStatus403;
     "404": SaveRawDraftStatus404;
     "409": SaveRawDraftStatus409;
     "422": SaveRawDraftStatus422;

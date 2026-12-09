@@ -19,6 +19,7 @@
         <PackageReference Include="WebMotions.Fake.Authentication.JwtBearer" />
         <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
         <PackageReference Include="ModelContextProtocol.Core" />
+        <PackageReference Include="Mono.Cecil" />
     </ItemGroup>
 
     <ItemGroup>

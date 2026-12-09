@@ -26,6 +26,8 @@ export type RenamePersonStatus400 = ValidationProblemDetails;
 
 export type RenamePersonStatus401 = unknown;
 
+export type RenamePersonStatus403 = ProblemDetails;
+
 export type RenamePersonStatus404 = ProblemDetails;
 
 export type RenamePersonStatus409 = ValidationProblemDetails;
@@ -47,6 +49,7 @@ export type RenamePersonResponses = {
     "200": RenamePersonStatus200;
     "400": RenamePersonStatus400;
     "401": RenamePersonStatus401;
+    "403": RenamePersonStatus403;
     "404": RenamePersonStatus404;
     "409": RenamePersonStatus409;
     "422": RenamePersonStatus422;

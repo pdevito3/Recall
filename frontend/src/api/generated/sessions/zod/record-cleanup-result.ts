@@ -19,6 +19,8 @@ export const recordCleanupResultStatus400Schema = validationProblemDetailsSchema
 
 export const recordCleanupResultStatus401Schema = z.unknown()
 
+export const recordCleanupResultStatus403Schema = problemDetailsSchema
+
 export const recordCleanupResultStatus404Schema = problemDetailsSchema
 
 export const recordCleanupResultStatus409Schema = validationProblemDetailsSchema
@@ -29,6 +31,6 @@ export const recordCleanupResultStatus507Schema = problemDetailsSchema
 
 export const recordCleanupResultResponseSchema = recordCleanupResultStatus200Schema
 
-export const recordCleanupResultErrorSchema = z.union([recordCleanupResultStatus400Schema, recordCleanupResultStatus401Schema, recordCleanupResultStatus404Schema, recordCleanupResultStatus409Schema, recordCleanupResultStatus422Schema, recordCleanupResultStatus507Schema])
+export const recordCleanupResultErrorSchema = z.union([recordCleanupResultStatus400Schema, recordCleanupResultStatus401Schema, recordCleanupResultStatus403Schema, recordCleanupResultStatus404Schema, recordCleanupResultStatus409Schema, recordCleanupResultStatus422Schema, recordCleanupResultStatus507Schema])
 
 export const recordCleanupResultBodySchema = cleanupResultDtoSchema.describe('A Cleanup that a model on the device did. The server does the same work on it as on the answer of a model provider.')

@@ -13,8 +13,10 @@ public sealed class DeleteCorrectionEndpoint : IEndpoint
         .MapToApiVersion(ApiVersions.V1)
         .RequireAuthorization()
         .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesValidationProblem()
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
-        .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>
     /// Deletes a Correction of the caller. Send `ifVersion`, the version that the caller saw, so that a Correction that changed after it stays and the reply is 409. With no `ifVersion`, the delete goes at any version.

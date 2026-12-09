@@ -19,6 +19,8 @@ export const saveCleanedDraftStatus400Schema = validationProblemDetailsSchema
 
 export const saveCleanedDraftStatus401Schema = z.unknown()
 
+export const saveCleanedDraftStatus403Schema = problemDetailsSchema
+
 export const saveCleanedDraftStatus404Schema = problemDetailsSchema
 
 export const saveCleanedDraftStatus409Schema = validationProblemDetailsSchema
@@ -29,6 +31,6 @@ export const saveCleanedDraftStatus507Schema = problemDetailsSchema
 
 export const saveCleanedDraftResponseSchema = saveCleanedDraftStatus200Schema
 
-export const saveCleanedDraftErrorSchema = z.union([saveCleanedDraftStatus400Schema, saveCleanedDraftStatus401Schema, saveCleanedDraftStatus404Schema, saveCleanedDraftStatus409Schema, saveCleanedDraftStatus422Schema, saveCleanedDraftStatus507Schema])
+export const saveCleanedDraftErrorSchema = z.union([saveCleanedDraftStatus400Schema, saveCleanedDraftStatus401Schema, saveCleanedDraftStatus403Schema, saveCleanedDraftStatus404Schema, saveCleanedDraftStatus409Schema, saveCleanedDraftStatus422Schema, saveCleanedDraftStatus507Schema])
 
 export const saveCleanedDraftBodySchema = draftSaveDtoSchema

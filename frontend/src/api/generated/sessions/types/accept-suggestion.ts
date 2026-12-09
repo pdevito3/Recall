@@ -30,6 +30,8 @@ export type AcceptSuggestionStatus400 = ValidationProblemDetails;
 
 export type AcceptSuggestionStatus401 = unknown;
 
+export type AcceptSuggestionStatus403 = ProblemDetails;
+
 export type AcceptSuggestionStatus404 = ProblemDetails;
 
 export type AcceptSuggestionStatus409 = ValidationProblemDetails;
@@ -51,6 +53,7 @@ export type AcceptSuggestionResponses = {
     "200": AcceptSuggestionStatus200;
     "400": AcceptSuggestionStatus400;
     "401": AcceptSuggestionStatus401;
+    "403": AcceptSuggestionStatus403;
     "404": AcceptSuggestionStatus404;
     "409": AcceptSuggestionStatus409;
     "422": AcceptSuggestionStatus422;

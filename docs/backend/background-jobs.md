@@ -4,7 +4,7 @@ Work that does not fit in a request runs as a BackWave job. A job survives a cra
 
 ## Rules for a job
 
-1. Write a job as a `[Job("wire-name", Queue = JobHosting.SystemQueue)]` method. The wire name stays the same for the life of the job, because a row in the database names it.
+1. Write a job as a `[Job("wire-name", Queue = JobHosting.SystemQueue)]` method. The wire name stays the same for the life of the job, because a row in the database names it. When the [contract freeze](../backend.md#freeze-the-released-contracts) is on, a test fails on a removed wire name.
 2. A payload holds IDs only. BackWave stores a payload as plain text, and the Owner can read a job row. The job reads the text from the database. `JobPayloadTests` refuses a job parameter that is a `string` with a name other than `id` or a name that does not end in `Id`, and each type that is not an ID.
 3. A job has no caller. Open a scope with `IServiceScopeFactory.CreateSystemScope()`, because a plain scope sees no tenant, so the query filters hide each row. A job that works on a journal opens `CreateJournalScope(new JournalOwner(userId, tenantId))`, because a system scope sees no journal. `JournalScopeUseTests` allows this call only in the job folders of Sessions, Recordings, and Summaries.
 4. A job can run more than one time. A crash after the work and before the commit of the job row runs the work again. Make the work idempotent.

@@ -27,6 +27,8 @@ export type StreamCleanupStatus200 = CleanupEventDto;
 
 export type StreamCleanupStatus401 = unknown;
 
+export type StreamCleanupStatus403 = ProblemDetails;
+
 export type StreamCleanupStatus404 = ProblemDetails;
 
 export type StreamCleanupStatus409 = ValidationProblemDetails;
@@ -45,6 +47,7 @@ export type StreamCleanupOptions = {
 export type StreamCleanupResponses = {
     "200": StreamCleanupStatus200;
     "401": StreamCleanupStatus401;
+    "403": StreamCleanupStatus403;
     "404": StreamCleanupStatus404;
     "409": StreamCleanupStatus409;
     "422": StreamCleanupStatus422;

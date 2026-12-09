@@ -16,7 +16,11 @@ export const storeRecordingSliceHeaderXRecallUserSchema = z.string().optional().
 
 export const storeRecordingSliceStatus200Schema = recordingSliceDtoSchema
 
+export const storeRecordingSliceStatus400Schema = validationProblemDetailsSchema
+
 export const storeRecordingSliceStatus401Schema = z.unknown()
+
+export const storeRecordingSliceStatus403Schema = problemDetailsSchema
 
 export const storeRecordingSliceStatus404Schema = problemDetailsSchema
 
@@ -30,6 +34,6 @@ export const storeRecordingSliceStatus507Schema = problemDetailsSchema
 
 export const storeRecordingSliceResponseSchema = storeRecordingSliceStatus200Schema
 
-export const storeRecordingSliceErrorSchema = z.union([storeRecordingSliceStatus401Schema, storeRecordingSliceStatus404Schema, storeRecordingSliceStatus409Schema, storeRecordingSliceStatus413Schema, storeRecordingSliceStatus422Schema, storeRecordingSliceStatus507Schema])
+export const storeRecordingSliceErrorSchema = z.union([storeRecordingSliceStatus400Schema, storeRecordingSliceStatus401Schema, storeRecordingSliceStatus403Schema, storeRecordingSliceStatus404Schema, storeRecordingSliceStatus409Schema, storeRecordingSliceStatus413Schema, storeRecordingSliceStatus422Schema, storeRecordingSliceStatus507Schema])
 
 export const storeRecordingSliceBodySchema = z.instanceof(File)

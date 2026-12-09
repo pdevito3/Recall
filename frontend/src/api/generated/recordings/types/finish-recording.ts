@@ -26,6 +26,8 @@ export type FinishRecordingStatus400 = ValidationProblemDetails;
 
 export type FinishRecordingStatus401 = unknown;
 
+export type FinishRecordingStatus403 = ProblemDetails;
+
 export type FinishRecordingStatus404 = ProblemDetails;
 
 export type FinishRecordingStatus409 = ValidationProblemDetails;
@@ -47,6 +49,7 @@ export type FinishRecordingResponses = {
     "200": FinishRecordingStatus200;
     "400": FinishRecordingStatus400;
     "401": FinishRecordingStatus401;
+    "403": FinishRecordingStatus403;
     "404": FinishRecordingStatus404;
     "409": FinishRecordingStatus409;
     "422": FinishRecordingStatus422;

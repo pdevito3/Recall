@@ -15,6 +15,8 @@ export const rejectLifeDetailProposalStatus204Schema = z.unknown()
 
 export const rejectLifeDetailProposalStatus401Schema = z.unknown()
 
+export const rejectLifeDetailProposalStatus403Schema = problemDetailsSchema
+
 export const rejectLifeDetailProposalStatus404Schema = problemDetailsSchema
 
 export const rejectLifeDetailProposalStatus409Schema = validationProblemDetailsSchema
@@ -25,4 +27,4 @@ export const rejectLifeDetailProposalStatus507Schema = problemDetailsSchema
 
 export const rejectLifeDetailProposalResponseSchema = rejectLifeDetailProposalStatus204Schema
 
-export const rejectLifeDetailProposalErrorSchema = z.union([rejectLifeDetailProposalStatus401Schema, rejectLifeDetailProposalStatus404Schema, rejectLifeDetailProposalStatus409Schema, rejectLifeDetailProposalStatus422Schema, rejectLifeDetailProposalStatus507Schema])
+export const rejectLifeDetailProposalErrorSchema = z.union([rejectLifeDetailProposalStatus401Schema, rejectLifeDetailProposalStatus403Schema, rejectLifeDetailProposalStatus404Schema, rejectLifeDetailProposalStatus409Schema, rejectLifeDetailProposalStatus422Schema, rejectLifeDetailProposalStatus507Schema])

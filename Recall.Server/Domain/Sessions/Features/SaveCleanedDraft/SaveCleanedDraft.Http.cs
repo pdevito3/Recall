@@ -16,7 +16,8 @@ public sealed class SaveCleanedDraftEndpoint : IEndpoint
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
-        .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
 
     /// <summary>
     /// Saves the Cleaned Draft. A save wins only when its base is the number of the current Draft. Any other save loses and keeps its words as a Revision.

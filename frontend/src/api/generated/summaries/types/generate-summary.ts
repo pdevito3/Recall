@@ -24,6 +24,8 @@ export type GenerateSummaryStatus200 = SummaryDto;
 
 export type GenerateSummaryStatus401 = unknown;
 
+export type GenerateSummaryStatus403 = ProblemDetails;
+
 export type GenerateSummaryStatus409 = ValidationProblemDetails;
 
 export type GenerateSummaryStatus422 = ValidationProblemDetails;
@@ -40,6 +42,7 @@ export type GenerateSummaryOptions = {
 export type GenerateSummaryResponses = {
     "200": GenerateSummaryStatus200;
     "401": GenerateSummaryStatus401;
+    "403": GenerateSummaryStatus403;
     "409": GenerateSummaryStatus409;
     "422": GenerateSummaryStatus422;
     "507": GenerateSummaryStatus507;

@@ -22,6 +22,8 @@ export type DeleteRecordingStatus204 = unknown;
 
 export type DeleteRecordingStatus401 = unknown;
 
+export type DeleteRecordingStatus403 = ProblemDetails;
+
 export type DeleteRecordingStatus404 = ProblemDetails;
 
 export type DeleteRecordingStatus409 = ValidationProblemDetails;
@@ -40,6 +42,7 @@ export type DeleteRecordingOptions = {
 export type DeleteRecordingResponses = {
     "204": DeleteRecordingStatus204;
     "401": DeleteRecordingStatus401;
+    "403": DeleteRecordingStatus403;
     "404": DeleteRecordingStatus404;
     "409": DeleteRecordingStatus409;
     "422": DeleteRecordingStatus422;
