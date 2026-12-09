@@ -1,9 +1,3 @@
-// Writes the baseline of each released contract from the code: the job wire names, the MCP tool arguments, and the v1
-// OpenAPI contract. Run it after you set FreezeContracts to true in Directory.Build.props, and commit the files that it writes. Run it again
-// only to accept a change that breaks a released contract. See docs/backend.md#freeze-the-released-contracts.
-//
-//   dotnet run scripts/freeze-contracts.cs
-
 // Nothing publishes this script, so it needs no native AOT packages.
 #:property PublishAot=false
 
@@ -36,48 +30,41 @@ if (!string.Equals(freeze, "true", StringComparison.OrdinalIgnoreCase))
     return 1;
 }
 
-// Only the freeze tests run. A test project with no freeze test runs no test, and exit code 8 says so.
-var startInfo = new ProcessStartInfo("dotnet",
+// A test project with no freeze test runs no test, and exit code 8 says so.
+string[] freezeTests =
 [
     "test", "--solution", "Recall.slnx",
     "--treenode-filter", "/*/*/*/*[Category=ContractFreeze]",
     "--ignore-exit-code", "8",
-])
-{
-    WorkingDirectory = root,
-};
-startInfo.Environment["FREEZE_CONTRACTS_WRITE"] = "1";
-using var test = Process.Start(startInfo);
-if (test is null)
-{
-    Console.Error.WriteLine("The script could not start dotnet test.");
-    return 1;
-}
-
-await test.WaitForExitAsync();
-if (test.ExitCode != 0)
+];
+if (await RunAsync(freezeTests, ("FREEZE_CONTRACTS_WRITE", "1")) is not 0)
 {
     Console.Error.WriteLine("dotnet test failed, so the baselines may be incomplete. Correct the failure and run the script again.");
-    return test.ExitCode;
-}
-
-// The test run builds the Server, and the Debug build writes the v1 document that the OpenAPI baseline comes from.
-using var openApi = Process.Start(new ProcessStartInfo("dotnet", ["run", "scripts/openapi-breaks.cs", "--", "--write"])
-{
-    WorkingDirectory = root,
-});
-if (openApi is null)
-{
-    Console.Error.WriteLine("The script could not start scripts/openapi-breaks.cs.");
     return 1;
 }
 
-await openApi.WaitForExitAsync();
-if (openApi.ExitCode != 0)
+if (await RunAsync(["build", "Recall.Server/Recall.Server.csproj", "--configuration", "Debug"]) is not 0)
+{
+    Console.Error.WriteLine("The Debug build of the Server failed, so the v1 OpenAPI document is not current. Correct the "
+        + "failure and run the script again.");
+    return 1;
+}
+
+if (await RunAsync(["run", "scripts/openapi-breaks.cs", "--", "--write"]) is not 0)
 {
     Console.Error.WriteLine("scripts/openapi-breaks.cs could not write the v1 OpenAPI baseline. Correct the failure and run the script again.");
-    return openApi.ExitCode;
+    return 1;
 }
 
 Console.WriteLine("The baselines are written. Commit the files that git status shows.");
 return 0;
+
+async Task<int> RunAsync(string[] arguments, params (string Name, string Value)[] environment)
+{
+    var startInfo = new ProcessStartInfo("dotnet", arguments) { WorkingDirectory = root };
+    foreach (var (name, value) in environment)
+        startInfo.Environment[name] = value;
+    using var process = Process.Start(startInfo) ?? throw new InvalidOperationException($"The script could not start dotnet {arguments[0]}.");
+    await process.WaitForExitAsync();
+    return process.ExitCode;
+}
