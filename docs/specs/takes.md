@@ -6,7 +6,7 @@ The Takes style of the iOS editor draws a margin beside each Passage of Raw. A P
 
 This spec covers the Take, the passage map that the Server keeps for the current Raw Draft, the Passages that the Server sends, and what the iOS client sends and draws. [ADR 0029](../adr/0029-a-passage-map-beside-raw-keeps-the-take-of-each-word.md) gives the reasons and the options. No slice has built a rule of this spec, so each rule is `(later)`.
 
-The spec leaves out the web editor. The web edits and saves Raw as before, and the Server keeps the map from those saves and from the chunks of each Recording. A margin on the web is an open decision. The spec also leaves out a play of the audio of a Take from its margin.
+The spec leaves out the web editor. The web edits and saves Raw as before, and the Server keeps the map from those saves and from the chunks of each Recording. The web draws no margin for now (ADR 0029). The spec also leaves out a play of the audio of a Take from its margin.
 
 ## 2. Entities and states
 
@@ -79,13 +79,7 @@ A margin gives the date with the time when the day of the time is not the Journa
 
 ## 8. Open decisions
 
-| Question | Who decides | Rules that wait |
-|---|---|---|
-| Is the cost of ADR 0029 worth the margin, or does the list of the Takes of an entry, with no place in the text (option 7 of the ADR), come first? | The operator | Each rule |
-| After an edit, does a Take Passage keep its Take until typed words are the most, with a mark for the other words _(agent default)_, or does it lose its Take at the first typed word? | The operator | TAKE-11, TAKEIOS-5 |
-| A cut and a paste in two saves, an undo after a save, and a restore of a Revision bring words back as typed (TAKE-6). Does each Raw Revision keep its map, so that a later save can find the mark of a word that comes back? This adds one column to each Raw Revision and a match against the old Revisions in each save. | The operator | TAKE-2, TAKE-6 |
-| Does the web editor draw margins? The web needs no change to keep the map correct. | The operator | None yet |
-| Does a tap on the margin of a Take play its audio? The Server keeps the audio of a Recording for 7 days after its text (REC-5), and a phone engine keeps its file on the phone. | The operator | None yet |
+None. [ADR 0029](../adr/0029-a-passage-map-beside-raw-keeps-the-take-of-each-word.md) records the decisions of the operator: the passage map ships before a list of Takes, a Passage keeps its Take until typed words are the most, a Revision keeps no map, the web draws no margin for now, and a margin plays no audio.
 
 ## 9. The iOS client
 

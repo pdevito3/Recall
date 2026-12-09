@@ -1,6 +1,6 @@
 # A passage map beside Raw keeps the Take of each word
 
-Status: proposed
+Status: accepted
 
 The Takes style of the iOS editor draws a margin beside each part of Raw. A part that a recording made shows a microphone, the start time, and the length of that recording. A typed part shows a keyboard and the time of the typing (prototype variant D, `d-takes-light.png`). Today nothing stores which words of Raw came from which recording. A Recording does not know where its words are after an edit, and a recording on a phone engine leaves no row on the Server.
 
@@ -18,7 +18,7 @@ If Recall had kept Takes from the start, Raw would still be one document that th
 
 - A word keeps its mark while the diff finds it in the new Draft. A change of its marks, such as bold or strike, keeps the mark. A new paragraph, a join of two paragraphs, or a list around the word also keeps it.
 - A word that the person changes, adds, pastes, or dictates with the mic of the keyboard is typed, at the save time of the save that brought it.
-- A block takes the mark that most of its words have _(agent default)_. So a Passage still shows its Take after the person fixes a few misheard words, and the margin says that the Passage holds other words. When typed words are the most, the margin shows the keyboard.
+- A block takes the mark that most of its words have. So a Passage still shows its Take after the person fixes a few misheard words, and the margin says that the Passage holds other words. When typed words are the most, the margin shows the keyboard.
 - A move by cut and paste is a delete and an add, so the moved words become typed. An undo or a restore of a Revision after a save also brings the words back as typed.
 - An entry from before this change has no marks, so it shows no margin. The words of an Import accept are also unmarked. Recall does not rebuild marks from old Recordings, because a recording on a phone engine left no row, and the result would be partial.
 - Cleaned and the Revisions show no margin.
@@ -35,7 +35,7 @@ If Recall had kept Takes from the start, Raw would still be one document that th
 | 6. An ID for each character, as in a CRDT such as Yjs | Exact, also through a move and two writers | A CRDT binding | A CRDT on the phone | No change | No change | Very high. It replaces the Draft save rule and the sync of Raw. |
 | 7. A list of the Takes of an entry, with no place in the text | Nothing to keep | A list | No change | No change | No change | Low. No margin is beside the words. |
 
-We chose option 3. Options 1 and 2 put data in Raw that each editor, each merge, and each converter must carry, and the strict iOS codec makes each such entry read-only until a new build ships. Options 5 and 6 rebuild the journal to get exact moves, which a margin does not need. Option 4 gives worse answers for a similar cost. Option 7 is the fallback if the operator judges the margin not worth the cost of option 3. Option 7 adds no data to Raw, so option 3 can follow it later.
+We chose option 3. Options 1 and 2 put data in Raw that each editor, each merge, and each converter must carry, and the strict iOS codec makes each such entry read-only until a new build ships. Options 5 and 6 rebuild the journal to get exact moves, which a margin does not need. Option 4 gives worse answers for a similar cost. We rejected option 7, because it draws no margin beside the words, and the margin is the feature.
 
 ## Consequences
 
@@ -45,5 +45,14 @@ We chose option 3. Options 1 and 2 put data in Raw that each editor, each merge,
 - The iOS editor is a SwiftUI `TextEditor` over markdown. A margin beside each Passage needs the place of each paragraph on the screen, so the editor needs a text view that reports its layout. This is the largest cost of the iOS side, and each option has it.
 - The diff runs inside each save of Raw. A trim of the common start and end makes a chunk at the end cheap. A cap on the cells of the diff, as in the web merge, bounds a large paste. Past the cap the changed middle is typed, and no word is lost.
 - The map holds no words: counts of words, Take IDs, and instants. A claim holds words and follows SES-19.
-- The web edits and saves as before. The Server marks the chunks of the web, so a Session that the web changed shows correct margins on the phone. Margins on the web are an open decision.
-- No feature other than the margin reads the map today. If the margin does not earn its cost, the operator can reject this ADR and take option 7.
+- The web edits and saves as before. The Server marks the chunks of the web, so a Session that the web changed shows correct margins on the phone. The web draws no margin for now.
+- No feature other than the margin reads the map today.
+- The new iOS text view also removes two limits of the SwiftUI `TextEditor` on iOS 18: Raw paragraphs get a gap, and the live words of a recording can sit at the end of the last line.
+
+## Decisions of the operator
+
+- Option 3 ships. Option 7 does not come first.
+- A Passage keeps its Take until typed words are the most of its words. If the Take went at the first typed word, the margin would go after each small fix.
+- A Raw Revision keeps no map. A word that an undo or a restore brings back is typed. A map on each Revision costs a column on each Revision and a lookup in each save, for a small gain.
+- The web editor draws no margin for now. The map stays correct with no change to the web, so web margins can come later.
+- A tap on a margin plays no audio. The Server deletes the audio of a Recording 7 days after its text (REC-5), so a play control would stop working on older entries.
