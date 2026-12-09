@@ -1,6 +1,7 @@
 namespace Recall.Server.Domain.Sessions.Jobs;
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using BackWave.Storage;
 using Databases;
 using Features;
@@ -16,13 +17,11 @@ using Users;
 /// cancels, and a quarantined job. A BackWave observer would do this, but its claim writes on each poll, so an idle server
 /// would write to the disk. This watch only reads while no such job appears.
 /// </summary>
-public sealed class CleanupJobWatch(IJobStore store, IServiceScopeFactory scopeFactory, TimeProvider timeProvider) : BackgroundService
+public sealed partial class CleanupJobWatch(IJobStore store, IServiceScopeFactory scopeFactory, TimeProvider timeProvider) : BackgroundService
 {
     public static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(30);
 
     private static readonly JobState[] EndedWithNoResult = [JobState.DeadLettered, JobState.Cancelled, JobState.Quarantined];
-    private static readonly JsonSerializerOptions AnyCase = new(JsonSerializerDefaults.Web);
-
     /// <summary>The largest page that the store gives. A shorter page is the last one.</summary>
     private const int PageSize = 200;
 
@@ -128,17 +127,17 @@ public sealed class CleanupJobWatch(IJobStore store, IServiceScopeFactory scopeF
             return;
         }
 
-        await using var scope = scopeFactory.CreateJournalScope(new JournalOwner(payload.UserId, payload.TenantId));
+        await using var scope = scopeFactory.CreateJournalScope(new JournalOwner(payload.UserId!, payload.TenantId!));
         await scope.ServiceProvider.GetRequiredService<IMediator>()
-            .Send(new FailCleanupRun.Command(payload.SessionId, payload.RunId, CleanupFailure.Interrupted), cancellationToken);
+            .Send(new FailCleanupRun.Command(payload.SessionId!, payload.RunId!, CleanupFailure.Interrupted), cancellationToken);
     }
 
     /// <summary>Null when the payload holds no JSON of this job, or lacks a valid ID. An old job or a hand edit can do that.</summary>
-    private static CleanupSession? PayloadOf(JobRecord job)
+    private static CleanupPayload? PayloadOf(JobRecord job)
     {
         try
         {
-            var payload = JsonSerializer.Deserialize<CleanupSession>(job.Payload.Span, AnyCase);
+            var payload = JsonSerializer.Deserialize(job.Payload.Span, CleanupPayloadJson.Default.CleanupPayload);
             return payload is { SessionId: not null, RunId: not null } && EntityId.IsValid(payload.TenantId, Tenant.IdPrefix) && EntityId.IsValid(payload.UserId, User.IdPrefix) ? payload : null;
         }
         catch (JsonException)
@@ -146,4 +145,10 @@ public sealed class CleanupJobWatch(IJobStore store, IServiceScopeFactory scopeF
             return null;
         }
     }
+
+    private sealed record CleanupPayload(string? SessionId, string? UserId, string? TenantId, string? RunId);
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(CleanupPayload))]
+    private sealed partial class CleanupPayloadJson : JsonSerializerContext;
 }

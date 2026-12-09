@@ -64,8 +64,8 @@ public class TestingServiceScope
         currentUserService.UserIdentifier.Returns(userIdentifier);
         currentUserService.ClientId.Returns(TestFixture.FirstPartyClientId);
         currentUserService.Email.Returns(email ?? faker.Internet.Email());
-        currentUserService.FirstName.Returns(firstName ?? faker.Person.FirstName);
-        currentUserService.LastName.Returns(lastName ?? faker.Person.LastName);
+        currentUserService.FirstName.Returns(firstName ?? faker.Name.FirstName());
+        currentUserService.LastName.Returns(lastName ?? faker.Name.LastName());
         currentUserService.Username.Returns(faker.Internet.UserName());
         currentUserService.IsAuthenticated.Returns(true);
         currentUserService.Roles.Returns([]);

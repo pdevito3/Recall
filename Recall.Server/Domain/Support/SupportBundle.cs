@@ -3,15 +3,15 @@ namespace Recall.Server.Domain.Support;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Resources;
 using Resources.FileTelemetry;
 using Serilog;
 
 /// <summary>The zip goes straight to the caller, so that a full disk does not stop the download that shows why the disk is full.</summary>
-public sealed class SupportBundle(FileTelemetryPlan? files, IEnumerable<KeyValuePair<string, string?>> settings, string environment, DateTimeOffset madeAt)
+public sealed partial class SupportBundle(FileTelemetryPlan? files, IEnumerable<KeyValuePair<string, string?>> settings, string environment, DateTimeOffset madeAt)
 {
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
-
     private readonly ILogger _logger = Log.ForContext<SupportBundle>();
 
     public string FileName => $"recall-support-{madeAt:yyyyMMdd-HHmmss}.zip";
@@ -19,7 +19,7 @@ public sealed class SupportBundle(FileTelemetryPlan? files, IEnumerable<KeyValue
     public async Task WriteToAsync(Stream output, CancellationToken cancellationToken)
     {
         await using var zip = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, cancellationToken);
-        await AddJsonAsync(zip, "settings.json", RedactedSettings.Of(settings), cancellationToken);
+        await AddJsonAsync(zip, "settings.json", RedactedSettings.Of(settings), BundleJson.Default.SortedDictionaryStringString, cancellationToken);
 
         var skipped = new List<string>();
         if (files is not null)
@@ -28,21 +28,19 @@ public sealed class SupportBundle(FileTelemetryPlan? files, IEnumerable<KeyValue
             await AddFolderAsync(zip, "telemetry", files.TelemetryDirectory, skipped, cancellationToken);
         }
 
-        await AddJsonAsync(zip, "version.json", new
-        {
-            Version = Telemetry.ServiceVersion,
-            Runtime = RuntimeInformation.FrameworkDescription,
-            OperatingSystem = RuntimeInformation.OSDescription,
-            Environment = environment,
-            MadeAt = madeAt,
-            SkippedFiles = skipped,
-        }, cancellationToken);
+        await AddJsonAsync(zip, "version.json", new VersionFile(
+            Telemetry.ServiceVersion,
+            RuntimeInformation.FrameworkDescription,
+            RuntimeInformation.OSDescription,
+            environment,
+            madeAt,
+            skipped), BundleJson.Default.VersionFile, cancellationToken);
     }
 
-    private static async Task AddJsonAsync<T>(ZipArchive zip, string name, T value, CancellationToken cancellationToken)
+    private static async Task AddJsonAsync<T>(ZipArchive zip, string name, T value, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
     {
         await using var entry = await zip.CreateEntry(name, CompressionLevel.Fastest).OpenAsync(cancellationToken);
-        await JsonSerializer.SerializeAsync(entry, value, Indented, cancellationToken);
+        await JsonSerializer.SerializeAsync(entry, value, typeInfo, cancellationToken);
     }
 
     private async Task AddFolderAsync(ZipArchive zip, string folderName, string directory, List<string> skipped, CancellationToken cancellationToken)
@@ -85,4 +83,11 @@ public sealed class SupportBundle(FileTelemetryPlan? files, IEnumerable<KeyValue
         _logger.Here().Warning(exception, "The support bundle skipped {Name}", name);
         skipped.Add(name);
     }
+
+    private sealed record VersionFile(string Version, string Runtime, string OperatingSystem, string Environment, DateTimeOffset MadeAt, List<string> SkippedFiles);
+
+    [JsonSourceGenerationOptions(WriteIndented = true)]
+    [JsonSerializable(typeof(SortedDictionary<string, string>))]
+    [JsonSerializable(typeof(VersionFile))]
+    private sealed partial class BundleJson : JsonSerializerContext;
 }

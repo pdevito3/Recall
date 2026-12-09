@@ -1,6 +1,7 @@
 namespace Recall.Server.Domain.Summaries.Jobs;
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using BackWave.Storage;
 using Databases;
 using Features;
@@ -15,13 +16,12 @@ using Users;
 /// Ends the runs of a Summary job that no code of the job can end: a job in the dead letters at the attempt ceiling, a job that
 /// the Owner cancels, and a quarantined job. So no Summary stays <c>Generating</c>. It only reads while no such job appears.
 /// </summary>
-public sealed class SummaryJobWatch(IJobStore store, IServiceScopeFactory scopeFactory, TimeProvider timeProvider) : BackgroundService
+public sealed partial class SummaryJobWatch(IJobStore store, IServiceScopeFactory scopeFactory, TimeProvider timeProvider) : BackgroundService
 {
     public static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(30);
 
     private static readonly JobState[] EndedWithNoResult = [JobState.DeadLettered, JobState.Cancelled, JobState.Quarantined];
     private static readonly string[] WireNames = [SummaryJobs.RunWireName, SummaryJobs.RefreshWireName];
-    private static readonly JsonSerializerOptions AnyCase = new(JsonSerializerDefaults.Web);
 
     /// <summary>The largest page that the store gives. A shorter page is the last one.</summary>
     private const int PageSize = 200;
@@ -154,7 +154,7 @@ public sealed class SummaryJobWatch(IJobStore store, IServiceScopeFactory scopeF
     {
         try
         {
-            var payload = JsonSerializer.Deserialize<SummaryJobPayload>(job.Payload.Span, AnyCase);
+            var payload = JsonSerializer.Deserialize(job.Payload.Span, SummaryPayloadJson.Default.SummaryJobPayload);
             return payload is not null && EntityId.IsValid(payload.TenantId, Tenant.IdPrefix) && EntityId.IsValid(payload.UserId, User.IdPrefix) ? payload : null;
         }
         catch (JsonException)
@@ -164,4 +164,8 @@ public sealed class SummaryJobWatch(IJobStore store, IServiceScopeFactory scopeF
     }
 
     private sealed record SummaryJobPayload(string? SummaryId, string? UserId, string? TenantId, string? RunId);
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(SummaryJobPayload))]
+    private sealed partial class SummaryPayloadJson : JsonSerializerContext;
 }

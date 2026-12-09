@@ -1,5 +1,6 @@
 namespace Recall.Server.Databases;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Domain;
 using Exceptions;
@@ -43,6 +44,8 @@ public static class QueryableExtensions
     }
 
     // EntityIdPrefixAnalyzer makes sure that each entity has the IdPrefix constant
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "Per-type cache. The static field of each entity type reads its IdPrefix one time.")]
     private static class IdPrefix<TEntity>
         where TEntity : BaseEntity
     {

@@ -4,12 +4,11 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
-public sealed class LocalParakeetEngine(ModelStore modelStore, WorkAudio workAudio, IOptions<TranscriptionOptions> options) : ITranscriptionEngine
+public sealed partial class LocalParakeetEngine(ModelStore modelStore, WorkAudio workAudio, IOptions<TranscriptionOptions> options) : ITranscriptionEngine
 {
-    private static readonly JsonSerializerOptions WorkerLines = new(JsonSerializerDefaults.Web);
-
     public TranscriptionEngineKind Kind => TranscriptionEngineKind.Local;
 
     public bool IsReady => modelStore.IsReady;
@@ -96,11 +95,15 @@ public sealed class LocalParakeetEngine(ModelStore modelStore, WorkAudio workAud
     {
         try
         {
-            return JsonSerializer.Deserialize<TranscriptChunk>(line, WorkerLines);
+            return JsonSerializer.Deserialize(line, WorkerLineJson.Default.TranscriptChunk);
         }
         catch (JsonException)
         {
             return null;
         }
     }
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(TranscriptChunk))]
+    private sealed partial class WorkerLineJson : JsonSerializerContext;
 }

@@ -41,12 +41,12 @@ public static class TestLoginProvider
                 RefusesLoopback = !options.Value.AllowLoopbackProviders,
             };
 
-            var result = await DiscoverAsync(settings, cancellationToken);
-            _logger.Here().Information("Tested a login provider, failure {LoginProviderTestFailure}", result.Failure?.Kind ?? "none");
+            var (result, failure) = await DiscoverAsync(settings, cancellationToken);
+            _logger.Here().Information("Tested a login provider, failure {LoginProviderTestFailure}", failure?.ToString() ?? "none");
             return result;
         }
 
-        private async Task<LoginProviderTestResultDto> DiscoverAsync(OidcProviderOptions settings, CancellationToken cancellationToken)
+        private async Task<(LoginProviderTestResultDto Result, LoginProviderTestFailure? Failure)> DiscoverAsync(OidcProviderOptions settings, CancellationToken cancellationToken)
         {
             using var http = new HttpClient(handlers(settings)) { Timeout = CallTimeout, MaxResponseContentBufferSize = AnswerLimitBytes };
             string body;
@@ -78,7 +78,7 @@ public static class TestLoginProvider
                 var offersS256 = root.TryGetProperty("code_challenge_methods_supported", out var methods) && methods.ValueKind == JsonValueKind.Array
                     && methods.EnumerateArray().Any(m => m.ValueKind == JsonValueKind.String && m.GetString() == "S256");
                 return offersS256
-                    ? new LoginProviderTestResultDto { Ok = true, Issuer = discovered }
+                    ? (new LoginProviderTestResultDto { Ok = true, Issuer = discovered }, null)
                     : Failed(LoginProviderTestFailure.NoS256, NoS256Message);
             }
             catch (JsonException)
@@ -87,7 +87,7 @@ public static class TestLoginProvider
             }
         }
 
-        private static LoginProviderTestResultDto Failed(LoginProviderTestFailure failure, string message)
-            => new() { Failure = new LoginProviderTestFailureDto { Kind = failure.ToString(), Message = message } };
+        private static (LoginProviderTestResultDto, LoginProviderTestFailure?) Failed(LoginProviderTestFailure failure, string message)
+            => (new LoginProviderTestResultDto { Failure = new LoginProviderTestFailureDto { Kind = failure.ToString(), Message = message } }, failure);
     }
 }
