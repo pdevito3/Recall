@@ -96,6 +96,24 @@ public partial class DocTableTests
             .ShouldBeEmpty();
     }
 
+    [Test]
+    public void a_table_row_keeps_an_escaped_bar_in_its_cell()
+    {
+        // Arrange
+        const string markdown = """
+            | Tool | Access |
+            |---|---|
+            | `read \| write` | Change |
+            | `list` | Read |
+            """;
+
+        // Act
+        var rows = TableUnder(markdown, "Tool").Select(row => string.Join(" ; ", row));
+
+        // Assert
+        rows.ShouldBe(["`read | write` ; Change", "`list` ; Read"]);
+    }
+
     // The rows of the first table whose first header cell is the given text.
     private static List<List<string>> TableUnder(string markdown, string firstHeader)
     {
@@ -110,7 +128,7 @@ public partial class DocTableTests
                 continue;
             }
 
-            var cells = line.Trim('|').Split('|').Select(c => c.Trim()).ToList();
+            var cells = MarkdownTable.CellsOf(line);
             if (!found)
                 found = cells[0] == firstHeader;
             else if (!cells.All(c => c.Trim(':').All(ch => ch == '-')))

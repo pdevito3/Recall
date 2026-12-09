@@ -71,7 +71,7 @@ public partial class SpecShapeTests
             | ID | Rule | Enforced by | Backstop |
             |---|---|---|---|
             | WO-1 | A work order has a title. | `WorkOrder.Create`, `WorkOrderCard`, `work_orders.title` | |
-            | WO-2 | A work order closes. | `WorkOrder.Shut`, `OrderGone`, `[Sensitive]`, `frontend/src/gone.ts` | |
+            | WO-2 | A work order closes \| ends. | `WorkOrder.Shut`, `OrderGone`, `[Sensitive]`, `frontend/src/gone.ts` | |
             | WO-3 (later) | A work order opens again. | `WorkOrder.Reopen` | |
 
             ## 6. Messages
@@ -241,7 +241,7 @@ public partial class SpecShapeTests
                 continue;
             }
 
-            var cells = line.Trim('|').Split('|').Select(c => c.Trim()).ToList();
+            var cells = MarkdownTable.CellsOf(line);
             if (!inTable)
             {
                 tables.Add((cells, []));
