@@ -10,7 +10,6 @@ using Recall.Server.Domain;
 using Shouldly;
 using static OpenApiDocumentTests;
 
-// Each test checks that the document declares a status or a shape that a handler can give
 public class OpenApiOperationContractTests
 {
     private static readonly string[] ChangesOfARecord = ["put", "patch", "delete"];
