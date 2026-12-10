@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 
+// The fake lists fake-model-1 (Fake Model One) and fake-model-2. The pick names the first.
+const fakeModel = /Fake Model One|fake-model-1/
+
 const fakeBinary = fileURLToPath(new URL('../../../../tests/Recall.FakeModelProvider/bin/Debug/net10.0/Recall.FakeModelProvider.dll', import.meta.url))
 
 const freePort = () =>
@@ -15,23 +18,24 @@ const freePort = () =>
     })
   })
 
-async function startFake(key) {
+async function startFake(key, expect) {
   const port = await freePort()
   const url = `http://127.0.0.1:${port}`
   const child = spawn('dotnet', [fakeBinary, url], { env: { ...process.env, FAKE_PROVIDER_KEY: key }, stdio: 'ignore' })
-  for (let tries = 0; tries < 100; tries++) {
-    const answered = await fetch(`${url}/control`).then((r) => r.ok, () => false)
-    if (answered) return { url, stop: () => child.kill('SIGTERM') }
-    // oxlint-disable-next-line verify-recipes/recipe-rules -- the fake provider is a child process with no ready event, so the loop asks it again after a short pause
-    await new Promise((resolve) => setTimeout(resolve, 100))
+  // The fake is a child process with no ready event, so the poll asks it until it answers.
+  const answers = () => fetch(`${url}/control`).then((r) => r.ok, () => false)
+  try {
+    await expect.poll(answers, { message: 'The fake did not start. Build the solution first.', timeout: 10_000, intervals: [100] }).toBe(true)
+  } catch (error) {
+    child.kill('SIGTERM')
+    throw error
   }
-  child.kill('SIGTERM')
-  throw new Error('The fake did not start. Build the solution first.')
+  return { url, stop: () => child.kill('SIGTERM') }
 }
 
 export default async ({ page, step, capture, expect, login }) => {
   const key = `fake-key-${randomUUID()}`
-  const fake = await startFake(key)
+  const fake = await startFake(key, expect)
   const name = `Fake ${Date.now().toString(36)}`
   const noModelHint = 'A Cleanup does not use this model provider. Pick a model, then make it active.'
   const withModelHint = 'A Cleanup does not use this model provider until you make it active.'
@@ -57,8 +61,7 @@ export default async ({ page, step, capture, expect, login }) => {
     await expect(card.getByRole('status').filter({ hasText: 'Connected.' })).toBeVisible()
     await card.getByRole('button', { name: /Model of / }).click()
     const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/v1/model-providers/${provider.id}`)
-    // oxlint-disable-next-line verify-recipes/recipe-rules -- any model of the fake works, and the step checks only that the pick saves
-    await page.getByRole('option').first().click()
+    await page.getByRole('option', { name: fakeModel }).click()
     expect((await saved).status()).toBe(200)
     await expect(card.getByText('Test the connection, then pick a model.', { exact: true })).toHaveCount(0)
   }

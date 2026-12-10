@@ -136,9 +136,8 @@ export default async ({ page, step, capture, expect, login }) => {
   await step('a third Jane that another device adds joins the choice when the open entry reads its Session again', async () => {
     const added = await api(page, 'POST', '/api/v1/people', { label: 'Jane' })
     expect(added.status).toBe(201)
-    // oxlint-disable-next-line verify-recipes/recipe-rules -- the open entry reads its Session again on a timer, so no action of the recipe comes before this read
-    await page.waitForResponse((r) => isCall('GET', `/api/v1/sessions/${sessionId}`)(r) && r.ok(), { timeout: 45_000 })
-    await expect(choices.getByRole('button', { name: /^Tag / })).toHaveCount(3)
+    // The open entry reads its Session again on a timer, so the third choice shows at the next read.
+    await expect(choices.getByRole('button', { name: /^Tag / })).toHaveCount(3, { timeout: 45_000 })
     await expect(page.getByRole('button', { name: `Tag ${label}`, exact: true })).toHaveCount(0)
     await choices.scrollIntoViewIfNeeded()
     await capture('third-jane-joined-the-choice')

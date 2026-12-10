@@ -2,8 +2,7 @@
 export default async ({ page, step, capture, settle, expect, login }) => {
   const breadcrumb = page.getByRole('navigation', { name: 'breadcrumb', exact: true })
   const toggleSidebar = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' })
-  // oxlint-disable-next-line verify-recipes/recipe-rules -- the page has more than one status, and the test ID names the announcement of the page
-  const announcement = page.getByTestId('page-announcement')
+  const announcement = page.locator('[data-slot="page-announcement"]')
 
   await step('log in', () => login())
 

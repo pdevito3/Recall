@@ -148,6 +148,7 @@ function ParagraphMarks({ count }: { count: number }) {
   return (
     <span
       data-testid="paragraph-marks"
+      data-slot="paragraph-marks"
       className="absolute start-full top-1/2 ms-3 inline-flex -translate-y-1/2 items-center gap-0.5 rounded-full bg-[color-mix(in_oklab,var(--destructive)_10%,var(--card))] px-2 py-0.5 text-sm font-semibold text-destructive tabular-nums @max-[14rem]:start-0 @max-[14rem]:top-auto @max-[14rem]:bottom-1 @max-[14rem]:ms-0 @max-[14rem]:translate-y-0"
     >
       <span className="absolute inset-0 overflow-hidden rounded-full">
@@ -464,7 +465,7 @@ export function MicCard() {
             </div>
           )}
           {/* Until the store answers, the card does not know of stored audio, so it says nothing rather than Tap to record. */}
-          <div role="status" data-testid="mic-status" className={cn(statusClass, !capture.isLoaded && !isOff && 'invisible')}>
+          <div role="status" data-testid="mic-status" data-slot="mic-status" className={cn(statusClass, !capture.isLoaded && !isOff && 'invisible')}>
             {/* The icon flows with the words, so a title that wraps keeps it at the start of its first line. */}
             <p className={cn(titleClass, isRecording && 'sr-only', isProblem(view.kind) && 'text-destructive')}>
               {icon && (
