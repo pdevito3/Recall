@@ -159,7 +159,7 @@ export const searchParamRules = [{
 }]
 export const contractRules = [
   {
-    selector: 'JSXAttribute[name.name=/^(to|href)$/] > JSXExpressionContainer > TemplateLiteral:not([quasis.0.value.raw=/^(mailto|tel|https?):/i])',
+    selector: 'JSXAttribute[name.name=/^(to|href)$/] > JSXExpressionContainer > TemplateLiteral:not([quasis.0.value.raw=/^(mailto|tel|https?):/i]), JSXAttribute[name.name=/^(to|href)$/] > JSXExpressionContainer > BinaryExpression[operator=\'+\']:not([left.value=/^(mailto|tel|https?):/i])',
     message: 'Do not build the path as a string. TypeScript does not check it. Give the path of the route in `to` and its params in `params`: <Link to="/users/$id" params={{ id }}>.',
   },
   {

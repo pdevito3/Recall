@@ -358,7 +358,7 @@ const onPermissions = ":matches([callee.object.name=/permissions$/i], [callee.ob
 const namedPermission = ":matches(Literal[value=/./], TemplateLiteral[expressions.length=0], MemberExpression[object.name=/PermissionsEnum$/])"
 export const permissionCheckRules = [
   {
-    selector: `CallExpression[callee.property.name=/^(includes|has|indexOf)$/]${onPermissions}:matches([arguments.0.type='Literal'], [arguments.0.object.name=/PermissionsEnum$/])`,
+    selector: `CallExpression[callee.property.name=/^(includes|has|indexOf)$/]${onPermissions}:matches([arguments.0.type='Literal'], [arguments.0.type='TemplateLiteral'][arguments.0.expressions.length=0], [arguments.0.object.name=/PermissionsEnum$/])`,
     message: permissionCheckMessage,
   },
   {
