@@ -80,7 +80,7 @@ public static class StoreRecordingSlice
 
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
-            catch (Exception exception) when (exception is NotFoundException or StaleVersionException or DbUpdateException or IOException)
+            catch (Exception exception) when (exception is NotFoundException or DbUpdateException or IOException)
             {
                 dbContext.DiscardLostRace();
                 if (await IsStillLiveAsync(recording, cancellationToken))

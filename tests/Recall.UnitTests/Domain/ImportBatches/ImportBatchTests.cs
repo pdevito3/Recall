@@ -120,7 +120,7 @@ public class ImportBatchTests
         var batch = Open();
 
         // Act
-        var exception = Should.Throw<StaleVersionException>(() => batch.Accept(batch.Version + 1, [], new HashSet<string>(), new HashSet<string>(), Now));
+        var exception = Should.Throw<StaleSeenVersionException>(() => batch.Accept(batch.Version + 1, [], new HashSet<string>(), new HashSet<string>(), Now));
 
         // Assert
         exception.Message.ShouldBe("This batch changed after you read it. Read it again, then accept it.");

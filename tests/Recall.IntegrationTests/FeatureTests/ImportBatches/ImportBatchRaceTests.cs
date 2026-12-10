@@ -61,7 +61,7 @@ public class ImportBatchRaceTests : TestBase
         var failure = await accept.ContinueWith(t => t.Exception?.InnerException, TaskScheduler.Default);
 
         // Assert
-        failure.ShouldBeOfType<StaleVersionException>().Message.ShouldBe(ImportBatch.ChangedMessage);
+        failure.ShouldBeOfType<StaleSeenVersionException>().Message.ShouldBe(ImportBatch.ChangedMessage);
         OutcomesOf(put).ShouldBe([("late", "Added")]);
         var stored = await EntriesAsync(owner, batch.Id);
         stored.Entries.Select(e => e.ClientSessionId).ShouldBe(["a", "late"]);

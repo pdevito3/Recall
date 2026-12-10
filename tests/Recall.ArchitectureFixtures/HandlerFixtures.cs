@@ -84,7 +84,7 @@ public static class LoadBeforeTheJournalCheck
     }
 }
 
-// StaleVersionCatchTests: a catch of StaleVersionException in an async method
+// StaleVersionCatchTests: a catch of StaleVersionException in an async method that a handler calls
 public static class CatchOfAStaleVersion
 {
     public static async Task<int> Save(AppDbContext dbContext, CancellationToken cancellationToken)
@@ -100,7 +100,7 @@ public static class CatchOfAStaleVersion
     }
 }
 
-// StaleVersionCatchTests: a filter that picks StaleVersionException
+// StaleVersionCatchTests: a filter that picks StaleVersionException, in a method that a lambda of a handler calls
 public static class FilterOfAStaleVersion
 {
     public static int Save(AppDbContext dbContext)
@@ -112,6 +112,37 @@ public static class FilterOfAStaleVersion
         catch (Exception exception) when (exception is Recall.Server.Exceptions.StaleVersionException)
         {
             return 0;
+        }
+    }
+}
+
+// StaleVersionCatchTests: no request runs this catch, so RaceRetryBehavior could not run its work again
+public static class CatchOfAStaleVersionOutsideARequest
+{
+    public static async Task<int> Save(AppDbContext dbContext, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (Recall.Server.Exceptions.StaleVersionException)
+        {
+            return 0;
+        }
+    }
+}
+
+// StaleVersionCatchTests: a handler that reaches CatchOfAStaleVersion and FilterOfAStaleVersion
+public static class CleanCallsOfAStaleVersionCatch
+{
+    public sealed record Command : IRequest<int>;
+
+    public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Command, int>
+    {
+        public async Task<int> Handle(Command request, CancellationToken cancellationToken)
+        {
+            Func<int> filtered = () => FilterOfAStaleVersion.Save(dbContext);
+            return await CatchOfAStaleVersion.Save(dbContext, cancellationToken) + filtered();
         }
     }
 }

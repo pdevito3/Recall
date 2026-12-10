@@ -155,13 +155,13 @@ public class ImportBatch : BaseEntity, ITenantable, IJournalOwned
     }
 
     public ImportAccept Accept(
-        uint version, IReadOnlyList<ImportEntry> entries, IReadOnlySet<string> sessionIds, IReadOnlySet<string> tombstoneIds, DateTimeOffset now)
+        SeenVersion version, IReadOnlyList<ImportEntry> entries, IReadOnlySet<string> sessionIds, IReadOnlySet<string> tombstoneIds, DateTimeOffset now)
     {
         EnsureOpen();
         var kept = entries.Where(entry => !entry.IsRejectedIn(this)).ToList();
         ValidationException.Must(kept.Count <= AcceptMaxEntries, string.Empty, TooManyToAcceptMessage);
-        if (version != Version)
-            throw new StaleVersionException(ChangedMessage);
+        if (!version.Matches(Version))
+            throw new StaleSeenVersionException(ChangedMessage);
 
         var identities = kept.ToLookup(entry => ImportIdentities.Classify(
             sessionIds.Contains(entry.ClientSessionId), tombstoneIds.Contains(entry.ClientSessionId), Id, Id));

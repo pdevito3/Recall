@@ -5,4 +5,4 @@ namespace Recall.Server.Exceptions;
 /// the 409 of a stale version. It is not a <see cref="StaleVersionException"/>, so <c>RaceRetryBehavior</c> does not run
 /// the command again on it: a second run reads the same moved version.
 /// </summary>
-public sealed class StaleSeenVersionException() : Exception(StaleVersionException.StaleMessage);
+public sealed class StaleSeenVersionException(string message = StaleVersionException.StaleMessage) : Exception(message);

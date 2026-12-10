@@ -117,7 +117,7 @@ public class AcceptImportBatchCommandTests : TestBase
         var accept = () => WebSessionOf(owner).SendAsync(new AcceptImportBatch.Command(batch.Id, new ImportBatchAcceptDto { Version = put.Version }));
 
         // Assert
-        (await accept.ShouldThrowAsync<StaleVersionException>()).Message.ShouldBe(ImportBatch.ChangedMessage);
+        (await accept.ShouldThrowAsync<StaleSeenVersionException>()).Message.ShouldBe(ImportBatch.ChangedMessage);
         (await EntriesAsync(owner, batch.Id)).Entries.Count.ShouldBe(2);
         (await WebSessionOf(owner).ExecuteDbContextAsync(db => db.Sessions.CountAsync())).ShouldBe(0);
     }
