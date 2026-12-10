@@ -61,6 +61,8 @@ Rules for submissions:
 
 ## Tenants and users
 
+`Send` and `SendAs` go through the full MediatR pipeline: the handler and the domain events. A command writes to the development database.
+
 `Get<T>()` resolves from the root provider, so it works only for a singleton. For a scoped service, such as `AppDbContext` or `IMediator`, use `Send`, `SendAs`, or `InScope`. Do not use `Get<IServiceScopeFactory>().CreateScope()` directly. That scope gets `TenantScope.NoTenant`, so it sees no rows and gives no error. To see the data as one tenant, use `SendAs` with the `Identifier` of a user in that tenant. The user needs the permission that the request checks, for example `read_users` for `GetUserList`.
 
 ```bash

@@ -66,7 +66,7 @@ Change each of these files:
 | The input and the blueprint in `SharedTestHelpers/EntityGraphs/` (`<Entity>Input.cs` and `<Entity>Blueprints.cs` for a scripted entity, else `Inputs.cs` and `Blueprints.cs`), and `<Entity>Rules` in `Fakes/` | The input property, the factory value, and a `Derive` for a required value |
 | `StringColumnLengthTests` | Each new text column, in `CallerColumns`, `FixedOptionColumns`, or `ServerWrittenColumns` |
 
-`BlueprintColumnFitTests`, `AuditSensitivityTests`, and `ModelSnapshotTests` also check a new property.
+`AuditSensitivityTests` and `ModelSnapshotTests` also check a new property. `BlueprintColumnFitTests` checks only the hand-written blueprints, so give each new text value a rule in `<Entity>Rules` that fits the max length. Otherwise `AutoFaker` makes text that is too long, and unrelated tests fail at random.
 
 Check a required text value with `ThrowWhenNullOrWhitespace` first. Check each text value with `ThrowWhenLongerThan` and `ThrowWhenHasCharacterNotStorable`. Put the checks of a nullable value in an `is not null` block.
 
