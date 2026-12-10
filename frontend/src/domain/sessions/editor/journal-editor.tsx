@@ -36,7 +36,8 @@ interface JournalEditorProps {
   /** The ID of the message of a refused value. The box then shows as invalid and names the message. */
   errorId?: string
   placeholder?: string
-  autoFocus?: boolean
+  /** Puts the cursor at the end of the words when the editor opens and when it opens new words. */
+  takesFocus?: boolean
   /** A text that the Server refused can be very long, so it scrolls in its box and the page stays usable. */
   isBounded?: boolean
   onChange: (text: string, isEmpty: boolean) => void
@@ -62,7 +63,7 @@ function useMentionSource(): MentionSource {
   )
 }
 
-export function JournalEditor({ initialText, revision, label, id, errorId, placeholder, autoFocus, isBounded, onChange, onSubmit, toolbar, barRef }: JournalEditorProps) {
+export function JournalEditor({ initialText, revision, label, id, errorId, placeholder, takesFocus, isBounded, onChange, onSubmit, toolbar, barRef }: JournalEditorProps) {
   const mentionSource = useMentionSource()
   const callbacks = useRef({ onChange, onSubmit, placeholder })
   useLayoutEffect(() => {
@@ -72,7 +73,7 @@ export function JournalEditor({ initialText, revision, label, id, errorId, place
   const barRoom = { top: 0, right: 0, bottom: barHeight + gapAboveBar, left: 0 }
 
   const editor = useEditor({
-    autofocus: autoFocus ? 'end' : false,
+    autofocus: takesFocus ? 'end' : false,
     content: contentOf(initialText),
     extensions: [
       ...textExtensions,
@@ -105,10 +106,10 @@ export function JournalEditor({ initialText, revision, label, id, errorId, place
     const doc = schema.nodeFromJSON(contentOf(initialText))
     const isWriting = editor.view.hasFocus()
     editor.view.updateState(EditorState.create({ doc, plugins, selection: Selection.atEnd(doc) }))
-    if (autoFocus) editor.view.focus()
+    if (takesFocus) editor.view.focus()
     // The new words can be longer, and the cursor moves to their end, so a person who writes keeps the cursor in view.
     if (isWriting) editor.commands.scrollIntoView()
-  }, [editor, revision, initialText, autoFocus])
+  }, [editor, revision, initialText, takesFocus])
 
   // A status that wraps to more lines makes the bar taller with no key pressed, and the bar then covers the line with the cursor.
   // A cursor off the screen stays there, so a person who scrolled away to read stays where they read. The bound of a

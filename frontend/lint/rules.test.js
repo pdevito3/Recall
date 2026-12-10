@@ -716,7 +716,12 @@ describe('recall/table-label and recall/no-autofocus', () => {
     ['export const A = (props) => <Table {...props} />', 'src/components/ui/data-table.tsx', []],
     ['export const A = () => <Input autoFocus />', 'src/routes/people/index.tsx', [autoFocusRules[0].message]],
     ['export const A = () => <Dialog><Input autoFocus /></Dialog>', 'src/routes/people/index.tsx', []],
-    ['export const A = () => <Input autoFocus />', 'src/domain/people/components/a.tsx', []],
+    ['export const A = () => <Input autoFocus />', 'src/domain/people/components/a.tsx', [autoFocusRules[0].message]],
+    ['export const A = ({ autoFocus }) => <Input autoFocus={autoFocus} />', 'src/components/filter-builder/controls/a.tsx', []],
+    ['export const A = ({ isOpen }) => <Input autoFocus={isOpen} />', 'src/components/filter-builder/controls/a.tsx', [autoFocusRules[0].message]],
+    ['export const A = () => <Popover><SearchField autoFocus /></Popover>', 'src/components/filter-builder/a.tsx', []],
+    ['export const A = () => <Input autoFocus />', 'src/components/ui/a.tsx', []],
+    ['export const A = () => <Table><TableBody /></Table>', 'src/routes/people/index.tsx', [tableLabelRules[0].message]],
   ].map(([code, path, expected]) => [code, path, addCase(`${code}\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
     expect(messagesOf(read)).toEqual(expected)
   })

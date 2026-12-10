@@ -14,6 +14,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -265,9 +266,17 @@ function WordsOfTheEntry({ sessionId }: { sessionId: string }) {
 /** A discard loses audio for good, so a second tap confirms it. */
 function DiscardAudio({ onDiscard, name }: { onDiscard: () => void; name?: string }) {
   const [isAsking, setIsAsking] = useState(false)
+  const discardRef = useRef<HTMLButtonElement>(null)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  // Each press takes away the button that has the focus, so the focus goes to the button that takes its place.
+  const ask = (isNowAsking: boolean) => {
+    flushSync(() => setIsAsking(isNowAsking))
+    const target = isNowAsking ? keepRef : discardRef
+    target.current?.focus()
+  }
   if (!isAsking) {
     return (
-      <Button variant="outline" className="h-11 px-4" aria-label={name && `Discard ${name}`} onPress={() => setIsAsking(true)}>
+      <Button ref={discardRef} variant="outline" className="h-11 px-4" aria-label={name && `Discard ${name}`} onPress={() => ask(true)}>
         Discard
       </Button>
     )
@@ -279,7 +288,7 @@ function DiscardAudio({ onDiscard, name }: { onDiscard: () => void; name?: strin
         <Button variant="destructive" className="h-11 px-4" onPress={onDiscard}>
           Discard audio
         </Button>
-        <Button variant="outline" className="h-11 px-4" autoFocus onPress={() => setIsAsking(false)}>
+        <Button ref={keepRef} variant="outline" className="h-11 px-4" onPress={() => ask(false)}>
           Keep
         </Button>
       </div>

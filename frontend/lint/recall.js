@@ -210,8 +210,8 @@ export const tableLabelRules = [{
   message: 'Give the table a name with aria-label, such as <Table aria-label="People">. A screen reader reads the name when the user moves to the table.',
 }]
 export const autoFocusRules = [{
-  selector: "JSXAttribute[name.name='autoFocus']:not(JSXElement[openingElement.name.name=/(Dialog|Drawer|Sheet|Popover)/] JSXAttribute)",
-  message: 'Do not move the focus when a page opens. The root layout moves the focus to the heading of the page, so a screen reader starts at the top. Use autoFocus only for a field in a dialog.',
+  selector: "JSXAttribute[name.name='autoFocus']:not(JSXElement[openingElement.name.name=/(Dialog|Drawer|Sheet|Popover)/] JSXAttribute):not([value.expression.type='Identifier'][value.expression.name='autoFocus'])",
+  message: 'Do not move the focus when a page opens. The root layout moves the focus to the heading of the page, so a screen reader starts at the top. Use autoFocus only for a field in a dialog. After an action takes away the focused element, move the focus to a named target in the handler (docs/frontend/code-style.md, "UI components", rule 7).',
 }]
 
 export default {

@@ -168,7 +168,7 @@ function ImportEntryEdit({ batchId, entry, initialTime, zone, onDone, onGone }: 
           label="Words"
           id={wordsId}
           errorId={wordsError ? wordsErrorId : undefined}
-          autoFocus
+          takesFocus
           onChange={(text) => setWords(text)}
         />
         {wordsError && (

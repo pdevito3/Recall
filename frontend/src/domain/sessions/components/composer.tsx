@@ -49,7 +49,7 @@ export function ComposerForm({ composer }: { composer: Composer }) {
         initialText={composer.words ?? ''}
         label="New entry"
         placeholder={composer.words === null ? '' : 'What is on your mind?'}
-        autoFocus={composer.autoFocus}
+        takesFocus={composer.takesFocus}
         isBounded={isRefused}
         onChange={composer.handleChange}
         onSubmit={composer.finish}

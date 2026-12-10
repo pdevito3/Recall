@@ -178,8 +178,12 @@
       "rules": { "recall/table-label": "off" }
     },
     {
-      "files": ["src/routes/**/*.tsx"],
+      "files": ["src/**/*.tsx"],
       "rules": { "recall/no-autofocus": "error" }
+    },
+    {
+      "files": ["src/components/ui/**", "src/**/*.test.tsx"],
+      "rules": { "recall/no-autofocus": "off" }
     },
     {
       "files": ["src/**/*.keys.ts"],

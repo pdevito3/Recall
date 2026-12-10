@@ -306,7 +306,7 @@ export function useComposer() {
     editorKey: editor.key,
     words: editor.words,
     // On a phone, a focus opens the keyboard over the mic card, and the mic is the first thing a person reaches for there.
-    autoFocus: (mayTakeFocusOnThisPage() && !isTouchFirst()) || editor.takesFocus,
+    takesFocus: (mayTakeFocusOnThisPage() && !isTouchFirst()) || editor.takesFocus,
     status: shownStatusOf(snapshot),
     conflict: saver && !isReading ? snapshot.conflict : null,
     composingSessionId: sessionId,
