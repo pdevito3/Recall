@@ -30,6 +30,59 @@ await testingServiceScope.StartGraph(out _)
 var result = await testingServiceScope.SendAsync(new GetUser.Query(user.Id));
 ```
 
+The builder starts anchored to the seed tenant. As a result, `AddUser` right after `StartGraph` creates a user in the tenant of the current user. Do not save seed rows through the entity graph. `TestFixture` saves the seed once.
+
+## Arrange data in a unit test
+
+Use `TestGraph.Start(out var seed)`. This generates a new in-memory seed. You do not need to call `BuildAsync`, because the entities are complete after each `AddX` call.
+
+```csharp
+TestGraph.Start(out var seed)
+    .AddUser(out var user, u => u.FirstName = "Ada");
+
+user.TenantId.ShouldBe(seed.Tenant.Id);
+```
+
+## The AddX methods
+
+| Call | Result |
+|---|---|
+| `.AddUser(out var user)` | One user with realistic fake values |
+| `.AddUser(out var user, u => u.Roles = ["Admin"])` | One user with the given value |
+| `.AddUsers(out var users, 3)` | Three users per tenant in the anchor |
+| `.AddUsers(out var users, u => u.Roles = ["Admin"], u => u.Roles = [])` | One user per customizer. A comma makes a new entity. |
+| `.AddUsers(out var users, admin + named)` | One user with both customizers. `+` stacks customizers on one entity. |
+| `.AddTenant(out var tenant).AddUser(out var user)` | A new tenant, then a user in that tenant |
+| `.Under(seed.Tenant)` | Re-anchors to an entity that the session owns. Adds nothing. |
+
+Rules for the anchor:
+
+- Each `AddX` call moves the anchor to its outputs.
+- A child `AddX` compiles only after its parent type. `AddUser` needs a `Tenant[]` anchor.
+- If you need two users in one tenant, use `AddUsers` with two customizers. Two `AddUser` calls in a row do not compile.
+- If you need to go back to the seed tenant after other steps, use `.Under(seed.Tenant)`.
+- A child gets its parent key from the anchor. Never set a parent key in a customizer.
+
+Rules for values:
+
+- An input property that is null after the customizer gets a fake value from a `Derive`.
+- An explicit value is kept, also an empty string. Use this to arrange invalid data for a validation test.
+- Every entity goes through the real domain factory. Invalid input throws the domain exception at the `AddX` call.
+
+## Errors
+
+| Error | Cause |
+|---|---|
+| `does not contain a definition for 'AddUser'` | The anchor is not `Tenant[]`. Use `AddUsers` or `.Under(...)`. |
+| `This graph session is faulted` | An earlier `AddX` call threw. Read the inner exception. |
+| `This graph has already started BuildAsync` or `BuildAsync may only be called once` | You called `AddX` or `BuildAsync` after `BuildAsync`. Use one session per scenario. |
+| `is not owned by this graph session` | You passed an entity from a different session to `Under`. |
+| `EntityGraph options are frozen` | You changed a `GraphOptions` after a session started with it. Configure the options before the first `Start`. |
+| `GRAPH001` | Two generated methods have the same signature. Rename one blueprint with `[Graft("Name")]`. |
+| `GRAPH002` | The plural name is the same as the singular name. Set `[Graft(Plural = "...")]`. |
+| `GRAPH003` | `[GraphGraft]` is on a type that is not a top-level, non-generic, static class. |
+| `GRAPH004` | A `[Graft]` name is not a valid C# identifier. |
+
 ## Add a new entity to the entity graph
 
 Do these steps after the entity, its creation model, and its EF configuration exist. The `backend-feature` skill makes those.
@@ -66,6 +119,10 @@ Do these steps after the entity, its creation model, and its EF configuration ex
 
    The creation model needs a `string? Id` property. Its domain factory keeps the generated ID, or sets the given ID with `if (forCreation.Id is not null) entity.SetId(forCreation.Id);`. If the entity has child rows that copy its ID, the factory must create the children after it sets its ID. Make the shape faker set `Id` to null.
 
-5. In `tests/Recall.UnitTests/EntityGraphs/`, add a test that the child gets the parent key from the anchor.
+5. Build the solution. The generator makes `AddOrder` and `AddOrders` from the field name. Do not write these methods by hand. A child method compiles only after its parent type, so `AddOrder` compiles only after a `Tenant[]` anchor.
 
-6. Run `dotnet build Recall.slnx`. Then run the unit tests and the integration tests.
+6. If the generated name is wrong, put `[Graft("Name", Plural = "Names")]` on the field. If a field must not get methods, put `[NoGraft]` on it.
+
+7. In `tests/Recall.UnitTests/EntityGraphs/`, add a test that the child gets the parent key from the anchor.
+
+8. Run `dotnet build Recall.slnx`. Then run the unit tests and the integration tests.

@@ -32,4 +32,5 @@ Preconditions:
 - The headless shell of Playwright answers `NotSupportedError` to `getUserMedia`. For this reason, a recipe with `needsMic` runs in the full Chromium build.
 - The mock mic of WebKit in Playwright plays a steady tone, not speech, so a Server engine finds no words in it. To prove Safari, play speech through a stub of `MediaDevices.prototype.getUserMedia`.
 - A page on `localhost` is a secure context, so the mic works on plain HTTP there. To see `The mic needs HTTPS`, open the stack on a host name other than `localhost` over HTTP.
+- A write to the API without the header `X-Recall-User` gets 409 `page-user-mismatch`. The SPA sends it. A recipe that writes with `fetch` must send it too.
 - While the card records, it has two `role=status` elements: the status of the card and the one that says each `New paragraph` tap. `card.getByRole('status')` then fails in strict mode, so find the status of the card with `card.locator('[data-slot="mic-status"]')`.

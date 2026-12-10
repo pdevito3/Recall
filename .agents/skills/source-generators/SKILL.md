@@ -11,6 +11,7 @@ description: Picks a source generator before reflection. Use when you are about 
 2. Find the job in the table "The generators of the template" of `docs/backend/source-generators.md`. If a generator does the job, use it, and stop here.
    - **Test data.** Use the `test-entity-graph` skill.
 3. If the code is a startup scan, an OpenAPI transformer, a per-type cache, or a test, reflection is allowed. On a request path, cache the result for each type.
+   - If the build gives RS0030, suppress it on the method. Start the justification with the kind, for example `Justification = "Startup scan. ..."`. Add the file to the list of `BannedApiSuppressionTests`.
    - If the API is not banned, put a comment above the call that names the kind.
 4. If neither step fits, stop. Name the case in the pull request.
 

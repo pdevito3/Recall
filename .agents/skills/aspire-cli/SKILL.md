@@ -5,6 +5,8 @@ description: Starts, stops, and drives the full stack with the Aspire CLI. Use t
 
 # Aspire CLI
 
+Run the pinned CLI as `dotnet aspire`. If the command is not found, run `dotnet tool restore`.
+
 ## Isolation
 
 An isolated run (`--isolated`) gives the stack its own copy of everything that can conflict:
@@ -24,7 +26,7 @@ For a Playwright run against an isolated stack, set `BASE_URL` to the `webfronte
 
 ## Start
 
-1. Select the run mode. In the main checkout, use `--isolated` when another stack runs at the same time.
+1. Select the run mode. In a git worktree, always use `--isolated`. In the main checkout, use `--isolated` when another stack runs at the same time.
 2. Start the stack in the background from the checkout root:
 
    ```bash
@@ -51,6 +53,24 @@ The step is done when `dotnet aspire describe` shows each resource as running an
 Each command (except `ps`) selects the AppHost under the current directory. The worktrees are in `.claude/worktrees/`, under the main checkout. Thus, from the main checkout, a worktree stack is also under the current directory. With two candidates, a non-interactive command stops with an error.
 
 Always add `--apphost Recall.AppHost` and run the command from the root of your checkout. The path then names exactly one stack.
+
+## Commands
+
+All rows need `--apphost Recall.AppHost` (see [Select the AppHost](#select-the-apphost)).
+
+| You need | Command |
+|---|---|
+| Running stacks and their dashboard URLs | `dotnet aspire ps` |
+| State, health, and URLs of each resource | `dotnet aspire describe` (add `--format Json` for a script) |
+| Wait for a resource | `dotnet aspire wait <resource> --status healthy` |
+| Console output (stdout) of a resource | `dotnet aspire logs <resource> -n 100` |
+| Search the console output | `dotnet aspire logs <resource> --search "<text>"` |
+| Commands of a resource | `dotnet aspire resource <resource> --help` |
+| Restart a resource | `dotnet aspire resource <resource> restart` |
+| Rebuild a .NET project and restart it | `dotnet aspire resource <resource> rebuild` |
+| Stop the stack | `dotnet aspire stop` |
+
+The resource names are `server`, `webfrontend`, and `tests` (the Labcoat test UI).
 
 ## Code changes
 

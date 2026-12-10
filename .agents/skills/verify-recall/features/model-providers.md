@@ -24,9 +24,11 @@ Preconditions:
 
 - `doctor.sh` exits with 0.
 - The database has no tenant, so `login()` makes an Admin.
+- Build the solution first. The recipe starts `tests/Recall.FakeModelProvider` from its build output, with a key that it makes at run time. No real provider and no real key are necessary.
 - The SPA has no page to write a Session in this map yet. The recipe adds a Session and its draft with `fetch` in the page.
 
 ## Gotchas
 
 - `POST /api/v1/sessions/{id}/cleanup` only queues the job. Wait for the status on the page, not for the response.
 - The fake has one behavior for all callers. A recipe that sets a behavior sets `Normal` again before its next step.
+- Do not put an API key in a file or in a capture. The recipe makes each key at run time. The form clears the key after a connect, so a capture holds no key.

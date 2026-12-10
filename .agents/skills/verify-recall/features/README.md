@@ -1,6 +1,6 @@
 # Recall verification map
 
-This directory is the maintained source for the proof of user-facing behavior in the Recall SPA. Read this index before you drive the app. Then use the matching feature file as the recipe.
+This directory is the maintained source for the proof of user-facing behavior in the Recall SPA. Read this index before you drive the app. Then read the matching feature file and its recipe.
 
 ## Driving conventions
 
@@ -20,7 +20,14 @@ This directory is the maintained source for the proof of user-facing behavior in
 
 ## Feature entry contract
 
-`VerifyFeatureMapTests` checks the shape of each feature file and of this index, and names each fault.
+Each feature file starts with an H1 title and one paragraph about the user-visible behavior. It then has exactly four H2 sections in this order:
+
+1. `Sub-features` gives short IDs, one line for each behavior.
+2. `How to get to it (user POV)` gives each user entry point.
+3. `Driving it with browse.mjs` starts with `Preconditions:`, the state that the recipe needs. The recipe in `recipes/` gives each user action, the Playwright call, and the observable result.
+4. `Gotchas` gives the traps that can waste or invalidate a verification run.
+
+`VerifyFeatureMapTests` checks this shape and names each fault.
 
 Keep implementation details out of the map. Name only user paths, stable handles, required state, commands, and observable proof.
 

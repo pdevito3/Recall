@@ -21,15 +21,35 @@ Put a test in the lowest suite that can prove the behavior. A lower suite is fas
 
 Run all frontend commands in `frontend/`.
 
+Where the tests go:
+
+- A frontend unit test is `*.test.ts` beside the code, or in `frontend/e2e/` for a rule of the stack runner.
+- A component test is `*.test.tsx` beside the component.
+- A functional test is in `frontend/tests/features/`.
+- A stack test is in `frontend/e2e/`.
+- A .NET test is in `tests/`. See `docs/backend.md`, section "Tests". For test data, use the `test-entity-graph` skill. For a race test, see `docs/backend.md#race-tests`.
+
 ## Access of a Server endpoint
 
-`EndpointAccessSweepTests` calls each HTTP endpoint and MCP tool as callers with no permission and as callers of another tenant. Thus do not write the 403 test or the cross-tenant test of a route value `{id}` for each new endpoint. If the sweep fails, read its message and `EndpointAccessSweepTests`.
+`EndpointAccessSweepTests` calls each HTTP endpoint and MCP tool as callers with no permission and as callers of another tenant. Thus do not write the 403 test or the cross-tenant test of a route value `{id}` for each new endpoint. If the sweep fails, read its message and `EndpointAccessSweepTests`. If the handler has no permission check, add the check (see "Permission checks" in `docs/backend/features-and-cqrs.md`). If each member can use the endpoint with no permission, add it to `OpenToEachMember` in the sweep with the reason.
 
 The sweep does not check a reference to a record in a request body, a query value, or another tool argument, for example `tenantId`. For such a reference, write a cross-tenant test in the tests of the feature.
 
 The sweep checks the permission of each endpoint, not of each DTO field. For a field with data of another permission, write the test of rule 12 of DTOs in `docs/backend/dtos-and-mappings.md`.
 
 ## When to run each Playwright suite
+
+`pnpm test:e2e` (functional):
+
+- Run it after each change in `frontend/src`. It needs no stack. The full suite takes about 15 minutes on a dev machine, so run the spec files of the change first, for example `pnpm test:e2e tests/features/journal`.
+- To run one of the four CI shards locally, add `--shard=1/4`.
+- It mocks the Server. Thus it cannot find a fault in the Server or the IdP.
+
+`pnpm test:e2e:stack` (stack):
+
+- Run it after a change to the login of the Server, the AppHost, an auth provider, the token check of the Server, `frontend/vite.config.ts`, or the login code of the SPA.
+- It needs a running stack. Start the stack and wait for `server` and `webfrontend` first. Use the `aspire-cli` skill.
+- It tests the provider of the running stack only. For the full procedure and the variables, read the "E2E tests" section of `docs/authentication.md`.
 
 Examples:
 
@@ -66,8 +86,23 @@ Obey these rules:
 
 ## Write a component or unit test
 
+- Render a component with `render` from `vitest-browser-react`. To hold a request, use `commands.holdRequests` from `vitest/browser`.
+- A test that needs today sets the time with `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime`, as `calendar.test.tsx` does. Make the time from local parts, for example `new Date(2026, 7, 15, 12)`, so that its date is the same in each time zone of the machine.
 - See `docs/frontend.md`, section "Commands".
 
 ## Finish
 
+Run these commands in `frontend/`. All must pass:
+
+```bash
+pnpm build
+pnpm lint
+pnpm test
+pnpm test:e2e
+```
+
+If you changed the AppHost or the login code, also run `pnpm test:e2e:stack` against a running stack.
+
 If the change adds a command that checks a rule over other rows, add a race test.
+
+If a test proves a rule of a spec in `docs/specs/`, name the rule ID on the test: `[Property("Rule", "R-1")]` on a .NET test, or the tag `@R-1` on a frontend test. When a slice builds a rule, remove `(later)` from its row. See `docs/specs/TEMPLATE.md`, section "Rules".

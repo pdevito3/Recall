@@ -27,6 +27,7 @@ description: Regenerates and checks the Kubb API contract of the SPA. Use when y
 The rules are in `docs/frontend/server-state.md` and `docs/frontend.md`.
 
 - Pick `throwOnError` by the error mode that `docs/frontend.md#api-client` gives.
+- If `stringWithMaxLengthOf`, `maxLengthOf`, `minimumOf`, or `maximumOf` throws because the contract has no limit, add `[SchemaMaxLength]`, `[SchemaMinimum]`, or `[SchemaMaximum]` to the request DTO on the Server and regenerate. See `docs/frontend.md#forms`.
 
 ## Review the result
 

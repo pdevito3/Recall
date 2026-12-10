@@ -5,6 +5,8 @@ description: Runs C# inside the live development server with CSharpRepl. Use to 
 
 # CSharpRepl
 
+[docs/csharp-repl.md](../../../docs/csharp-repl.md) tells how the hook is wired and guarded. Its Troubleshooting section gives the fix for each error of a connect.
+
 ## Steps
 
 1. Start the app (see the `aspire-cli` skill). If `dotnet csharprepl` is not found, run `dotnet tool restore`.
@@ -58,6 +60,8 @@ Rules for submissions:
 - Usings, variables, and helpers stay in the server process across connections, until the process restarts. Add a `using` for each feature namespace that you use, for example `using Recall.Server.Domain.Tenants.Features;`.
 
 ## Tenants and users
+
+`Get<T>()` resolves from the root provider, so it works only for a singleton. For a scoped service, such as `AppDbContext` or `IMediator`, use `Send`, `SendAs`, or `InScope`. Do not use `Get<IServiceScopeFactory>().CreateScope()` directly. That scope gets `TenantScope.NoTenant`, so it sees no rows and gives no error. To see the data as one tenant, use `SendAs` with the `Identifier` of a user in that tenant. The user needs the permission that the request checks, for example `read_users` for `GetUserList`.
 
 ```bash
 NO_COLOR=1 dotnet csharprepl connect <pid> --streamPipedInput <<'EOF'
