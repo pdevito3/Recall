@@ -159,12 +159,6 @@
       "rules": { "react/set-state-in-effect": "error", "server-state/no-fetch-in-effect": "error" }
     },
     {
-      // Each of these effects moves the focus or writes the storage of the tab, which is outside React, and then clears
-      // the marker that started it. The work must run after the commit, when the row is gone from the DOM.
-      "files": ["src/domain/life-details/components/life-detail-proposals.tsx", "src/domain/corrections/components/corrections-list.tsx", "src/domain/sessions/components/use-composer.ts"],
-      "rules": { "react/set-state-in-effect": "off" }
-    },
-    {
       "files": ["src/**/*.ts", "src/**/*.tsx"],
       "rules": { "recall/variant-imports": "error" }
     },

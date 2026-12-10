@@ -263,14 +263,22 @@ export function useComposer() {
     [owner, beginEntry, isReading],
   )
 
-  const needsThePersonAfterDone = saver === null && finished !== null && (snapshot.status.kind === 'refused' || snapshot.conflict !== null)
+  // A finished saver that the Server refuses, or that meets a conflict, comes back to the person.
   useEffect(() => {
-    if (!needsThePersonAfterDone) return
-    writePointer(finished.pointer && { ...finished.pointer, sessionId: finished.saver.getSnapshot().sessionId })
-    setSaver(finished.saver)
-    setFinished(null)
-    openEditorWith(finished.saver.newestWords() ?? finished.words)
-  }, [needsThePersonAfterDone, finished, setSaver, openEditorWith])
+    if (saver !== null || finished === null) return
+    let isTakenBack = false
+    const takeBackIfRefused = () => {
+      const { status, conflict, sessionId } = finished.saver.getSnapshot()
+      if (isTakenBack || (status.kind !== 'refused' && conflict === null)) return
+      isTakenBack = true
+      writePointer(finished.pointer && { ...finished.pointer, sessionId })
+      setSaver(finished.saver)
+      setFinished(null)
+      openEditorWith(finished.saver.newestWords() ?? finished.words)
+    }
+    takeBackIfRefused()
+    return finished.saver.subscribe(takeBackIfRefused)
+  }, [saver, finished, setSaver, openEditorWith])
 
   const canFinish = saver !== null && !isReading && editing === 'here' && snapshot.status.kind !== 'refused' && snapshot.conflict === null
   const finish = useCallback(() => {

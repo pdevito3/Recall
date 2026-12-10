@@ -61,13 +61,14 @@ export function LifeDetailProposals({ headingRef }: { headingRef: RefObject<HTML
   // An accept or a reject takes away the row, its buttons, and an open dialog. The dialog keeps the focus while it is
   // open, so the heading takes the focus only after the row is gone, and only when the focus has no other place.
   const [settledId, setSettledId] = useState<string | null>(null)
+  const focusedAfter = useRef<string | null>(null)
   const isSettledRowGone = settledId !== null && !overview.data?.proposals.some((proposal) => proposal.id === settledId)
   useEffect(() => {
-    if (!isSettledRowGone) return
+    if (!isSettledRowGone || focusedAfter.current === settledId) return
+    focusedAfter.current = settledId
     const focused = document.activeElement
     if (!focused || focused === document.body || !focused.isConnected) headingRef.current?.focus()
-    setSettledId(null)
-  }, [isSettledRowGone, headingRef])
+  }, [isSettledRowGone, settledId, headingRef])
 
   const proposals = overview.data?.proposals ?? []
   if (proposals.length === 0) return null
