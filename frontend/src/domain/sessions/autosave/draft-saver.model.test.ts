@@ -74,6 +74,13 @@ function wordsThatVanished(tabs: Tab[], storage: Storage, trace: Trace) {
 
 const chunksPushedOut = () => world.rows.flatMap((row) => row.chunks.filter((chunk) => !row.text.includes(chunk)).map((chunk) => `${chunk} in ${row.id}`))
 
+/** A roll of 0 to 99: 3 in 100 queries of the lock manager fail, and 3 in 100 get no answer. */
+function queryFaultOf(roll: number): 'none' | 'rejects' | 'hangs' {
+  if (roll < 3) return 'rejects'
+  if (roll < 6) return 'hangs'
+  return 'none'
+}
+
 class ModelRun {
   private readonly random: Random
   private readonly tabs: Tab[] = []
@@ -97,8 +104,7 @@ class ModelRun {
     // A third stream from the seed, so that the faults of the lock manager do not change the steps of a seed.
     const faults = randomFrom(seed ^ 0x5bd1e995)
     if (hasQueryFaults) locks.queryFault = () => {
-      const roll = faults.below(100)
-      const fault = roll < 3 ? 'rejects' : roll < 6 ? 'hangs' : 'none'
+      const fault = queryFaultOf(faults.below(100))
       if (fault !== 'none') this.note(`the lock manager ${fault === 'rejects' ? 'fails' : 'never answers'} a query`)
       return fault
     }
