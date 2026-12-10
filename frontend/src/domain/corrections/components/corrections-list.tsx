@@ -61,7 +61,11 @@ function CorrectionRows({ search, headingRef }: { search: string; headingRef: Re
   const isMadeKnownRowGone =
     madeKnownId !== null && !directory.data?.some((correction) => correction.id === madeKnownId && !isKnownWord(correction))
   useEffect(() => {
-    if (!isMadeKnownRowGone || focusedAfter.current === madeKnownId) return
+    if (!isMadeKnownRowGone) {
+      focusedAfter.current = null
+      return
+    }
+    if (focusedAfter.current === madeKnownId) return
     focusedAfter.current = madeKnownId
     const focused = document.activeElement
     if (!focused || focused === document.body || !focused.isConnected) headingRef.current?.focus()

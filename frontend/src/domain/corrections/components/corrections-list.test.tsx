@@ -51,7 +51,7 @@ async function renderPageAt(path: string, answers: Answer[] = []) {
       <Toaster />
     </QueryClientProvider>,
   )
-  return { screen, router }
+  return { screen, router, client }
 }
 
 test('reads the search from the URL and finds a mishearing', async () => {
@@ -391,6 +391,40 @@ test('two submits in one task send one POST', async () => {
   await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
   const sent = await commands.takeSentRequests()
   expect(sent.filter((request) => request.method === 'POST')).toHaveLength(1)
+})
+
+test('a term that comes back misheard and is made known again puts the focus on the heading again', async () => {
+  // Arrange
+  const known: CorrectionDto = { ...grdb, mishearings: [], version: 2 }
+  const misheardAgain: CorrectionDto = { ...grdb, version: 3 }
+  const knownAgain: CorrectionDto = { ...grdb, mishearings: [], version: 4 }
+  const heading = (screen: Awaited<ReturnType<typeof renderPageAt>>['screen']) => screen.getByRole('heading', { level: 1, name: 'Corrections' })
+  const { screen, client } = await renderPageAt('/corrections')
+  await userEvent.click(screen.getByRole('button', { name: 'Edit GRDB' }))
+  await userEvent.clear(screen.getByRole('dialog').getByRole('textbox', { name: 'Mishearings' }))
+  await commands.answerRequests([
+    ...signedInMember,
+    { ...listAnswer, body: [cafe, known, radancy] },
+    { method: 'PUT', path: '/api/v1/corrections/cor_1', body: known },
+  ])
+  await userEvent.click(screen.getByRole('dialog').getByRole('button', { name: 'Save correction' }))
+  await expect.element(heading(screen)).toHaveFocus()
+  await commands.answerRequests([...signedInMember, { ...listAnswer, body: [cafe, misheardAgain, radancy] }])
+  await client.invalidateQueries()
+  await userEvent.click(screen.getByRole('button', { name: 'Edit GRDB' }))
+  await userEvent.clear(screen.getByRole('dialog').getByRole('textbox', { name: 'Mishearings' }))
+  await commands.answerRequests([
+    ...signedInMember,
+    { ...listAnswer, body: [cafe, knownAgain, radancy] },
+    { method: 'PUT', path: '/api/v1/corrections/cor_1', body: knownAgain },
+  ])
+
+  // Act
+  await userEvent.click(screen.getByRole('dialog').getByRole('button', { name: 'Save correction' }))
+
+  // Assert
+  await expect.element(screen.getByRole('button', { name: 'Edit GRDB' })).not.toBeInTheDocument()
+  await expect.element(heading(screen)).toHaveFocus()
 })
 
 test('a delete of a correction that another device deleted puts the focus on the heading', async () => {
