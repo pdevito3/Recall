@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 import { capturesOf, subscribeToAudioStore, type StoredCapture } from '@/domain/capture/audio-store'
 import { progressOf, unsentAudioOf } from '@/domain/capture/upload-plan'
-import { endOnServer, forgetCaptures, sendStoredAudioBeforeSignOut } from '@/domain/capture/upload-queue'
+import { endOnServer, forgetCaptures, sendStoredAudioBeforeSignOut } from '@/domain/capture/apis/upload-queue'
 import { stopRecordingOfThisTab } from '@/domain/capture/use-capture'
 import { writePointer } from '@/domain/sessions/autosave/composer-pointer'
 import { stopDraftSavers } from '@/domain/sessions/autosave/draft-saver'

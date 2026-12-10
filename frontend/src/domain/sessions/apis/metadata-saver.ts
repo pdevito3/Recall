@@ -3,13 +3,13 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { SessionDto } from '@/api/generated/models/types/session-dto'
 import { setSessionMetadata } from '@/api/generated/sessions/clients/set-session-metadata'
 
-import { sessionQueryOptions } from '../apis/get-session'
-import { SessionKeys } from '../apis/session.keys'
-import { patchTimelineRow } from '../apis/timeline-cache'
+import { sessionQueryOptions } from './get-session'
+import { SessionKeys } from './session.keys'
+import { patchTimelineRow } from './timeline-cache'
 import { tagValuesOf, type SessionTagValues } from '../tags'
-import { RowSaver } from './row-saver'
-import { isARowThatIsGone } from './serial-saver'
-import { forgetTagSaver, noteTagSaver } from './tag-savers'
+import { RowSaver } from '../autosave/row-saver'
+import { isARowThatIsGone } from '../autosave/serial-saver'
+import { forgetTagSaver, noteTagSaver } from '../autosave/tag-savers'
 
 const savers = new Map<string, RowSaver<SessionTagValues, SessionDto>>()
 

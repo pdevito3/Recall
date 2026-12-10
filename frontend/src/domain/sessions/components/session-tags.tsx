@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { usePeopleDirectory } from '@/domain/people/apis/people'
 import { useJournalZone } from '@/domain/settings/apis/user-setting'
 
-import { metadataSaverFor } from '../autosave/metadata-saver'
+import { metadataSaverFor } from '../apis/metadata-saver'
 import { activityNone, knownActivities, knownMoods, tagValuesOf, withTopicAdded, type SessionTagValues } from '../tags'
 import { SaveStatusLine } from './save-status'
 import { StaleChangePrompts } from './stale-change-prompts'

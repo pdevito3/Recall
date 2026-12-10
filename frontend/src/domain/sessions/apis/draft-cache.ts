@@ -5,10 +5,10 @@ import type { SessionDto } from '@/api/generated/models/types/session-dto'
 import { getSession } from '@/api/generated/sessions/clients/get-session'
 import { retryUnlessRefused } from '@/lib/problem-details'
 
-import { SessionKeys, type DraftChannel } from '../apis/session.keys'
-import { patchTimelineRow } from '../apis/timeline-cache'
+import { SessionKeys, type DraftChannel } from './session.keys'
+import { patchTimelineRow } from './timeline-cache'
 import { mentionedPersonIds, plainPreviewOf } from '../editor/content'
-import { isARowThatIsGone, isFinalRefusal } from './serial-saver'
+import { isARowThatIsGone, isFinalRefusal } from '../autosave/serial-saver'
 
 /** A refused read is no refusal of the words, so the save goes again. A read of an entry that is gone moves the words. */
 export const asReadFailure = (error: unknown): never => {

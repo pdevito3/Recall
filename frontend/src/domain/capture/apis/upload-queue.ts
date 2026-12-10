@@ -14,9 +14,9 @@ import { refreshTimelineHead } from '@/domain/sessions/apis/timeline-cache'
 import { newUuid } from '@/lib/new-uuid'
 import { isProblemDetailsError, validationErrorsOf } from '@/lib/problem-details'
 
-import { CaptureKeys } from './apis/capture.keys'
-import { capturesOf, confirmSlice, endCapture, readSlice, removeCapture, subscribeToAudioStore, updateCapture, type StoredCapture } from './audio-store'
-import { isRecordingLive } from './mic-recorder'
+import { CaptureKeys } from './capture.keys'
+import { capturesOf, confirmSlice, endCapture, readSlice, removeCapture, subscribeToAudioStore, updateCapture, type StoredCapture } from '../audio-store'
+import { isRecordingLive } from '../mic-recorder'
 import {
   finishedCapturesToForget,
   isNothingLeftToTry,
@@ -28,7 +28,7 @@ import {
   unsentAudioOf,
   verdictOf,
   type UploadStep,
-} from './upload-plan'
+} from '../upload-plan'
 
 /** A call that hangs holds the queue, so each one ends after this long and goes again. */
 const callLimitMs = 60_000

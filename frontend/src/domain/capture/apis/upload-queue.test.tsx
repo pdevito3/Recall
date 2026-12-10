@@ -12,7 +12,7 @@ import '@/lib/api-client'
 import { newUuid } from '@/lib/new-uuid'
 import type { Answer } from '@/test/answer'
 
-import { addCapture, capturesOf, endCapture, readSlice, storeSlice, subscribeToAudioStore, type StoredCapture } from './audio-store'
+import { addCapture, capturesOf, endCapture, readSlice, storeSlice, subscribeToAudioStore, type StoredCapture } from '../audio-store'
 import { endOnServer, sendStoredAudioOf, tryAgainToSend } from './upload-queue'
 
 // The queue runs against the real IndexedDB of the test browser. Each test has its own owner, so the captures of one test

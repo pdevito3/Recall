@@ -9,7 +9,7 @@ import { isNotFound, useRecording, useRetryRecording } from './apis/get-recordin
 import { CaptureGoneError, capturesOf, removeCapture, subscribeToAudioStore, type StoredCapture } from './audio-store'
 import { captureViewOf, followedCapture, micReducer, waitingBesides, type MicEvent, type MicState } from './capture-view'
 import { MicStartError, recordingFormat, startRecording, type ActiveRecording } from './mic-recorder'
-import { discardStoredAudio, tryAgainToSend } from './upload-queue'
+import { discardStoredAudio, tryAgainToSend } from './apis/upload-queue'
 
 // The mic of this tab outlives the card, so a recording goes on when the person opens another page and shows again on return.
 let mic: MicState = { kind: 'idle' }
