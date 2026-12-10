@@ -88,7 +88,7 @@ public class StaleVersionCatchTests
                 continue;
 
             yield return callee;
-            if (!callee.IsAbstract)
+            if (!callee.IsVirtual)
                 continue;
             foreach (var implementation in types.Where(type => Extends(type, callee.DeclaringType)).SelectMany(type => type.Methods))
                 if (implementation.Name == callee.Name && implementation.Parameters.Count == callee.Parameters.Count
