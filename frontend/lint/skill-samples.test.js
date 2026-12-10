@@ -35,6 +35,10 @@ describe('the samples of the skills', () => {
     expect(samplesOf(skill).map(({ line, extension }) => [line, extension])).toEqual([[4, 'tsx'], [15, 'ts']])
   })
 
+  it('takes a block with no closing fence to the end of the file', () => {
+    expect(samplesOf('a\n```ts\nconst a = 1\n')).toEqual([{ line: 3, extension: 'ts', code: 'const a = 1\n' }])
+  })
+
   it('reports each problem at its line in the Markdown', () => {
     const file = join(folder, 'SKILL.md')
     writeFileSync(file, skill)

@@ -25,7 +25,8 @@ export function samplesOf(text) {
     const open = fence.exec(lines[at])
     if (!open)
       continue
-    const end = lines.findIndex((line, index) => index > at && /^\s*```\s*$/.test(line))
+    const close = lines.findIndex((line, index) => index > at && /^\s*```\s*$/.test(line))
+    const end = close === -1 ? lines.length : close
     const isSkipped = at > 0 && lines[at - 1].trim() === '<!-- oxlint-skip -->'
     if (!isSkipped)
       samples.push({ line: at + 2, extension: open[1] === 'tsx' ? 'tsx' : 'ts', code: lines.slice(at + 1, end).join('\n') })
