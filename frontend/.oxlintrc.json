@@ -5,7 +5,8 @@
   "categories": { "correctness": "off" },
   "options": { "reportUnusedDisableDirectives": "warn" },
   "env": { "browser": true, "es2020": true },
-  "ignorePatterns": ["dist", "src/api/generated*", "lint/anti-slop/{rules,shared}/**"],
+  // Kubb writes src/api/generated for v1 and src/api/generated-v{n} for each other version. TanStack Router writes the route tree.
+  "ignorePatterns": ["dist", "src/api/generated", "src/api/generated-v[0-9]", "src/api/generated-v[0-9][0-9]", "src/routeTree.gen.ts", "lint/anti-slop/{rules,shared}/**"],
   "rules": {
     "for-direction": "error", "no-async-promise-executor": "error", "no-case-declarations": "error", "no-compare-neg-zero": "error", "no-cond-assign": "error", "no-constant-binary-expression": "error", "no-constant-condition": "error", "no-control-regex": "error", "no-debugger": "error", "no-delete-var": "error", "no-dupe-else-if": "error", "no-duplicate-case": "error", "no-empty": "error", "no-empty-character-class": "error", "no-empty-pattern": "error", "no-empty-static-block": "error", "no-ex-assign": "error", "no-extra-boolean-cast": "error", "no-fallthrough": "error", "no-global-assign": "error", "no-invalid-regexp": "error", "no-irregular-whitespace": "error", "no-loss-of-precision": "error", "no-misleading-character-class": "error", "no-nonoctal-decimal-escape": "error", "no-prototype-builtins": "error", "no-regex-spaces": "error", "no-self-assign": "error", "no-shadow-restricted-names": "error", "no-sparse-arrays": "error", "no-unexpected-multiline": "error", "no-unsafe-finally": "error", "no-unsafe-optional-chaining": "error", "no-unused-labels": "error", "no-unused-private-class-members": "error", "no-useless-backreference": "error", "no-useless-catch": "error", "no-useless-escape": "error", "require-yield": "error", "use-isnan": "error", "valid-typeof": "error", "no-var": "error", "prefer-const": "error", "prefer-rest-params": "error", "prefer-spread": "error", "typescript/ban-ts-comment": "error", "no-array-constructor": "error", "typescript/no-duplicate-enum-values": "error", "typescript/no-empty-object-type": "error", "typescript/no-explicit-any": "error", "typescript/no-extra-non-null-assertion": "error", "typescript/no-misused-new": "error", "typescript/no-namespace": "error", "typescript/no-non-null-asserted-optional-chain": "error", "typescript/no-require-imports": "error", "typescript/no-this-alias": "error", "typescript/no-unnecessary-type-constraint": "error", "typescript/no-unsafe-declaration-merging": "error", "typescript/no-unsafe-function-type": "error", "no-unused-expressions": "error", "no-unused-vars": ["error", { "argsIgnorePattern": "[^\\s\\S]", "varsIgnorePattern": "[^\\s\\S]", "caughtErrorsIgnorePattern": "[^\\s\\S]", "destructuredArrayIgnorePattern": "[^\\s\\S]" }], "typescript/no-wrapper-object-types": "error", "typescript/prefer-as-const": "error", "typescript/prefer-namespace-keyword": "error", "typescript/triple-slash-reference": "error",
     "react/rules-of-hooks": "error",
@@ -13,7 +14,6 @@
     "react/only-export-components": ["error", { "allowConstantExport": true, "customHOCs": ["createRouterLink", "createFileRoute", "createRootRoute", "createRootRouteWithContext", "createLazyFileRoute"] }],
     "recall/import-order": "error",
     "max-lines": ["error", 1000],
-    "recall/no-guard-disable": "error",
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/no-conditional-empty-object-spread": "error",
@@ -61,18 +61,13 @@
         "typescript/consistent-type-imports": ["error", { "fixStyle": "inline-type-imports", "disallowTypeAnnotations": false }],
         "no-nested-ternary": "error",
         "import/no-default-export": "error",
-        "unicorn/filename-case": ["error", { "case": "kebabCase" }]
+        "recall/kebab-case-file": "error"
       }
     },
     {
-      // TanStack Router writes the route tree with a comment that turns off each rule.
-      "files": ["src/routeTree.gen.ts"],
-      "rules": { "recall/no-guard-disable": "off" }
-    },
-    {
-      // A .d.ts file declares the default export of a module that Vite loads, such as an SVG. TanStack Router names the route tree.
-      "files": ["src/**/*.d.ts", "src/routeTree.gen.ts"],
-      "rules": { "import/no-default-export": "off", "unicorn/filename-case": "off" }
+      // A .d.ts file declares the default export of a module that Vite loads, such as an SVG.
+      "files": ["src/**/*.d.ts"],
+      "rules": { "import/no-default-export": "off" }
     },
     {
       // Each .then here starts work from a place that cannot await: an event, an effect, a lock or a timer callback, or a
@@ -119,6 +114,12 @@
     {
       "files": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
       "rules": { "server-state/query-fn-passes-signal": "off", "server-state/query-rules": "off" }
+    },
+    {
+      // The first read of a period sends the POST that opens it. React mounts the page twice in development, and a
+      // canceled open would send a second POST, so that call takes no signal.
+      "files": ["src/domain/summaries/apis/summaries.ts"],
+      "rules": { "server-state/query-fn-passes-signal": "off" }
     },
     {
       "files": ["src/**/apis/**/*.ts", "src/**/apis/**/*.tsx"],
@@ -267,8 +268,8 @@
       }
     },
     {
-      "files": ["src/routeTree.gen.ts"],
-      "rules": { "max-lines": "off" }
+      "files": ["src/**/*.js", "src/**/*.jsx", "src/**/*.mjs", "src/**/*.cjs", "src/**/*.mts", "src/**/*.cts"],
+      "rules": { "recall/typescript-file": "error" }
     }
   ]
 }

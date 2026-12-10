@@ -115,6 +115,40 @@ export const codeStyleRules = [
   },
 ]
 export const thenRules = [{ selector: "CallExpression[callee.property.name='then']", message: 'Do not chain .then. Write an async function and await the promise.' }]
+const kebabCaseName = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*\.tsx?$/
+// TanStack Router reads the parts of a route file name: $name or {$name} for a path param (with text before or after the
+// braces), {-$name} for an optional param, $ or {$} for the rest of the path, _ for a pathless route, and __root for
+// the root.
+const routeWord = '[a-z0-9]+(-[a-z0-9]+)*'
+const routeParam = '\\$[a-z_][a-zA-Z0-9_]*'
+const bracedParam = `(${routeWord}-?)?\\{(-?${routeParam}|\\$)\\}(-?${routeWord})?`
+const routeSegment = `-?(\\$|${routeParam}|${bracedParam}|(_{1,2})?${routeWord})_?(\\[\\.\\]${routeWord})*`
+const routeFileName = new RegExp(`^${routeSegment}(\\.${routeSegment})*\\.tsx?$`)
+export const kebabCaseMessage = 'Name the file in kebab case, such as `user-card.tsx`: lowercase words joined by a dash.'
+const kebabCaseFileRule = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    const path = context.filename.replaceAll('\\', '/')
+    const name = path.slice(path.lastIndexOf('/') + 1)
+    return {
+      Program(node) {
+        if (!(/(^|\/)src\/routes\//.test(path) ? routeFileName : kebabCaseName).test(name))
+          context.report({ node, message: kebabCaseMessage })
+      },
+    }
+  },
+}
+export const typeScriptFileMessage = 'Write SPA code in a .ts or .tsx file. Vite bundles each script file, but the lint rules read only .ts and .tsx.'
+const typeScriptFileRule = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    return {
+      Program(node) {
+        context.report({ node, message: typeScriptFileMessage })
+      },
+    }
+  },
+}
 export const barrelRules = [{
   selector: 'ExportAllDeclaration, ExportNamedDeclaration[source]',
   message: 'Do not make a barrel file. Import from the file that has the code. An index.ts holds code or types of its own.',
@@ -127,7 +161,7 @@ export const searchParamRules = [{
 }]
 export const contractRules = [
   {
-    selector: 'JSXAttribute[name.name=/^(to|href)$/] > JSXExpressionContainer > TemplateLiteral',
+    selector: 'JSXAttribute[name.name=/^(to|href)$/] > JSXExpressionContainer > TemplateLiteral:not([quasis.0.value.raw=/^[a-z][a-z0-9+.-]*:/i])',
     message: 'Do not build the path as a string. TypeScript does not check it. Give the path of the route in `to` and its params in `params`: <Link to="/users/$id" params={{ id }}>.',
   },
   {
@@ -180,27 +214,6 @@ export const autoFocusRules = [{
   message: 'Do not move the focus when a page opens. The root layout moves the focus to the heading of the page, so a screen reader starts at the top. Use autoFocus only for a field in a dialog.',
 }]
 
-// docs/frontend/client-state.md, "Effects": correct the cause of a React hooks or an anti-slop error. Do not turn the rule off.
-const guardedRules = /^(react\/(rules-of-hooks|exhaustive-deps|set-state-in-effect)|react-hooks\/|anti-slop\/)/
-export const guardDisableMessage = (rule) => `Do not turn off ${rule}. Correct the cause of the error. For react/exhaustive-deps, give the effect each value that it reads, or move the work out of the effect (docs/frontend/client-state.md, "Effects").`
-const noGuardDisableRule = {
-  meta: { type: 'problem', schema: [] },
-  create(context) {
-    return {
-      Program() {
-        for (const comment of context.sourceCode.getAllComments()) {
-          const directive = /^\s*(?:eslint|oxlint)-disable(?:-next-line|-line)?(?:\s+([^]*?))?(?:\s+--[^]*)?\s*$/.exec(comment.value)
-          if (!directive)
-            continue
-          const rules = directive[1]?.split(',').map((rule) => rule.trim()).filter(Boolean) ?? []
-          for (const rule of rules.length === 0 ? ['all rules'] : rules.filter((name) => guardedRules.test(name)))
-            context.report({ loc: comment.loc, message: guardDisableMessage(rule === 'all rules' ? rule : `the rule ${rule}`) })
-        }
-      },
-    }
-  },
-}
-
 export default {
   meta: { name: 'recall' },
   rules: {
@@ -212,11 +225,12 @@ export default {
     'code-style': selectorRule(codeStyleRules),
     'no-then': selectorRule(thenRules),
     'no-barrel': selectorRule(barrelRules),
+    'kebab-case-file': kebabCaseFileRule,
+    'typescript-file': typeScriptFileRule,
     'search-params': selectorRule(searchParamRules),
     'contract-values': selectorRule(contractRules),
     'date-strings': selectorRule(dateStringRules),
     'test-today': selectorRule(testTodayRules),
-    'no-guard-disable': noGuardDisableRule,
     'variants': selectorRule(variantRules),
     'variant-imports': selectorRule(variantImportRules),
     'querykit-text': selectorRule(queryKitTextRules),

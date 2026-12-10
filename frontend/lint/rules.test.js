@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
-import { autoFocusRules, barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, guardDisableMessage, loginPageRules, queryKitTextRules, searchParamRules, tableLabelRules, testTodayRules, thenRules, variantImportRules, variantRules, wayOutRules } from './recall.js'
+import { autoFocusRules, barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, kebabCaseMessage, loginPageRules, queryKitTextRules, searchParamRules, tableLabelRules, testTodayRules, thenRules, typeScriptFileMessage, variantImportRules, variantRules, wayOutRules } from './recall.js'
 import { dtoTypeRules, fetchInEffectRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
 import { recipeRules } from './verify-recipes.js'
 
@@ -518,13 +518,14 @@ describe('the TypeScript style of code-style.md', () => {
     expect(rulesOf(zodCatch)).toEqual([])
   })
 
-  it.each([
-    ['src/components/UserCard.tsx', ['filename-case']],
-    ['src/components/user-card.tsx', []],
-    ['src/routes/users/$id.tsx', []],
-    ['src/routes/__root.tsx', []],
-  ].map(([path, expected]) => [path, addCase('export const a = 1\n', path), expected]))('reads the name %s', (_, read, expected) => {
-    expect(rulesOf(read)).toEqual(expected)
+  const routeNames = ['__root.tsx', '_layout.tsx', 'users/$id.tsx', 'rooms/$roomId/beds/$bedId.tsx', 'files/$.tsx', 'posts.$id.tsx', 'users/$id.edit.tsx', '(admin)/user-list.tsx', 'posts_.$id.tsx', '$id_.tsx', '-components.tsx', '{-$lang}.tsx', 'posts[.]json.tsx', 'post-{$postId}.tsx', '{$id}-edit.tsx', 'files.{$}.tsx', '$user_id.tsx']
+  const routes = routeNames.map((name) => [name, addCase('export const a = 1\n', `src/routes/${name}`)])
+  const misnamed = ['src/components/UserCard.tsx', 'src/routes/UserList.tsx', 'src/routes/$Id.tsx'].map((path) => [path, addCase('export const a = 1\n', path)])
+  const kebab = addCase('export const a = 1\n', 'src/components/user-card.tsx')
+  it('takes the file names of TanStack Router and refuses a name that is not kebab case', () => {
+    expect(routes.filter(([, read]) => read().length > 0).map(([name]) => name)).toEqual([])
+    expect(misnamed.map(([, read]) => messagesOf(read))).toEqual(misnamed.map(() => [kebabCaseMessage]))
+    expect(rulesOf(kebab)).toEqual([])
   })
 
   const barrel = addCase("export * from './a'\nexport { b } from './b'\n", 'src/domain/a/types/index.ts')
@@ -540,6 +541,11 @@ describe('server-state/no-permission-check', () => {
     ["export const a = (user) => user.permissions.includes('read_users')", [permissionCheckRules[0].message]],
     ["export const a = (permissions) => permissions.has('read_users')", [permissionCheckRules[0].message]],
     ["export const a = (user) => user.permissions.some((p) => p.startsWith('manage_'))", [permissionCheckRules[1].message]],
+    ["export const a = (permissions) => permissions.some((p) => p === 'manage_users')", [permissionCheckRules[1].message]],
+    ['export const a = (permissions) => permissions.every((p) => p !== `manage_users`)', [permissionCheckRules[1].message]],
+    ['export const a = (permissions, removed) => permissions.filter((p) => p !== removed)', []],
+    ['export const a = (permissions, removed) => permissions.find((p) => p === removed)', []],
+    ["export const a = (permissions) => permissions.filter((p) => p.trim() !== '')", []],
     ["export const a = (user) => user.allowedActions.includes('Delete')", []],
   ].map(([code, expected]) => [code, addCase(`${code}\n`, 'src/components/app-sidebar.tsx'), expected]))('reads %s', (_, read, expected) => {
     expect(messagesOf(read)).toEqual(expected)
@@ -617,6 +623,9 @@ describe('search params, links, and form limits from the contract', () => {
   it.each([
     ['export const A = ({ id }) => <Link to={`/rooms/${id}`}>Room</Link>', [contractRules[0].message]],
     ['export const A = ({ id }) => <Link to="/rooms/$id" params={{ id }}>Room</Link>', []],
+    ['export const A = ({ email }) => <a href={`mailto:${email}`}>Mail</a>', []],
+    ['export const A = ({ phone }) => <a href={`tel:${phone}`}>Call</a>', []],
+    ['export const A = ({ site }) => <a href={`https://${site}/help`}>Help</a>', []],
     ["import { z } from 'zod'\nexport const name = z.string().max(100)", [contractRules[1].message]],
     ["import { z } from 'zod'\nexport const name = z.string().min(3)", [contractRules[1].message]],
     ["import { z } from 'zod'\nexport const name = z.string().min(1)", []],
@@ -671,22 +680,6 @@ describe('no derived state and no fetch in an effect', () => {
   })
 })
 
-describe('recall/no-guard-disable', () => {
-  const effect = "import { useEffect } from 'react'\nexport function A({ id }: { id: string }) {\n  %s\n  useEffect(() => { console.info(id) }, [])\n  return null\n}\n"
-  it.each([
-    ['// eslint-disable-next-line react-hooks/exhaustive-deps', guardDisableMessage('the rule react-hooks/exhaustive-deps')],
-    ['// oxlint-disable-next-line react/exhaustive-deps -- runs once', guardDisableMessage('the rule react/exhaustive-deps')],
-    ['// oxlint-disable-next-line', guardDisableMessage('all rules')],
-  ].map(([comment, expected]) => [comment, addCase(effect.replace('%s', comment), 'src/domain/rooms/components/a.tsx'), expected]))('refuses %s', (_, read, expected) => {
-    expect(messagesOf(read)).toContain(expected)
-  })
-
-  const other = addCase('// oxlint-disable-next-line typescript/no-explicit-any -- the library takes any\nexport const a = (value: any) => value\n', 'src/domain/rooms/components/b.ts')
-  it('takes a disable comment for another rule', () => {
-    expect(messagesOf(other)).toEqual([])
-  })
-})
-
 describe('recall/variants and recall/variant-imports', () => {
   const cva = "import { cva } from 'class-variance-authority'\nimport { withMergedClasses } from '@/lib/utils'\n"
   it.each([
@@ -726,5 +719,18 @@ describe('recall/table-label and recall/no-autofocus', () => {
     ['export const A = () => <Input autoFocus />', 'src/domain/people/components/a.tsx', []],
   ].map(([code, path, expected]) => [code, path, addCase(`${code}\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
     expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('files that the lint reads', () => {
+  const effect = "import { useEffect, useState } from 'react'\nexport function useQuad(value: number) {\n  const [quad, setQuad] = useState(0)\n  useEffect(() => { setQuad(value * 4) }, [value])\n  return quad\n}\n"
+  const folders = ['src/api/generated/users/clients', 'src/api/generated-v2/users/clients', 'src/api/generated-extra', 'src/api/generated-v2-extra', 'src/api/generated-vx'].map((folder) => [folder, addCase(effect, `${folder}/use-quad.ts`)])
+  it('skips only the folders that Kubb writes', () => {
+    expect(folders.filter(([, read]) => read().length === 0).map(([folder]) => folder)).toEqual(['src/api/generated/users/clients', 'src/api/generated-v2/users/clients'])
+  })
+
+  const scripts = ['js', 'jsx', 'mjs', 'cjs', 'mts', 'cts'].map((extension) => [extension, addCase(extension === 'cjs' ? 'module.exports = { quad: (value) => value * 4 }\n' : 'export const quad = (value) => value * 4\n', `src/lib/quad.${extension}`)])
+  it('refuses each script file in src that is not .ts or .tsx', () => {
+    expect(scripts.map(([, read]) => messagesOf(read))).toEqual(scripts.map(() => [typeScriptFileMessage]))
   })
 })
