@@ -336,7 +336,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       await shell.openAbout()
 
-      expect(await shell.backgroundColor(shell.at.canvas)).toBe(await shell.backgroundColor(shell.at.frame))
+      expect(await shell.at.canvasColor()).toBe(await shell.backgroundColor(shell.at.frame))
     })
   })
 
@@ -348,7 +348,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       await shell.openAbout()
 
-      expect(await shell.backgroundColor(shell.at.canvas)).toBe(await shell.backgroundColor(shell.at.content))
+      expect(await shell.at.canvasColor()).toBe(await shell.backgroundColor(shell.at.content))
     })
   })
 }

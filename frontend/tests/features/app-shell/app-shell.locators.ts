@@ -14,9 +14,7 @@ export const appShell = (page: Page) => ({
   // The Dismiss button of a React Aria overlay is for a screen reader only, and it has no size on the screen.
   mobileSidebarControls: page
     .locator('[data-slot="sidebar"][data-mobile="true"]')
-    .getByRole('button')
-    // oxlint-disable-next-line playwright/no-css-selector -- Playwright has no locator for each button but one, and the Dismiss button has no size
-    .and(page.locator(':not([aria-label="Dismiss"])'))
+    .getByRole('button', { name: /^(?!Dismiss$)/ })
     .or(page.locator('[data-slot="sidebar"][data-mobile="true"]').getByRole('link')),
   mobileSidebarAppName: page.locator('[data-slot="sidebar"][data-mobile="true"]').getByText('Recall', { exact: true }),
   journalNavigationLink: page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Journal' }),
@@ -27,8 +25,7 @@ export const appShell = (page: Page) => ({
   sidebarTrigger: page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }),
   sidebarToggles: page.getByRole('button', { name: 'Toggle Sidebar' }),
   sidebarRail: page.locator('[data-slot="sidebar-rail"]'),
-  // oxlint-disable-next-line playwright/no-css-selector -- the check compares the color of the body, the canvas of the page, and the body has no role
-  canvas: page.locator('body'),
+  canvasColor: () => page.evaluate(() => getComputedStyle(document.body).backgroundColor),
   frame: page.locator('[data-slot="sidebar-wrapper"]'),
   content: page.locator('[data-slot="sidebar-inset"]'),
   pageHeading: page.getByRole('main').getByRole('heading', { level: 1 }),

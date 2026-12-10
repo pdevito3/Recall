@@ -50,7 +50,7 @@ test.describe('a page of one person on a browser where another person signed in'
     await journal.typeWithoutWaiting(' and more')
 
     await unsent.reachTheSignInPageForAnotherPerson()
-    await expect(unsent.at.wholePage).not.toContainText('Private words')
+    await expect(unsent.at.anywhere('Private words')).toHaveCount(0)
     expect(await unsent.composerPointer()).toBeNull()
     const [key] = await unsent.keys()
     expect(key).toContain(`recall.unsent.${actorSubject}.`)
@@ -69,7 +69,7 @@ test.describe('a page of one person on a browser where another person signed in'
     await unsent.comeBackToTheTab()
 
     await unsent.reachTheSignInPageForAnotherPerson()
-    await expect(unsent.at.wholePage).not.toContainText('Private words')
+    await expect(unsent.at.anywhere('Private words')).toHaveCount(0)
   })
 })
 
@@ -221,7 +221,7 @@ test.describe('the outbox', () => {
     await unsent.letAnAnswerLand()
 
     expect(api.all('put', sessionsPaths.rawDraft(session.id))).toHaveLength(0)
-    await expect(unsent.at.wholePage).not.toContainText('Words of another person')
+    await expect(unsent.at.anywhere('Words of another person')).toHaveCount(0)
     expect(await unsent.stored(key)).toContain('Words of another person')
   })
 
@@ -920,7 +920,7 @@ test.describe('words that the browser has no room to keep', () => {
     await unsent.signInOfAnotherPersonInAnotherTab()
 
     await expect.poll(() => page.url()).toContain('/auth/login?anotherPerson=1&wordsLost=1')
-    await expect(unsent.at.wholePage).not.toContainText('Words with no room')
+    await expect(unsent.at.anywhere('Words with no room')).toHaveCount(0)
   })
 })
 

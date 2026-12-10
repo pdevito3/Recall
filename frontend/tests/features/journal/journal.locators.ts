@@ -105,8 +105,7 @@ export const entry = (page: Page) => ({
 })
 
 export const unsent = (page: Page) => ({
-  // oxlint-disable-next-line playwright/no-css-selector -- the words must show nowhere on the page, and only the body holds the whole page
-  wholePage: page.locator('body'),
+  anywhere: (text: string) => page.getByText(text),
   movedNotice: page.getByRole('status', { name: 'Your words moved' }),
   openNewEntry: page.getByRole('status', { name: 'Your words moved' }).getByRole('link', { name: 'Open the new entry' }),
   dismissMoved: page.getByRole('status', { name: 'Your words moved' }).getByRole('button', { name: 'Dismiss' }),

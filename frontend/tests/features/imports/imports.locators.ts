@@ -65,7 +65,6 @@ export const imports = (page: Page) => ({
     page.getByRole('region', { name: 'Import with an agent', exact: true }).getByText('Authorization: Bearer <your token>', { exact: true }).getByText(part, { exact: true })),
   commandValue: page.getByRole('group', { name: 'Claude Code command', exact: true }).getByRole('code'),
   commandText: (command: string) => page.getByRole('group', { name: 'Claude Code command', exact: true }).getByText(command, { exact: true }),
-  // oxlint-disable-next-line playwright/no-css-selector -- the row of the skill has no role, and the check measures the inset of its button in it
-  skillRow: page.getByRole('button', { name: 'Copy skill', exact: true }).locator('..'),
+  skillRow: page.locator('[data-slot="skill-row"]'),
   text: (text: string) => page.getByText(text, { exact: true }),
 })
