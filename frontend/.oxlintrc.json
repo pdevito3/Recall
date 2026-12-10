@@ -86,8 +86,7 @@
       "rules": { "server-state/no-permission-check": "error", "server-state/query-fn-passes-signal": "error", "server-state/query-rules": "error" }
     },
     {
-      // The user DTO of the membership has no flags yet, so these hooks are the one place that reads its permission list.
-      "files": ["src/domain/membership/apis/get-membership.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
       "rules": { "server-state/no-permission-check": "off" }
     },
     {

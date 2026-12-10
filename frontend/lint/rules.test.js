@@ -552,8 +552,8 @@ describe('server-state/no-permission-check', () => {
   })
 
   const membership = addCase("export const a = (user) => user.permissions.includes('read_users')\n", 'src/domain/membership/apis/get-membership.ts')
-  it('takes the membership hooks, the one place on the allow list', () => {
-    expect(messagesOf(membership)).toEqual([])
+  it('refuses a permission check in the membership hooks, which have no allow list', () => {
+    expect(messagesOf(membership)).toEqual([permissionCheckRules[0].message])
   })
 })
 

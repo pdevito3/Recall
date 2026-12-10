@@ -13433,6 +13433,9 @@
           "username",
           "roles",
           "permissions",
+          "canReadUsers",
+          "canManageUserAccess",
+          "canManageModelProviders",
           "addedPermissions",
           "removedPermissions",
           "allowedActions",
@@ -13507,6 +13510,18 @@
               "type": "string"
             },
             "description": "The permissions that the user holds: those of the roles, with the added ones, less the removed ones."
+          },
+          "canReadUsers": {
+            "type": "boolean",
+            "description": "True when the user can see the users of the tenant."
+          },
+          "canManageUserAccess": {
+            "type": "boolean",
+            "description": "True when the user can manage the login providers and the access of the users."
+          },
+          "canManageModelProviders": {
+            "type": "boolean",
+            "description": "True when the user can manage the model providers."
           },
           "addedPermissions": {
             "type": "array",

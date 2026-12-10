@@ -99,6 +99,21 @@ export type UserDto = {
     */
     permissions: UserDtoPermissionsEnumKey[];
     /**
+     * @description True when the user can see the users of the tenant.
+     * @type boolean
+    */
+    canReadUsers: boolean;
+    /**
+     * @description True when the user can manage the login providers and the access of the users.
+     * @type boolean
+    */
+    canManageUserAccess: boolean;
+    /**
+     * @description True when the user can manage the model providers.
+     * @type boolean
+    */
+    canManageModelProviders: boolean;
+    /**
      * @description The permissions that this user holds and no role of the user gives.
      * @type array
     */

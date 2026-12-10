@@ -18,6 +18,12 @@ public sealed record UserDto
     /// <summary>The permissions that the user holds: those of the roles, with the added ones, less the removed ones.</summary>
     [NamesOf<Permission>]
     public IReadOnlyList<string> Permissions { get; init; } = [];
+    /// <summary>True when the user can see the users of the tenant.</summary>
+    public bool CanReadUsers { get; init; }
+    /// <summary>True when the user can manage the login providers and the access of the users.</summary>
+    public bool CanManageUserAccess { get; init; }
+    /// <summary>True when the user can manage the model providers.</summary>
+    public bool CanManageModelProviders { get; init; }
     /// <summary>The permissions that this user holds and no role of the user gives.</summary>
     [NamesOf<Permission>]
     public IReadOnlyList<string> AddedPermissions { get; init; } = [];

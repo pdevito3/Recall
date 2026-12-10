@@ -13,11 +13,10 @@ public static partial class UserMapper
     /// <summary>The DTO with the actions that <paramref name="caller"/> can send for the user, and the login name of its password credential.</summary>
     public static UserDto ToUserDto(this User user, Caller caller, LoginName? loginName)
     {
-        var dto = user.ToUserDtoWithoutActions();
+        var dto = user.ToUserDtoWithoutActions().WithPermissions(user.Permissions());
         return dto with
         {
             Roles = InOneOrder(dto.Roles),
-            Permissions = InOneOrder(user.Permissions().Select(p => p.Value)),
             AddedPermissions = InOneOrder(dto.AddedPermissions),
             RemovedPermissions = InOneOrder(dto.RemovedPermissions),
             AllowedActions = NamesOf(user.AllowedActions(caller)),
@@ -39,10 +38,9 @@ public static partial class UserMapper
             var permissions = EffectivePermissions.Of(
                 user.Roles.Select(UserRole.Of), user.AddedPermissions.Select(Permission.Of), user.RemovedPermissions.Select(Permission.Of))
                 .ToArray();
-            users[i] = user with
+            users[i] = user.WithPermissions(permissions) with
             {
                 Roles = InOneOrder(user.Roles),
-                Permissions = InOneOrder(permissions.Select(p => p.Value)),
                 AddedPermissions = InOneOrder(user.AddedPermissions),
                 RemovedPermissions = InOneOrder(user.RemovedPermissions),
                 AllowedActions = NamesOf(UserAction.AllowedFor(caller, user.Id, permissions)),
@@ -72,11 +70,23 @@ public static partial class UserMapper
     [MapperIgnoreTarget(nameof(UserDto.LoginName))]
     [MapperIgnoreSource(nameof(User.UserPermissions))]
     [MapperIgnoreTarget(nameof(UserDto.Permissions))]
+    [MapperIgnoreTarget(nameof(UserDto.CanReadUsers))]
+    [MapperIgnoreTarget(nameof(UserDto.CanManageUserAccess))]
+    [MapperIgnoreTarget(nameof(UserDto.CanManageModelProviders))]
     [MapProperty(nameof(User.Roles), nameof(UserDto.Roles))]
     [MapPropertyFromSource(nameof(UserDto.AddedPermissions), Use = nameof(MapAddedPermissions))]
     [MapPropertyFromSource(nameof(UserDto.RemovedPermissions), Use = nameof(MapRemovedPermissions))]
     [MapPropertyFromSource(nameof(UserDto.FullName), Use = nameof(MapFullName))]
     private static partial UserDto ToUserDtoWithoutActions(this User user);
+
+    // The SPA shows a page or a control from these flags, so it does not copy the permission that the handlers require.
+    private static UserDto WithPermissions(this UserDto dto, IReadOnlyCollection<Permission> permissions) => dto with
+    {
+        Permissions = InOneOrder(permissions.Select(p => p.Value)),
+        CanReadUsers = permissions.Contains(Permission.ReadUsers()),
+        CanManageUserAccess = permissions.Contains(Permission.ManageUserAccess()),
+        CanManageModelProviders = permissions.Contains(Permission.ManageModelProviders()),
+    };
 
     private static List<string> NamesOf(IEnumerable<UserAction> actions) => actions.Select(a => a.Value).ToList();
     // The projection inlines the list maps into SQL, so the order comes after the rows load.

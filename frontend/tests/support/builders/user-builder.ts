@@ -2,6 +2,7 @@ import type { InitiateUserAndTenantResponseDto } from '@/api/generated/models/ty
 import {
   type UserDto,
   type UserDtoAllowedActionsEnumKey,
+  type UserDtoPermissionsEnumKey,
   type UserDtoRolesEnumKey,
   userDtoRolesEnum,
 } from '@/api/generated/models/types/user-dto'
@@ -32,6 +33,9 @@ class UserBuilder {
       username: 'bob',
       roles: [],
       permissions: [],
+      canReadUsers: false,
+      canManageUserAccess: false,
+      canManageModelProviders: false,
       addedPermissions: [],
       removedPermissions: [],
       allowedActions: [],
@@ -57,6 +61,16 @@ class UserBuilder {
 
   inRoles(...roles: UserDtoRolesEnumKey[]) {
     return this.with({ roles })
+  }
+
+  /** As the Server does, the flags of the user follow its permissions. */
+  holding(...permissions: UserDtoPermissionsEnumKey[]) {
+    return this.with({
+      permissions,
+      canReadUsers: permissions.includes('read_users'),
+      canManageUserAccess: permissions.includes('manage_user_access'),
+      canManageModelProviders: permissions.includes('manage_model_providers'),
+    })
   }
 
   seenByAdmin() {

@@ -11,7 +11,7 @@ const signedInAs = (role: 'Admin' | 'Member') => ({
   path: membershipPaths.userOf(actorSubject),
   status: 200,
   body: role === 'Admin'
-    ? { ...aUser().identifiedBy(actorSubject).inRoles('Admin').build(), permissions: ['manage_model_providers' as const] }
+    ? aUser().identifiedBy(actorSubject).inRoles('Admin').holding('manage_model_providers').build()
     : aUser().identifiedBy(actorSubject).build(),
 })
 
@@ -168,7 +168,7 @@ test.describe('the model providers page', () => {
   })
 
   test('an Admin whose manage_model_providers was removed does not ask for the providers', async ({ page, api }) => {
-    api.mock({ ...signedInAs('Admin'), body: { ...signedInAs('Admin').body, permissions: [] } })
+    api.mock({ ...signedInAs('Admin'), body: aUser().identifiedBy(actorSubject).inRoles('Admin').build() })
     const at = modelProviders(page)
 
     await page.goto('/model-providers')

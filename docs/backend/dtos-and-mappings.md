@@ -120,11 +120,10 @@ public static partial class UserMapper
     /// <summary>The DTO with the actions that <paramref name="caller"/> can send for the user, and the login name of its password credential.</summary>
     public static UserDto ToUserDto(this User user, Caller caller, LoginName? loginName)
     {
-        var dto = user.ToUserDtoWithoutActions();
+        var dto = user.ToUserDtoWithoutActions().WithPermissions(user.Permissions());
         return dto with
         {
             Roles = InOneOrder(dto.Roles),
-            Permissions = InOneOrder(user.Permissions().Select(p => p.Value)),
             // ...
             AllowedActions = NamesOf(user.AllowedActions(caller)),
             AddableRoles = user.AddableRoles(caller).Select(r => r.Value).ToList(),
@@ -150,11 +149,23 @@ public static partial class UserMapper
     [MapperIgnoreTarget(nameof(UserDto.LoginName))]
     [MapperIgnoreSource(nameof(User.UserPermissions))]
     [MapperIgnoreTarget(nameof(UserDto.Permissions))]
+    [MapperIgnoreTarget(nameof(UserDto.CanReadUsers))]
+    [MapperIgnoreTarget(nameof(UserDto.CanManageUserAccess))]
+    [MapperIgnoreTarget(nameof(UserDto.CanManageModelProviders))]
     [MapProperty(nameof(User.Roles), nameof(UserDto.Roles))]
     [MapPropertyFromSource(nameof(UserDto.AddedPermissions), Use = nameof(MapAddedPermissions))]
     [MapPropertyFromSource(nameof(UserDto.RemovedPermissions), Use = nameof(MapRemovedPermissions))]
     [MapPropertyFromSource(nameof(UserDto.FullName), Use = nameof(MapFullName))]
     private static partial UserDto ToUserDtoWithoutActions(this User user);
+
+    // The SPA shows a page or a control from these flags, so it does not copy the permission that the handlers require.
+    private static UserDto WithPermissions(this UserDto dto, IReadOnlyCollection<Permission> permissions) => dto with
+    {
+        Permissions = InOneOrder(permissions.Select(p => p.Value)),
+        CanReadUsers = permissions.Contains(Permission.ReadUsers()),
+        CanManageUserAccess = permissions.Contains(Permission.ManageUserAccess()),
+        CanManageModelProviders = permissions.Contains(Permission.ManageModelProviders()),
+    };
 
     // ...
     private static string MapEmail(EmailAddress email) => email.Value;
