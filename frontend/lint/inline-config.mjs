@@ -43,23 +43,22 @@ export function directivesIn(text, fileName = 'file.tsx') {
 
 const scriptFiles = '**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}'
 
+const filesIn = (cwd, pattern, exclude = []) => globSync(pattern, { cwd, exclude, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
+
 export function inlineConfigProblems() {
   const problems = []
   const report = (path, line, comment) => problems.push(`${relative(repo, path)}:${line}: ${comment}\n  ${inlineConfigMessage}`)
-  const frontendFiles = globSync(scriptFiles, {
-    cwd: frontend,
-    exclude: ['node_modules/**', 'dist/**', 'dist-*/**', 'src/api/generated/**', 'src/api/generated-v[0-9]/**', 'src/api/generated-v[0-9][0-9]/**', 'src/routeTree.gen.ts', 'lint/anti-slop/rules/**', 'lint/anti-slop/shared/**', 'test-results/**', 'playwright-report/**'],
-  })
-  for (const file of frontendFiles.map((name) => join(frontend, name))) {
+  const frontendFiles = filesIn(frontend, scriptFiles, ['node_modules/**', 'dist/**', 'dist-*/**', 'src/api/generated/**', 'src/api/generated-v[0-9]/**', 'src/api/generated-v[0-9][0-9]/**', 'src/routeTree.gen.ts', 'lint/anti-slop/rules/**', 'lint/anti-slop/shared/**', 'test-results/**', 'playwright-report/**'])
+  for (const file of frontendFiles) {
     for (const { line, comment } of directivesIn(readFileSync(file, 'utf8'), file))
       report(file, line, comment)
   }
   const skills = join(repo, '.agents/skills')
-  for (const file of globSync(scriptFiles, { cwd: skills }).map((name) => join(skills, name))) {
+  for (const file of filesIn(skills, scriptFiles)) {
     for (const { line, comment } of directivesIn(readFileSync(file, 'utf8'), file))
       report(file, line, comment)
   }
-  for (const file of globSync('**/*.md', { cwd: skills }).map((name) => join(skills, name))) {
+  for (const file of filesIn(skills, '**/*.md')) {
     for (const sample of samplesOf(readFileSync(file, 'utf8'))) {
       for (const { line, comment } of directivesIn(sample.code, `sample.${sample.extension}`))
         report(file, sample.line + line - 1, comment)
