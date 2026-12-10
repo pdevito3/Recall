@@ -96,11 +96,10 @@ To prove a new change, write a new recipe in the scratch folder of your run (for
 
 Recipe rules. Each rule stops a recipe that passes one time and fails on the next run, on the next day, or on a slow machine:
 
-- Find a row by a search, a filter, or an ID that the recipe made. Do not find it by its place on a page or in a sort order, because other rows can come before it.
 - Make the data that the recipe needs. Do not expect seed rows, and do not expect a count of rows that the recipe did not make.
-- Take "today" from the time zone of the data, never from the clock of the machine. A recipe that needs a day books its own data for that day. It does not walk from today, because the seed data does not cover each day, and a time after local midnight may not have come yet at the place.
-- Wait for a named ready state with `expect(...)`: a heading, a row, a response, or a button that is enabled again. Never wait a fixed time.
 - After an action that changes a row, read the row again before the next edit. The response or a reload gives the new `version`.
+
+`pnpm lint` in `frontend/` checks the recipes in `$S/recipes/` for the other rules.
 
 A recipe is an ES module with a default export. `browse.mjs` gives it these values:
 
@@ -134,7 +133,6 @@ Selector rules:
 - Use `getByRole` with the accessible name. Copy the names from the ARIA snapshots (`*.aria.txt`) and from the feature files. Use CSS selectors only where the feature files name them.
 - Scope a name that occurs twice. For example, `Add Filter` is a toolbar button and also the submit button of the filter dialog. Use `page.getByRole('dialog', ...)` for the second one.
 - The ARIA snapshot joins the text of adjacent elements with spaces. `getByText` does not. If a `getByText` copied from a snapshot finds nothing, match the element with a pattern, or use a `data-slot` handle (`[data-slot="badge"]`, `[data-slot="card"]`).
-- Wait for a state with `expect(...)`, not with a fixed sleep.
 - To get the API data that the page shows, use `page.waitForResponse` before the action that sends the request.
 - To read the ARIA tree of a page that you do not know, call `capture('look')` and read the `.aria.txt` file. Then write the next step.
 

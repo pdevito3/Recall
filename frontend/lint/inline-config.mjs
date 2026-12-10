@@ -1,4 +1,4 @@
-// docs/frontend/code-style.md, "Lint exceptions": a comment does not change the lint. Oxlint has no noInlineConfig
+// AGENTS.md, "Rules": a comment does not change the lint. Oxlint has no noInlineConfig
 // option, and a disable comment also turns off a plugin rule that would report it, so this script reads the comments
 // of each file that `pnpm lint` reads and fails on each lint directive.
 import { globSync, readFileSync } from 'node:fs'
