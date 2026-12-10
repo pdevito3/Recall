@@ -18,13 +18,13 @@ export const membershipApi = {
 
   /** A person whose role lets them read the list of users. */
   userMayReadUsers(): MockRoute {
-    const body = { ...aUser().identifiedBy(actorSubject).inRoles('Admin').build(), permissions: ['read_users' as const] }
+    const body = aUser().identifiedBy(actorSubject).inRoles('Admin').holding('read_users').build()
     return { method: 'get', path: membershipPaths.userOf(actorSubject), status: 200, body }
   },
 
   /** A person who holds these permissions, and no other. */
   userHolds(...permissions: UserDtoPermissionsEnumKey[]): MockRoute {
-    const body = { ...aUser().identifiedBy(actorSubject).build(), permissions }
+    const body = aUser().identifiedBy(actorSubject).holding(...permissions).build()
     return { method: 'get', path: membershipPaths.userOf(actorSubject), status: 200, body }
   },
 

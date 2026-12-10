@@ -1,4 +1,4 @@
-export default async ({ page, context, step, capture, expect, login, logout }) => {
+export default async ({ page, context, step, capture, expect, login, signIn, logout }) => {
   const owner = await step('the first login makes the Owner: an Admin of the tenant Recall', async () => {
     const { name } = await login('admin@example.com')
     const me = await page.evaluate(async () => {
@@ -33,7 +33,7 @@ export default async ({ page, context, step, capture, expect, login, logout }) =
   await step('a second person signs in: the Server refuses, because signup is closed', async () => {
     await page.goto('/', { waitUntil: 'commit' })
     const refused = page.waitForResponse((r) => new URL(r.url()).pathname === '/auth/oidc/callback')
-    await page.locator('[data-testid="user-user@example.com"]').click({ timeout: 30_000 })
+    await signIn('user@example.com')
     expect((await refused).status()).toBe(403)
     await expect(page.getByRole('heading', { name: 'This server does not accept new people' })).toBeVisible()
     await expect(page).toHaveTitle('This server does not accept new people - Recall')

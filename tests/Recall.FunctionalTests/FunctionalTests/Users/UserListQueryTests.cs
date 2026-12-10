@@ -195,7 +195,6 @@ public class UserListQueryTests : TestBase
         problem.Errors.ShouldHaveSingleItem().Key.ShouldBe(parameter);
     }
 
-    // The handler adds the allowed actions, the addable roles, and the permissions after the page loads, so they are not columns of the query.
     [Test]
     [Arguments("filters", "allowedActions @=* \"Del\"")]
     [Arguments("filters", "AllowedActions.Count > 0")]
@@ -203,6 +202,9 @@ public class UserListQueryTests : TestBase
     [Arguments("filters", "permissions ^$ \"manage_tenant\"")]
     [Arguments("filters", "permissions == \"manage_tenant\"")]
     [Arguments("filters", "addableRoles ^$ \"Admin\"")]
+    [Arguments("filters", "canReadUsers == true")]
+    [Arguments("filters", "CanManageUserAccess == false")]
+    [Arguments("sortOrder", "canManageModelProviders")]
     public async Task query_on_a_field_the_list_adds_after_the_load_returns_bad_request(string parameter, string value)
     {
         // Arrange

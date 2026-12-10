@@ -14,6 +14,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -124,6 +125,12 @@ const isProblem = (kind: CaptureKind) =>
 
 const isMicOff = (kind: CaptureKind) => kind === 'insecure' || kind === 'unsupported' || kind === 'noStore' || kind === 'denied'
 
+function micIconOf(kind: CaptureKind) {
+  if (kind === 'recording') return StopIcon
+  if (kind === 'insecure') return SquareLock01Icon
+  return isMicOff(kind) ? MicOff01Icon : Mic01Icon
+}
+
 function typeAnEntry() {
   focusEditorIn(document.querySelector<HTMLElement>('section[aria-label="Write a new entry"]'))
 }
@@ -142,6 +149,7 @@ function ParagraphMarks({ count }: { count: number }) {
   return (
     <span
       data-testid="paragraph-marks"
+      data-slot="paragraph-marks"
       className="absolute start-full top-1/2 ms-3 inline-flex -translate-y-1/2 items-center gap-0.5 rounded-full bg-[color-mix(in_oklab,var(--destructive)_10%,var(--card))] px-2 py-0.5 text-sm font-semibold text-destructive tabular-nums @max-[14rem]:start-0 @max-[14rem]:top-auto @max-[14rem]:bottom-1 @max-[14rem]:ms-0 @max-[14rem]:translate-y-0"
     >
       <span className="absolute inset-0 overflow-hidden rounded-full">
@@ -258,9 +266,16 @@ function WordsOfTheEntry({ sessionId }: { sessionId: string }) {
 /** A discard loses audio for good, so a second tap confirms it. */
 function DiscardAudio({ onDiscard, name }: { onDiscard: () => void; name?: string }) {
   const [isAsking, setIsAsking] = useState(false)
+  const discardRef = useRef<HTMLButtonElement>(null)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const ask = (isNowAsking: boolean) => {
+    flushSync(() => setIsAsking(isNowAsking))
+    const target = isNowAsking ? keepRef : discardRef
+    target.current?.focus()
+  }
   if (!isAsking) {
     return (
-      <Button variant="outline" className="h-11 px-4" aria-label={name && `Discard ${name}`} onPress={() => setIsAsking(true)}>
+      <Button ref={discardRef} variant="outline" className="h-11 px-4" aria-label={name && `Discard ${name}`} onPress={() => ask(true)}>
         Discard
       </Button>
     )
@@ -272,7 +287,7 @@ function DiscardAudio({ onDiscard, name }: { onDiscard: () => void; name?: strin
         <Button variant="destructive" className="h-11 px-4" onPress={onDiscard}>
           Discard audio
         </Button>
-        <Button variant="outline" className="h-11 px-4" autoFocus onPress={() => setIsAsking(false)}>
+        <Button ref={keepRef} variant="outline" className="h-11 px-4" onPress={() => ask(false)}>
           Keep
         </Button>
       </div>
@@ -418,6 +433,7 @@ export function MicCard() {
   const icon = hasAGap ? AlertCircleIcon : iconOf[view.kind]
   const isAtTheMic = view.kind === 'idle' || isStarting || isRecording
   const micButton = useRef<HTMLButtonElement>(null)
+  const micAction = isRecording ? capture.stop : capture.record
   const taps = capture.paragraphTapsMs
 
   return (
@@ -432,7 +448,7 @@ export function MicCard() {
         disabled={isOff || !capture.isLoaded}
         aria-disabled={view.kind === 'starting' || undefined}
         aria-label={isRecording ? 'Stop recording' : 'Record'}
-        onClick={view.kind === 'starting' ? undefined : isRecording ? capture.stop : capture.record}
+        onClick={isStarting ? undefined : micAction}
         className={cn(
           'relative grid size-24 place-items-center rounded-full shadow-lg transition-transform outline-none focus-visible:ring-4 focus-visible:ring-ring/50 active:scale-95 md:size-28',
           isRecording ? 'bg-destructive text-destructive-foreground' : 'bg-primary text-primary-foreground',
@@ -440,7 +456,7 @@ export function MicCard() {
         )}
       >
         {isRecording && <span aria-hidden className="absolute -inset-2 rounded-full bg-destructive/20 motion-safe:animate-pulse" />}
-        <HugeiconsIcon icon={isRecording ? StopIcon : view.kind === 'insecure' ? SquareLock01Icon : isOff ? MicOff01Icon : Mic01Icon} size={40} className="relative" />
+        <HugeiconsIcon icon={micIconOf(view.kind)} size={40} className="relative" />
       </button>
 
       {/* The idle card and the recording card share one room, the larger of the two, so the card does not change size under the finger.
@@ -457,7 +473,7 @@ export function MicCard() {
             </div>
           )}
           {/* Until the store answers, the card does not know of stored audio, so it says nothing rather than Tap to record. */}
-          <div role="status" data-testid="mic-status" className={cn(statusClass, !capture.isLoaded && !isOff && 'invisible')}>
+          <div role="status" data-testid="mic-status" data-slot="mic-status" className={cn(statusClass, !capture.isLoaded && !isOff && 'invisible')}>
             {/* The icon flows with the words, so a title that wraps keeps it at the start of its first line. */}
             <p className={cn(titleClass, isRecording && 'sr-only', isProblem(view.kind) && 'text-destructive')}>
               {icon && (

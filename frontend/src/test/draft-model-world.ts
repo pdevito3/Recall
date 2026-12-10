@@ -5,6 +5,8 @@ import { ProblemDetailsError } from '@/lib/problem-details'
 
 import type { Tab } from './draft-model-tab'
 
+export const stampOfNow = () => new Date().toISOString()
+
 export const owner = 'person-a'
 
 export const randomFrom = (seed: number) => {
@@ -129,7 +131,7 @@ class ModelServer {
   appendChunk(row: Row, chunk: string) {
     const number = row.latestRevision + 1
     row.text = withChunk(row.text, chunk)
-    row.savedAt = new Date().toISOString()
+    row.savedAt = stampOfNow()
     row.revisions.push({ number, text: row.text, claimedAt: row.savedAt, tookAt: number })
     row.draftRevision = number
     row.latestRevision = number
@@ -241,10 +243,16 @@ export function viaTab<T>(tab: Tab | null, request: () => Promise<T>): Promise<T
   const answer = request()
   current = before
   return new Promise<T>((resolve, reject) => {
-    answer.then(
-      (value) => clock.set(() => asTab(tab, () => resolve(value)), 0),
-      (error: unknown) => clock.set(() => asTab(tab, () => reject(error)), 0),
-    )
+    void (async () => {
+      let value: T
+      try {
+        value = await answer
+      } catch (error) {
+        clock.set(() => asTab(tab, () => reject(error)), 0)
+        return
+      }
+      clock.set(() => asTab(tab, () => resolve(value)), 0)
+    })()
   })
 }
 
@@ -308,16 +316,18 @@ class ModelLocks {
 
   private answer(ask: LockAsk, lock: Lock | null, release = () => undefined) {
     clock.set(() => asTab(ask.tab, () => {
-      ask.callback(lock).then(
-        () => {
-          release()
-          ask.resolve()
-        },
-        (error: unknown) => {
+      const holding = ask.callback(lock)
+      void (async () => {
+        try {
+          await holding
+        } catch (error) {
           release()
           ask.reject(error)
-        },
-      )
+          return
+        }
+        release()
+        ask.resolve()
+      })()
     }), 0)
   }
 
@@ -473,7 +483,10 @@ export function setUpTheModel() {
   vi.stubGlobal('clearTimeout', tabClearTimeout)
   vi.stubGlobal('queueMicrotask', (work: () => void) => {
     const tab = current
-    void Promise.resolve().then(() => asTab(tab, work))
+    void (async () => {
+      await Promise.resolve()
+      asTab(tab, work)
+    })()
   })
   vi.stubGlobal('BroadcastChannel', ModelChannel)
   vi.stubGlobal('window', { addEventListener: () => undefined, removeEventListener: () => undefined })

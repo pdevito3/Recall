@@ -63,16 +63,22 @@ export function useMembership(): Membership {
   return { status: 'member', user: user.data }
 }
 
+export function useCanReadUsers(): boolean | undefined {
+  const membership = useMembership()
+  if (membership.status === 'loading') return undefined
+  return membership.status === 'member' && membership.user.canReadUsers
+}
+
 /** Whether the signed-in person can manage the login providers of the install. `undefined` while the membership loads. A failed check counts as no. */
 export function useCanManageUserAccess(): boolean | undefined {
   const membership = useMembership()
   if (membership.status === 'loading') return undefined
-  return membership.status === 'member' && membership.user.permissions.includes('manage_user_access')
+  return membership.status === 'member' && membership.user.canManageUserAccess
 }
 
 /** Whether the signed-in person can manage the model providers. `undefined` while the membership loads. A failed check counts as no. */
 export function useCanManageModelProviders(): boolean | undefined {
   const membership = useMembership()
   if (membership.status === 'loading') return undefined
-  return membership.status === 'member' && membership.user.permissions.includes('manage_model_providers')
+  return membership.status === 'member' && membership.user.canManageModelProviders
 }

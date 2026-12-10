@@ -51,17 +51,20 @@ function micOf(callOff: AbortSignal | undefined): Promise<MediaStream> {
     const calledOff = () => reject(callOff?.reason)
     if (callOff?.aborted) return calledOff()
     callOff?.addEventListener('abort', calledOff, { once: true })
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(
-      (stream) => {
-        callOff?.removeEventListener('abort', calledOff)
-        if (callOff?.aborted) stream.getTracks().forEach((track) => track.stop())
-        else resolve(stream)
-      },
-      (error: unknown) => {
+    const asking = navigator.mediaDevices.getUserMedia({ audio: true })
+    void (async () => {
+      let stream: MediaStream
+      try {
+        stream = await asking
+      } catch (error) {
         callOff?.removeEventListener('abort', calledOff)
         reject(new MicStartError(failureOf(error)))
-      },
-    )
+        return
+      }
+      callOff?.removeEventListener('abort', calledOff)
+      if (callOff?.aborted) stream.getTracks().forEach((track) => track.stop())
+      else resolve(stream)
+    })()
   })
 }
 
@@ -208,14 +211,18 @@ export async function startRecording(owner: string, timeZone: StoredCapture['tim
     if (data.size === 0 || hasFailed) return
     const index = nextIndex++
     const durationMs = Date.now() - startedAt
-    writes = writes
-      .then(async () => storeSlice(clientRecordingId, index, await data.arrayBuffer(), durationMs))
-      .catch((error: unknown) => {
+    const previous = writes
+    writes = (async () => {
+      try {
+        await previous
+        await storeSlice(clientRecordingId, index, await data.arrayBuffer(), durationMs)
+      } catch (error) {
         if (hasFailed) return
         hasFailed = true
         onSliceFailed(error)
         if (recorder.state !== 'inactive') recorder.stop()
-      })
+      }
+    })()
   }
 
   // A tab that goes to the background can close with no other event, so the part of the second that it holds is stored now.
@@ -233,14 +240,18 @@ export async function startRecording(owner: string, timeZone: StoredCapture['tim
       document.removeEventListener('visibilitychange', storeWhatIsHeard)
       window.removeEventListener('pagehide', storeWhatIsHeard)
       // The last slice comes before the stop event, so it is in the chain of writes.
-      void writes
-        .then(() => endCapture(clientRecordingId))
-        .catch(() => undefined)
-        .finally(() => {
-          recordersOfThisTab.delete(clientRecordingId)
-          void releaseLock.then((release) => release())
-          resolve()
-        })
+      const lastWrite = writes
+      void (async () => {
+        try {
+          await lastWrite
+          await endCapture(clientRecordingId)
+        } catch {
+          // The upload queue ends a capture that this browser did not end.
+        }
+        recordersOfThisTab.delete(clientRecordingId)
+        void (async () => (await releaseLock)())()
+        resolve()
+      })()
     }
   })
   // A mic that goes away ends the tracks, and the recorder then stops by itself.
@@ -280,14 +291,27 @@ export async function startRecording(owner: string, timeZone: StoredCapture['tim
       await ended
     },
     ended,
-    markParagraph: (pressedAt) => {
-      if (recorder.state !== 'recording' || hasFailed) return Promise.resolve(false)
+    markParagraph: async (pressedAt) => {
+      if (recorder.state !== 'recording' || hasFailed) return false
       const atMs = Math.max(0, Math.round(pressedAt - audioStartedAt))
       // On the chain of writes, so the tap is in the row before `endCapture`, and the finish that the queue builds holds it.
       const previous = writes
-      const tap = previous.then(() => storeParagraphTap(clientRecordingId, atMs))
-      writes = tap.then(() => undefined, () => previous)
-      return tap.then((row) => row !== null, () => false)
+      const tap = (async () => {
+        await previous
+        return storeParagraphTap(clientRecordingId, atMs)
+      })()
+      writes = (async () => {
+        try {
+          await tap
+        } catch {
+          return previous
+        }
+      })()
+      try {
+        return (await tap) !== null
+      } catch {
+        return false
+      }
     },
   }
 }

@@ -101,7 +101,7 @@ export function settingsPage(page: Page) {
       await at.currentPassword.fill(currentPassword)
       await at.newPassword.fill(newPassword)
       await at.repeatPassword.fill(newPassword)
-      await page.getByRole('button', { name: 'Change password' }).click()
+      await at.changePassword.click()
     },
 
     /** A page of the provider, so a link that leaves the app lands somewhere the test can see. */
@@ -112,8 +112,8 @@ export function settingsPage(page: Page) {
     arrivesAt: (url: string) => page.waitForURL(url),
 
     async removeSignInMethod(name: string) {
-      await page.getByRole('button', { name: `Remove ${name}`, exact: true }).click()
-      await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+      await at.removeSignInMethod(name).click()
+      await at.confirmRemove.click()
     },
 
     async turnOnLocation() {

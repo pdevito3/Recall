@@ -3,8 +3,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { selectorMessages, testOnlyMessage } from './playwright.js'
-import { browserZoneRules, codeToWordsRules, loginPageRules, wayOutRules } from './recall.js'
+import { builderImportMessage, cssSelectorMessage, locatorWaitMessage, selectorMessages, taskSelectorMessage, testOnlyMessage, toastCountMessage } from './playwright.js'
+import { autoFocusRules, barrelRules, browserZoneRules, codeStyleRules, codeToWordsRules, contractRules, dateStringRules, kebabCaseMessage, loginPageRules, queryKitTextRules, searchParamRules, tableLabelRules, testTodayRules, thenRules, typeScriptFileMessage, variantImportRules, variantRules, wayOutRules } from './recall.js'
+import { dtoTypeRules, fetchInEffectRules, generatedClientRules, permissionCheckRules, removeQueriesRules } from './server-state.js'
+import { recipeRules } from './verify-recipes.js'
 
 const frontend = join(import.meta.dirname, '..')
 
@@ -19,6 +21,7 @@ const messagesOf = (read) => read().map((diagnostic) => diagnostic.message)
 
 // Oxlint reads options only from the root config, so the root of the run holds them.
 const appConfig = JSON.parse(readFileSync(join(frontend, '.oxlintrc.json'), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
+const recipesConfig = JSON.parse(readFileSync(join(frontend, 'lint/recipes.oxlintrc.json'), 'utf8'))
 const serverStateConfig = (path) => ({
   categories: { correctness: 'off' },
   jsPlugins: ['./lint/server-state.js'],
@@ -38,6 +41,8 @@ beforeAll(() => {
     symlinkSync(join(frontend, 'lint'), join(folder, 'lint'))
     if (config === 'app')
       writeFileSync(join(folder, '.oxlintrc.json'), JSON.stringify({ ...appConfig, options: undefined }))
+    else if (config === 'recipes')
+      writeFileSync(join(folder, '.oxlintrc.json'), JSON.stringify({ ...recipesConfig, jsPlugins: ['./lint/verify-recipes.js'], options: undefined }))
     else
       writeFileSync(join(folder, '.oxlintrc.json'), JSON.stringify(serverStateConfig(path)))
   })
@@ -372,7 +377,7 @@ describe('words made from a code', () => {
 })
 
 describe('the zone of the browser', () => {
-  const code = 'export const hour = () => new Date().getHours()'
+  const code = 'export const hour = (stamp) => new Date(stamp).getHours()'
   it.each([
     ['src/components/clock.tsx', [browserZoneRules[2].message]],
     ['src/lib/zoned-time.ts', []],
@@ -420,5 +425,327 @@ describe('the way out of the app', () => {
   const read = addCase('export const here = () => window.location.pathname.replace(/\\/$/, "") + window.location.href', 'src/components/a.tsx')
   it('takes a read of the location and a replace on a string', () => {
     expect(messagesOf(read)).toEqual([])
+  })
+})
+
+describe('generated clients and DTO types', () => {
+  const client = "import { getSession } from '@/api/generated/sessions/clients/get-session'\nexport const a = getSession\n"
+  it.each([
+    ['src/domain/sessions/components/a.tsx', [generatedClientRules[0].message]],
+    ['src/components/a.tsx', [generatedClientRules[0].message]],
+    ['src/domain/sessions/apis/get-a.ts', []],
+    ['src/lib/a.ts', []],
+    ['src/domain/sessions/components/a.test.tsx', []],
+  ].map(([path, expected]) => [path, addCase(client, path), expected]))('reads a client import in %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+
+  const apiClient = addCase("import { apiClient } from '@/lib/api-client'\nexport const a = apiClient\n", 'src/routes/a.tsx')
+  it('refuses the api client outside the apis hooks', () => {
+    expect(messagesOf(apiClient)).toEqual([generatedClientRules[0].message])
+  })
+
+  it.each([
+    ['export interface PersonDto { id: string }', 'src/domain/people/a.ts'],
+    ['export type PersonDto = { id: string }', 'tests/support/builders/a.ts'],
+  ].map(([code, path]) => [code, addCase(`${code}\n`, path)]))('refuses %j', (_, read) => {
+    expect(messagesOf(read)).toEqual([dtoTypeRules[0].message])
+  })
+})
+
+describe('playwright/spec-no-toast-count', () => {
+  it.each([
+    ['await expect(at.toasts).toHaveCount(2)', 'tests/features/a/a.spec.ts', [toastCountMessage]],
+    ['await expect(at.at.toasts).toHaveCount(1)', 'tests/features/a/a.spec.ts', [toastCountMessage]],
+    ['await expect(at.toast(\'Saved\')).toHaveCount(1)', 'tests/features/a/a.spec.ts', [toastCountMessage]],
+    ['await expect(at.toasts).toHaveCount(0)', 'tests/features/a/a.spec.ts', []],
+    ['expect(await at.toasts.count()).toBe(2)', 'tests/features/a/a.spec.ts', []],
+    ['await expect(at.rows).toHaveCount(2)', 'tests/features/a/a.spec.ts', []],
+    ['await expect(at.toasts).toHaveCount(2)', 'tests/features/a/a.tasks.ts', []],
+  ].map(([code, path, expected]) => [code, path, addCase(`export const a = async (at) => { ${code} }\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('selectors, waits, and builders in the tests', () => {
+  it.each([
+    ["page.locator('.card')", 'tests/features/a/a.locators.ts', [cssSelectorMessage]],
+    ["page.locator('main input')", 'tests/features/a/a.locators.ts', [cssSelectorMessage]],
+    ["page.locator('body')", 'tests/features/a/a.locators.ts', [cssSelectorMessage]],
+    ["row.locator('..')", 'tests/features/a/a.locators.ts', [cssSelectorMessage]],
+    ["row.locator('xpath=ancestor::label')", 'tests/support/a.ts', [cssSelectorMessage]],
+    ['page.locator(`#${id}`)', 'tests/features/a/a.locators.ts', [cssSelectorMessage]],
+    ["page.locator('[data-slot=\"sidebar\"][data-mobile=\"true\"]')", 'tests/features/a/a.locators.ts', []],
+    ["nav.locator('[aria-current]')", 'tests/features/a/a.locators.ts', []],
+    ["page.getByRole('button', { name: 'Save' }).click()", 'tests/features/a/a.tasks.ts', [taskSelectorMessage]],
+    ["at.save.locator('[data-slot=\"x\"]')", 'tests/features/a/a.tasks.ts', [taskSelectorMessage]],
+    ["page.waitForResponse('**/api')", 'tests/features/a/a.locators.ts', [locatorWaitMessage]],
+    ["page.waitForResponse('**/api')", 'tests/features/a/a.tasks.ts', []],
+  ].map(([code, path, expected]) => [code, path, addCase(`export const a = (page, row, nav, at, id) => [${code}, page, row, nav, at, id]\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+
+  it.each([
+    ["import { expect as a } from '@playwright/test'", [builderImportMessage]],
+    ["import { vi as a } from 'vitest'", [builderImportMessage]],
+    ["import { test as a } from '@tests/support/fixtures'", [builderImportMessage]],
+    ["import type { UserDto as a } from '@/api/generated/users/types/user-dto'", []],
+  ].map(([code, expected]) => [code, addCase(`${code}\nexport type { a }\n`, 'tests/support/builders/a-builder.ts'), expected]))('reads %s in a builder', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('the TypeScript style of code-style.md', () => {
+  const rulesOf = (read) => read().map((d) => d.rule)
+  it.each([
+    ["export enum Mode { A = 'a' }", 'code-style', codeStyleRules[0].message],
+    ["import { forwardRef } from 'react'\nexport const a = forwardRef", 'code-style', codeStyleRules[1].message],
+    ['export const a = (p: Promise<number>) => p.then((n) => n + 1)', 'no-then', thenRules[0].message],
+    ['export interface A { a: number }\nexport type B = { a: number }', 'consistent-type-definitions'],
+    ['export const a = (b: boolean, c: boolean) => (b ? 1 : c ? 2 : 3)', 'no-nested-ternary'],
+    ["import { CalendarDate } from '@internationalized/date'\nexport const a = (d: CalendarDate) => d", 'consistent-type-imports'],
+    ['const a = 1\nexport default a', 'no-default-export'],
+  ].map(([code, rule, message]) => [code, rule, message, addCase(`${code}\n`, 'src/lib/probe.ts')]))('refuses %j with %s', (_, rule, message, read) => {
+    expect(rulesOf(read)).toEqual([rule])
+    if (message)
+      expect(messagesOf(read)).toEqual([message])
+  })
+
+  const typeofImport = addCase("export type A = typeof import('./b')\n", 'src/lib/probe.test.ts')
+  const zodCatch = addCase("import { z } from 'zod'\nexport const a = z.string().optional().catch(undefined)\n", 'src/lib/probe.ts')
+  it('takes a typeof import in a test and the catch of a zod schema', () => {
+    expect(rulesOf(typeofImport)).toEqual([])
+    expect(rulesOf(zodCatch)).toEqual([])
+  })
+
+  const routeNames = ['__root.tsx', '_layout.tsx', 'users/$id.tsx', 'rooms/$roomId/beds/$bedId.tsx', 'files/$.tsx', 'posts.$id.tsx', 'users/$id.edit.tsx', '(admin)/user-list.tsx', 'posts_.$id.tsx', '$id_.tsx', '-components.tsx', '{-$lang}.tsx', 'posts[.]json.tsx', 'post-{$postId}.tsx', '{$id}-edit.tsx', 'files.{$}.tsx', '$user_id.tsx']
+  const routes = routeNames.map((name) => [name, addCase('export const a = 1\n', `src/routes/${name}`)])
+  const misnamed = ['src/components/UserCard.tsx', 'src/routes/UserList.tsx', 'src/routes/$Id.tsx'].map((path) => [path, addCase('export const a = 1\n', path)])
+  const kebab = addCase('export const a = 1\n', 'src/components/user-card.tsx')
+  it('takes the file names of TanStack Router and refuses a name that is not kebab case', () => {
+    expect(routes.filter(([, read]) => read().length > 0).map(([name]) => name)).toEqual([])
+    expect(misnamed.map(([, read]) => messagesOf(read))).toEqual(misnamed.map(() => [kebabCaseMessage]))
+    expect(rulesOf(kebab)).toEqual([])
+  })
+
+  const barrel = addCase("export * from './a'\nexport { b } from './b'\n", 'src/domain/a/types/index.ts')
+  const types = addCase('export interface A { a: number }\n', 'src/domain/a/types/index.ts')
+  it('refuses a barrel index.ts, and takes an index.ts with types of its own', () => {
+    expect(messagesOf(barrel)).toEqual([barrelRules[0].message, barrelRules[0].message])
+    expect(rulesOf(types)).toEqual([])
+  })
+})
+
+describe('server-state/no-permission-check', () => {
+  it.each([
+    ["export const a = (user) => user.permissions.includes('read_users')", [permissionCheckRules[0].message]],
+    ["export const a = (permissions) => permissions.has('read_users')", [permissionCheckRules[0].message]],
+    ["export const a = (user) => user.permissions.some((p) => p.startsWith('manage_'))", [permissionCheckRules[1].message]],
+    ["export const a = (permissions) => permissions.some((p) => p === 'manage_users')", [permissionCheckRules[1].message]],
+    ['export const a = (permissions) => permissions.every((p) => p !== `manage_users`)', [permissionCheckRules[1].message]],
+    ['export const a = (permissions, removed) => permissions.filter((p) => p !== removed)', []],
+    ['export const a = (permissions, removed) => permissions.find((p) => p === removed)', []],
+    ["export const a = (permissions) => permissions.filter((p) => p.trim() !== '')", []],
+    ["import { userDtoPermissionsEnum } from '@/api/generated/models/types/user-dto'\nexport const a = (user) => user.permissions.includes(userDtoPermissionsEnum.read_users)", [permissionCheckRules[0].message]],
+    ["import { userDtoPermissionsEnum } from '@/api/generated/models/types/user-dto'\nexport const a = (user) => user.permissions.some((p) => p === userDtoPermissionsEnum.read_users)", [permissionCheckRules[1].message]],
+    ["export const a = (userPermissions) => userPermissions.includes('read_users')", [permissionCheckRules[0].message]],
+    ['export const a = (user) => user.permissions.includes(`read_users`)', [permissionCheckRules[0].message]],
+    ["export const a = (user) => new Set(user.permissions).has('read_users')", [permissionCheckRules[0].message]],
+    ['export const a = (user, permission) => user.permissions.includes(permission)', []],
+    ["export const a = (user) => user.allowedActions.includes('Delete')", []],
+  ].map(([code, expected]) => [code, addCase(`${code}\n`, 'src/components/app-sidebar.tsx'), expected]))('reads %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+
+  const membership = addCase("export const a = (user) => user.permissions.includes('read_users')\n", 'src/domain/membership/apis/get-membership.ts')
+  it('refuses a permission check in the membership hooks, which have no allow list', () => {
+    expect(messagesOf(membership)).toEqual([permissionCheckRules[0].message])
+  })
+})
+
+describe('the rules of a verify recipe', () => {
+  const [fixedWait, lateWait, fullPage, byPlace, byClass, testId, userName, machineDay, machineZone] = recipeRules.map((rule) => rule.message)
+  it.each([
+    ['await page.waitForTimeout(500)', [fixedWait]],
+    ['await new Promise((resolve) => setTimeout(resolve, 100))', [fixedWait]],
+    ['await page.click(); await page.waitForResponse((r) => r.ok())', [lateWait]],
+    ['const answer = page.waitForResponse((r) => r.ok()); await page.click(); await answer', []],
+    ['await page.screenshot({ path: name, fullPage: true })', [fullPage]],
+    ["await page.locator('tbody tr').first().click()", [byPlace]],
+    ["await page.getByRole('option').nth(2).click()", [byPlace]],
+    ["await page.getByRole('row').filter({ hasText: id }).click()", []],
+    ["await page.locator('.font-mono').click()", [byClass]],
+    ["await page.locator('xpath=ancestor::label').click()", [byClass]],
+    ['await page.locator(\'[data-slot="card"]\').click()', []],
+    ['await page.locator(\'[data-testid="user-a"]\').click()', [testId]],
+    ["await page.getByTestId('mic-status').click()", [testId]],
+    ["await expect(page.getByText('Admin User')).toBeVisible()", [userName]],
+    ['const today = new Date().toISOString().slice(0, 10)', [machineDay]],
+    ['const day = new Date().getDate()', [machineDay]],
+    ['const startedAt = new Date().toISOString()', []],
+    ['const shown = when.toLocaleDateString()', [machineZone]],
+    ["const shown = when.toLocaleDateString('en-US', { timeZone: zone })", []],
+  ].map(([code, expected]) => [code, addCase(`export default async ({ page, expect, id, name, when, zone }) => { ${code}; return [expect, id, name, when, zone] }\n`, '.agents/skills/verify-recall/recipes/a.mjs', 'recipes'), expected]))('reads %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('the query and form rules of server-state.md', () => {
+  const client = "import { useQuery } from '@tanstack/react-query'\nimport { useForm } from 'react-hook-form'\n\nimport { getSession } from '@/api/generated/sessions/clients/get-session'\n\nimport { SessionKeys } from './session.keys'\n"
+  it.each([
+    ['useQuery({ queryKey: SessionKeys.detail(id), queryFn: () => getSession({ path: { id } }) })', ['query-fn-passes-signal']],
+    ['useQuery({ queryKey: SessionKeys.detail(id), queryFn: getSession })', ['query-fn-passes-signal']],
+    ['useQuery({ queryKey: SessionKeys.detail(id), queryFn: ({ signal }) => getSession({ path: { id }, signal }) })', []],
+    ["useQuery({ queryKey: ['sessions', id], queryFn: ({ signal }) => getSession({ path: { id }, signal }) })", ['query-rules']],
+    ['useForm({ values: { id } })', ['query-rules']],
+    ['useForm({ defaultValues: { id } })', []],
+  ].map(([code, expected]) => [code, addCase(`${client}export const useA = (id) => ${code}\n`, 'src/domain/sessions/apis/get-a.ts'), expected]))('reads %s', (_, read, expected) => {
+    expect(read().map((d) => d.rule).filter((rule) => rule !== 'no-unused-vars')).toEqual(expected)
+  })
+})
+
+describe('server-state/no-remove-queries', () => {
+  const code = 'export const onSuccess = (queryClient, key) => queryClient.removeQueries({ queryKey: key })\n'
+  it.each([
+    ['src/domain/people/apis/delete-person.ts', [removeQueriesRules[0].message]],
+    ['src/domain/sessions/components/delete-session.tsx', []],
+    ['src/lib/leave-deleted-record.ts', []],
+    ['src/domain/people/apis/delete-person.test.ts', []],
+  ].map(([path, expected]) => [path, addCase(code, path), expected]))('reads a removeQueries in %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('search params, links, and form limits from the contract', () => {
+  const search = "import { z } from 'zod'\nexport const listSearchSchema = z.object({ page: pageSchema.catch(undefined), search: z.string().max(searchMaxLength).optional()%s })\n"
+  it.each([
+    ['', 'src/routes/rooms/index.tsx', [searchParamRules[0].message]],
+    ['.catch(undefined)', 'src/routes/rooms/index.tsx', []],
+    ['', 'src/domain/rooms/components/a.tsx', []],
+  ].map(([end, path, expected]) => [end, path, addCase(search.replace('%s', end), path), expected]))('reads a search param that ends in %j in %s', (_, __, read, expected) => {
+    expect(messagesOf(read).filter((m) => m !== contractRules[1].message)).toEqual(expected)
+  })
+
+  it.each([
+    ['export const A = ({ id }) => <Link to={`/rooms/${id}`}>Room</Link>', [contractRules[0].message]],
+    ['export const A = ({ id }) => <Link to="/rooms/$id" params={{ id }}>Room</Link>', []],
+    ['export const A = ({ email }) => <a href={`mailto:${email}`}>Mail</a>', []],
+    ['export const A = ({ phone }) => <a href={`tel:${phone}`}>Call</a>', []],
+    ['export const A = ({ site }) => <a href={`https://${site}/help`}>Help</a>', []],
+    ['export const A = ({ code }) => <a href={`javascript:${code}`}>Run</a>', [contractRules[0].message]],
+    ["export const A = ({ code }) => <a href={'javascript:' + code}>Run</a>", [contractRules[0].message]],
+    ["export const A = ({ id }) => <Link to={'/rooms/' + id}>Room</Link>", [contractRules[0].message]],
+    ["export const A = ({ email }) => <a href={'mailto:' + email}>Mail</a>", []],
+    ["import { z } from 'zod'\nexport const name = z.string().max(100)", [contractRules[1].message]],
+    ["import { z } from 'zod'\nexport const name = z.string().min(3)", [contractRules[1].message]],
+    ["import { z } from 'zod'\nexport const name = z.string().min(1)", []],
+    ["import { z } from 'zod'\nexport const name = z.string().max(nameMaxLength)", []],
+  ].map(([code, expected]) => [code, addCase(`${code}\n`, 'src/domain/rooms/components/a.tsx'), expected]))('reads %j', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+
+  const contract = addCase("import { z } from 'zod'\nexport const name = z.string().max(100)\n", 'src/lib/api-contract.ts')
+  const formik = addCase("import { useFormik } from 'formik'\nexport const a = useFormik\n", 'src/domain/rooms/components/a.tsx')
+  it('takes a limit in api-contract.ts, and refuses a second form library', () => {
+    expect(messagesOf(contract)).toEqual([])
+    expect(formik().map((d) => d.rule)).toEqual(['no-restricted-imports'])
+  })
+})
+
+describe('recall/date-strings and recall/test-today', () => {
+  it.each([
+    ["new Date('2026-03-14')", 'src/domain/rooms/components/a.tsx', [dateStringRules[0].message]],
+    ["Date.parse('2026-03-14')", 'src/domain/rooms/components/a.tsx', [dateStringRules[0].message]],
+    ["new Date('2026-03-14T08:00:00Z')", 'src/domain/rooms/components/a.tsx', []],
+    ["new Date('2026-03-14')", 'src/lib/zoned-time.ts', []],
+    ['new Date()', 'src/domain/rooms/components/a.tsx', []],
+    ['new Date()', 'src/domain/rooms/components/a.test.tsx', [testTodayRules[0].message]],
+    ['new Date(2026, 7, 15, 12).toISOString().slice(0, 10)', 'src/domain/rooms/components/a.test.tsx', [testTodayRules[1].message]],
+    ['new Date(2026, 7, 15, 12)', 'src/domain/rooms/components/a.test.tsx', []],
+  ].map(([code, path, expected]) => [code, path, addCase(`export const day = ${code}\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('no global store and no second UI library', () => {
+  it.each([
+    "import { create } from 'zustand'",
+    "import { atom } from 'jotai'",
+    "import { configureStore } from '@reduxjs/toolkit'",
+    "import { Button } from '@mui/material'",
+    "import { Button } from 'antd'",
+  ].map((code) => [code, addCase(`${code}\nexport const a = [${code.match(/\{ (\w+) \}/)[1]}]\n`, 'src/domain/rooms/components/a.tsx')]))('refuses %s', (_, read) => {
+    expect(read().map((d) => d.rule)).toEqual(['no-restricted-imports'])
+  })
+})
+
+describe('no derived state and no fetch in an effect', () => {
+  const component = (body) => `import { useEffect, useState } from 'react'\nexport function Name({ first, last }: { first: string; last: string }) {\n  const [fullName, setFullName] = useState('')\n  ${body}\n  return <p>{fullName}</p>\n}\n`
+  it.each([
+    ["useEffect(() => setFullName(first + ' ' + last), [first, last])", ['set-state-in-effect']],
+    ["useEffect(() => { void fetch('/api/v1/me') }, [])", [fetchInEffectRules[0].message]],
+    ["const onClick = () => setFullName(first + ' ' + last)\n  void onClick", []],
+  ].map(([body, expected]) => [body, addCase(component(body), 'src/domain/rooms/components/name.tsx'), expected]))('reads %s', (_, read, expected) => {
+    expect(read().filter((d) => d.rule !== 'no-unused-vars').map((d) => (d.rule === 'set-state-in-effect' ? d.rule : d.message))).toEqual(expected)
+  })
+})
+
+describe('recall/variants and recall/variant-imports', () => {
+  const cva = "import { cva } from 'class-variance-authority'\nimport { withMergedClasses } from '@/lib/utils'\n"
+  it.each([
+    [`${cva}export const badgeVariants = cva('rounded')\nexport const keep = withMergedClasses\n`, 'src/components/ui/badge-variants.ts', [variantRules[0].message]],
+    [`${cva}export const badgeVariants = withMergedClasses(cva('rounded'))\n`, 'src/components/ui/badge-variants.ts', []],
+    [`${cva}const fieldVariants = cva('rounded')\nexport const keep = [withMergedClasses, fieldVariants]\n`, 'src/components/ui/field.tsx', []],
+    ["import { buttonVariants } from '@/components/ui/button'\nexport const a = buttonVariants\n", 'src/domain/rooms/components/a.tsx', [variantImportRules[0].message]],
+    ["import { useSidebar } from '@/components/ui/sidebar'\nexport const a = useSidebar\n", 'src/domain/rooms/components/a.tsx', [variantImportRules[0].message]],
+    ["import { buttonVariants } from '@/components/ui/button-variants'\nexport const a = buttonVariants\n", 'src/domain/rooms/components/a.tsx', []],
+    ["import { useSidebar } from '@/components/ui/use-sidebar'\nexport const a = useSidebar\n", 'src/domain/rooms/components/a.tsx', []],
+    ["import { useDialogDescriptionId } from '@/components/ui/dialog-description'\nexport const a = useDialogDescriptionId\n", 'src/domain/rooms/components/a.tsx', []],
+  ].map(([code, path, expected]) => [path, addCase(code, path), expected]))('reads a case in %s', (_, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('recall/querykit-text', () => {
+  it.each([
+    ['export const filter = (search) => `name @=* ${search}`', 'src/domain/people/apis/get-people.ts', [queryKitTextRules[0].message]],
+    ["export const filter = 'name @=* \"Sam\"'", 'src/domain/people/apis/get-people.ts', [queryKitTextRules[0].message]],
+    ["export const filter = (search) => containsText('name', search)", 'src/domain/people/apis/get-people.ts', []],
+    ['export const filter = (search) => `name @=* ${search}`', 'src/lib/querykit-text.ts', []],
+    ["export const operator = '@=*'", 'src/components/filter-builder/utils/operators.ts', []],
+  ].map(([code, path, expected]) => [code, path, addCase(`${code}\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('recall/table-label and recall/no-autofocus', () => {
+  it.each([
+    ['export const A = () => <Table><TableBody /></Table>', 'src/domain/people/components/people-list.tsx', [tableLabelRules[0].message]],
+    ['export const A = () => <Table aria-label="People"><TableBody /></Table>', 'src/domain/people/components/people-list.tsx', []],
+    ['export const A = () => <Table aria-labelledby="people-heading"><TableBody /></Table>', 'src/domain/people/components/people-list.tsx', []],
+    ['export const A = (props) => <Table {...props} />', 'src/components/ui/data-table.tsx', []],
+    ['export const A = () => <Input autoFocus />', 'src/routes/people/index.tsx', [autoFocusRules[0].message]],
+    ['export const A = () => <Dialog><Input autoFocus /></Dialog>', 'src/routes/people/index.tsx', []],
+    ['export const A = () => <Input autoFocus />', 'src/domain/people/components/a.tsx', [autoFocusRules[0].message]],
+    ['export const A = ({ autoFocus }) => <Input autoFocus={autoFocus} />', 'src/components/filter-builder/controls/a.tsx', []],
+    ['export const A = ({ isOpen }) => <Input autoFocus={isOpen} />', 'src/components/filter-builder/controls/a.tsx', [autoFocusRules[0].message]],
+    ['export const A = () => <Popover><SearchField autoFocus /></Popover>', 'src/components/filter-builder/a.tsx', []],
+    ['export const A = () => <Input autoFocus />', 'src/components/ui/a.tsx', []],
+    ['export const A = () => <Table><TableBody /></Table>', 'src/routes/people/index.tsx', [tableLabelRules[0].message]],
+  ].map(([code, path, expected]) => [code, path, addCase(`${code}\n`, path), expected]))('reads %s in %s', (_, __, read, expected) => {
+    expect(messagesOf(read)).toEqual(expected)
+  })
+})
+
+describe('files that the lint reads', () => {
+  const effect = "import { useEffect, useState } from 'react'\nexport function useQuad(value: number) {\n  const [quad, setQuad] = useState(0)\n  useEffect(() => { setQuad(value * 4) }, [value])\n  return quad\n}\n"
+  const folders = ['src/api/generated/users/clients', 'src/api/generated-v2/users/clients', 'src/api/generated-extra', 'src/api/generated-v2-extra', 'src/api/generated-vx'].map((folder) => [folder, addCase(effect, `${folder}/use-quad.ts`)])
+  it('skips only the folders that Kubb writes', () => {
+    expect(folders.filter(([, read]) => read().length === 0).map(([folder]) => folder)).toEqual(['src/api/generated/users/clients', 'src/api/generated-v2/users/clients'])
+  })
+
+  const scripts = ['js', 'jsx', 'mjs', 'cjs', 'mts', 'cts'].map((extension) => [extension, addCase(extension === 'cjs' ? 'module.exports = { quad: (value) => value * 4 }\n' : 'export const quad = (value) => value * 4\n', `src/lib/quad.${extension}`)])
+  it('refuses each script file in src that is not .ts or .tsx', () => {
+    expect(scripts.map(([, read]) => messagesOf(read))).toEqual(scripts.map(() => [typeScriptFileMessage]))
   })
 })

@@ -140,19 +140,28 @@ export function useComposer() {
     const giveUp = setTimeout(openWithNoRead, readWaitMs)
     const readLimit = setInterval(() => void queryClient.cancelQueries({ queryKey: SessionKeys.detail(resumedSessionId), exact: true }), readLimitMs)
     let readRetry: ReturnType<typeof setTimeout> | undefined
-    const read = (): Promise<void> =>
-      queryClient.fetchQuery({ ...sessionQueryOptions(resumedSessionId), staleTime: 0 }).then(open, (error: unknown) => {
-        if (!isCurrent) return
-        if (isCancelledError(error)) return read()
-        if (isTheEntryGone(error)) {
-          if (saver?.wordsInHold() == null) flushSync(startOver)
-          else openWords('')
+    const read = (): Promise<void> => {
+      const fetching = queryClient.fetchQuery({ ...sessionQueryOptions(resumedSessionId), staleTime: 0 })
+      return (async () => {
+        let session: SessionDto
+        try {
+          session = await fetching
+        } catch (error) {
+          if (!isCurrent) return
+          if (isCancelledError(error)) return read()
+          if (isTheEntryGone(error)) {
+            if (saver?.wordsInHold() == null) flushSync(startOver)
+            else openWords('')
+            return
+          }
+          openWithNoRead()
+          clearTimeout(readRetry)
+          readRetry = setTimeout(() => void read(), readRetryMs)
           return
         }
-        openWithNoRead()
-        clearTimeout(readRetry)
-        readRetry = setTimeout(() => void read(), readRetryMs)
-      })
+        open(session)
+      })()
+    }
     const stopWatching = onlineManager.subscribe((isOnline) => {
       if (!isOnline) {
         openWithNoRead()
@@ -245,7 +254,8 @@ export function useComposer() {
       if (isReading) {
         if (latestSaver.current?.wordsInHold() == null) heldAtOpen.current = null
         const held = heldAtOpen.current
-        const typed = isEmpty ? held : held === null ? text : joinWords(held, text)
+        let typed = held
+        if (!isEmpty) typed = held === null ? text : joinWords(held, text)
         if (typed === null) latestSaver.current?.releaseFromOutbox()
         else latestSaver.current?.holdInOutbox(typed)
         return
@@ -262,14 +272,21 @@ export function useComposer() {
     [owner, beginEntry, isReading],
   )
 
-  const needsThePersonAfterDone = saver === null && finished !== null && (snapshot.status.kind === 'refused' || snapshot.conflict !== null)
   useEffect(() => {
-    if (!needsThePersonAfterDone) return
-    writePointer(finished.pointer && { ...finished.pointer, sessionId: finished.saver.getSnapshot().sessionId })
-    setSaver(finished.saver)
-    setFinished(null)
-    openEditorWith(finished.saver.newestWords() ?? finished.words)
-  }, [needsThePersonAfterDone, finished, setSaver, openEditorWith])
+    if (saver !== null || finished === null) return
+    let isTakenBack = false
+    const takeBackIfRefused = () => {
+      const { status, conflict, sessionId } = finished.saver.getSnapshot()
+      if (isTakenBack || (status.kind !== 'refused' && conflict === null)) return
+      isTakenBack = true
+      writePointer(finished.pointer && { ...finished.pointer, sessionId })
+      setSaver(finished.saver)
+      setFinished(null)
+      openEditorWith(finished.saver.newestWords() ?? finished.words)
+    }
+    takeBackIfRefused()
+    return finished.saver.subscribe(takeBackIfRefused)
+  }, [saver, finished, setSaver, openEditorWith])
 
   const canFinish = saver !== null && !isReading && editing === 'here' && snapshot.status.kind !== 'refused' && snapshot.conflict === null
   const finish = useCallback(() => {
@@ -282,22 +299,26 @@ export function useComposer() {
   }, [saver, canFinish, owner, setSaver, openEditorWith])
 
   const keepWords = useCallback(() => {
-    void saver?.keepWords(currentWords.current).then((merged) => {
+    if (!saver) return
+    void (async () => {
+      const merged = await saver.keepWords(currentWords.current)
       if (merged !== null && latestSaver.current === saver) openEditorWith(merged)
-    })
+    })()
   }, [saver, openEditorWith])
 
   const showNewest = useCallback(() => {
-    void saver?.takeNewestWords().then((newest) => {
+    if (!saver) return
+    void (async () => {
+      const newest = await saver.takeNewestWords()
       if (newest !== null && latestSaver.current === saver) openEditorWith(newest)
-    })
+    })()
   }, [saver, openEditorWith])
 
   return {
     editorKey: editor.key,
     words: editor.words,
     // On a phone, a focus opens the keyboard over the mic card, and the mic is the first thing a person reaches for there.
-    autoFocus: (mayTakeFocusOnThisPage() && !isTouchFirst()) || editor.takesFocus,
+    takesFocus: (mayTakeFocusOnThisPage() && !isTouchFirst()) || editor.takesFocus,
     status: shownStatusOf(snapshot),
     conflict: saver && !isReading ? snapshot.conflict : null,
     composingSessionId: sessionId,

@@ -141,7 +141,7 @@ function LayoutContent() {
             <Outlet />
           </div>
         </SidebarInset>
-        <p ref={announcement} role="status" data-testid="page-announcement" className="sr-only" />
+        <p ref={announcement} role="status" data-testid="page-announcement" data-slot="page-announcement" className="sr-only" />
         {/* The default container is a footer, which is a contentinfo landmark. */}
         <TanStackRouterDevtools position="top-right" containerElement="div" />
       </SidebarProvider>

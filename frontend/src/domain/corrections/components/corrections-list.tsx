@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 
 import type { CorrectionDto } from '@/api/generated/models/types/correction-dto'
 import { Notification } from '@/components/notification'
@@ -57,14 +57,19 @@ function CorrectionRows({ search, headingRef }: { search: string; headingRef: Re
   // focus while it is open, so the heading takes the focus only after the row is gone. If the refetch failed and the
   // person moved on, a later refetch must not take the focus from them.
   const [madeKnownId, setMadeKnownId] = useState<string | null>(null)
+  const focusedAfter = useRef<string | null>(null)
   const isMadeKnownRowGone =
     madeKnownId !== null && !directory.data?.some((correction) => correction.id === madeKnownId && !isKnownWord(correction))
   useEffect(() => {
-    if (!isMadeKnownRowGone) return
+    if (!isMadeKnownRowGone) {
+      focusedAfter.current = null
+      return
+    }
+    if (focusedAfter.current === madeKnownId) return
+    focusedAfter.current = madeKnownId
     const focused = document.activeElement
     if (!focused || focused === document.body || !focused.isConnected) headingRef.current?.focus()
-    setMadeKnownId(null)
-  }, [isMadeKnownRowGone, headingRef])
+  }, [isMadeKnownRowGone, madeKnownId, headingRef])
 
   if (directory.isPending) {
     return <p role="status" aria-label="Loading your corrections" className="text-muted-foreground">Loading your corrections</p>

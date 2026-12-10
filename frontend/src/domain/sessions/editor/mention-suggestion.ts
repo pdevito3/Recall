@@ -57,13 +57,18 @@ export function mentionSuggestion(source: MentionSource): MentionOptions<Mention
         return
       }
       const documentAtPick = editor.state.doc
-      void source.addPerson(option.label).then(
-        (person) => {
-          const caret = editor.state.selection.from
-          insertMention(editor, editor.state.doc.eq(documentAtPick) ? range : { from: caret, to: caret }, person.id, person.label)
-        },
-        () => Notification.error(`${option.label} was not added. Your words did not change.`),
-      )
+      const adding = source.addPerson(option.label)
+      void (async () => {
+        let person: { id: string; label: string }
+        try {
+          person = await adding
+        } catch {
+          Notification.error(`${option.label} was not added. Your words did not change.`)
+          return
+        }
+        const caret = editor.state.selection.from
+        insertMention(editor, editor.state.doc.eq(documentAtPick) ? range : { from: caret, to: caret }, person.id, person.label)
+      })()
     },
     render: () => {
       let list: ReactRenderer<MentionListHandle> | undefined

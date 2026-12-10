@@ -199,9 +199,10 @@ test.each(['rejects', 'never answers'])('a new entry whose query of the lock man
   const other: { free: (() => void) | null } = { free: null }
   const barrier = vi.spyOn(navigator.locks, 'query').mockImplementationOnce(() => {
     // Another tab opens the entry meanwhile, and waits in line for it.
-    void anotherTabGets(`recall.edit.${owner}.${entry}`).then((free) => {
-      other.free = free
-    })
+    const getting = anotherTabGets(`recall.edit.${owner}.${entry}`)
+    void (async () => {
+      other.free = await getting
+    })()
     return fault === 'rejects' ? Promise.reject(new DOMException('a fault', 'InvalidStateError')) : new Promise(() => undefined)
   })
   const lock = lockOfEntry(owner, entry, true)

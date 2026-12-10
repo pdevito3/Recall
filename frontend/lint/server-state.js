@@ -1,3 +1,5 @@
+import { selectorRule } from './selector-rule.js'
+
 const within = (inner, outer) => inner.range[0] >= outer.range[0] && inner.range[1] <= outer.range[1]
 
 const referencesIn = (sourceCode, node) => {
@@ -290,7 +292,98 @@ const keyHasEachParamRule = {
   },
 }
 
+const generatedClientMessage = 'Call a generated client only in a query or mutation hook in src/domain/<area>/apis/, and import that hook here.'
+export const generatedClientRules = [{
+  selector: "ImportDeclaration[source.value=/^@\\u002Fapi\\u002Fgenerated[^\\u002F]*\\u002F[^\\u002F]+\\u002Fclients\\u002F/], ImportDeclaration[source.value='@/lib/api-client']",
+  message: generatedClientMessage,
+}]
+const dtoTypeMessage = 'Do not write a DTO type by hand. Import the type that Kubb generates from @/api/generated/<tag>/types. After a change to the Server API, run `pnpm generate:api`.'
+export const dtoTypeRules = [
+  { selector: 'TSInterfaceDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
+  { selector: 'TSTypeAliasDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
+]
+
+const generatedClientModule = /^@\/api\/generated[^/]*\/[^/]+\/clients\//
+
+export const queryFnPassesSignalRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      signal: 'Give the signal of the query to the client, so that TanStack Query can cancel the request: `queryFn: ({ signal }) => {{name}}({ ..., signal })`.',
+      direct: 'Do not give the client itself as the query function. It takes the query context as its options. Write `queryFn: ({ signal }) => {{name}}({ ..., signal })`.',
+    },
+  },
+  create(context) {
+    const { sourceCode } = context
+    const clientName = (identifier) => {
+      const def = resolve(sourceCode.getScope(identifier), identifier.name)?.defs[0]
+      return def?.type === 'ImportBinding' && generatedClientModule.test(def.parent.source.value) ? identifier.name : null
+    }
+    const passesSignal = (options) => options?.type === 'ObjectExpression'
+      && options.properties.some((p) => p.type === 'SpreadElement' || (!p.computed && p.key.name === 'signal'))
+    return {
+      "Property[key.name='queryFn'] > Identifier.value"(node) {
+        const name = clientName(node)
+        if (name)
+          context.report({ node, messageId: 'direct', data: { name } })
+      },
+      "Property[key.name='queryFn'] CallExpression[callee.type='Identifier']"(node) {
+        const name = clientName(node.callee)
+        if (name && !passesSignal(node.arguments[0]))
+          context.report({ node, messageId: 'signal', data: { name } })
+      },
+    }
+  },
+}
+
+export const queryRules = [
+  {
+    selector: "Property[key.name='queryKey'] > ArrayExpression.value",
+    message: 'Take the query key from the key factory of the feature, such as SessionKeys.detail(id) in session.keys.ts, so that an invalidate finds each key.',
+  },
+  {
+    selector: "CallExpression[callee.name='useForm'] > ObjectExpression > Property[key.name='values']",
+    message: 'Give the server data to the form in defaultValues, not values. With values, a refetch puts the new version under the edits of the user, and the save overwrites a change that the user did not see.',
+  },
+]
+
+export const removeQueriesRules = [{
+  selector: "CallExpression[callee.property.name='removeQueries']",
+  message: 'A mutation hook does not remove the detail query: the open page then reads the record again and shows a 404. Call leaveDeletedRecord from @/lib/leave-deleted-record in the onSuccess of mutate on the page.',
+}]
+
+const permissionCheckMessage = 'Do not check a permission in the SPA. Show what the Server allows with allowedActions or a flag of the DTO. If the DTO does not have the answer, add it on the Server (rule 11 of docs/backend/dtos-and-mappings.md).'
+const onPermissions = ":matches([callee.object.name=/permissions$/i], [callee.object.property.name=/permissions$/i], [callee.object.type='NewExpression'][callee.object.arguments.0.name=/permissions$/i], [callee.object.type='NewExpression'][callee.object.arguments.0.property.name=/permissions$/i])"
+const namedPermission = ":matches(Literal[value=/./], TemplateLiteral[expressions.length=0], MemberExpression[object.name=/PermissionsEnum$/])"
+export const permissionCheckRules = [
+  {
+    selector: `CallExpression[callee.property.name=/^(includes|has|indexOf)$/]${onPermissions}:matches([arguments.0.type='Literal'], [arguments.0.type='TemplateLiteral'][arguments.0.expressions.length=0], [arguments.0.object.name=/PermissionsEnum$/])`,
+    message: permissionCheckMessage,
+  },
+  {
+    selector: `CallExpression[callee.property.name=/^(some|every|find|findIndex|filter)$/]${onPermissions}:matches(:has(BinaryExpression[operator=/^[!=]==?$/] > ${namedPermission}), :has(CallExpression > Literal.arguments[value=/./]))`,
+    message: permissionCheckMessage,
+  },
+]
+
+export const fetchInEffectRules = [{
+  selector: "CallExpression[callee.name=/^use(Layout)?Effect$/] CallExpression[callee.name='fetch']",
+  message: 'Do not fetch in an effect. Read server data with a query hook in src/domain/<area>/apis, which caches, retries, and cancels it (docs/frontend/server-state.md).',
+}]
+
 export default {
   meta: { name: 'server-state' },
-  rules: { 'no-copied-state': noCopiedStateRule, 'query-key-has-inputs': queryKeyHasInputsRule, 'key-has-each-param': keyHasEachParamRule },
+  rules: {
+    'no-copied-state': noCopiedStateRule,
+    'query-key-has-inputs': queryKeyHasInputsRule,
+    'key-has-each-param': keyHasEachParamRule,
+    'generated-clients': selectorRule(generatedClientRules),
+    'dto-types': selectorRule(dtoTypeRules),
+    'no-permission-check': selectorRule(permissionCheckRules),
+    'query-fn-passes-signal': queryFnPassesSignalRule,
+    'query-rules': selectorRule(queryRules),
+    'no-remove-queries': selectorRule(removeQueriesRules),
+    'no-fetch-in-effect': selectorRule(fetchInEffectRules),
+  },
 }

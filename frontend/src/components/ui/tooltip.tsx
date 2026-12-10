@@ -6,6 +6,16 @@ import {
 import { cn } from "@/lib/utils"
 import { TooltipTrigger } from "@/components/ui/tooltip-trigger"
 
+function arrowTransform(placement: string | null) {
+  if (placement === "bottom") return "translate(-50%, calc(50% + 2px)) rotate(45deg)"
+
+  if (placement === "top") return "translate(-50%, calc(-50% - 2px)) rotate(45deg)"
+
+  if (placement === "left") return "translate(calc(-50% - 2px), -50%) rotate(45deg)"
+
+  return "translate(calc(50% + 2px), -50%) rotate(45deg)"
+}
+
 function Tooltip({
   className,
   placement = "top",
@@ -37,14 +47,7 @@ function Tooltip({
         className="z-50 size-2.5 rounded-[2px] bg-foreground fill-foreground"
         style={({ placement, defaultStyle }) => ({
           ...defaultStyle,
-          transform:
-            placement === "bottom"
-              ? "translate(-50%, calc(50% + 2px)) rotate(45deg)"
-              : placement === "top"
-                ? "translate(-50%, calc(-50% - 2px)) rotate(45deg)"
-                : placement === "left"
-                  ? "translate(calc(-50% - 2px), -50%) rotate(45deg)"
-                  : "translate(calc(50% + 2px), -50%) rotate(45deg)",
+          transform: arrowTransform(placement),
         })}
       />
     </TooltipPrimitive>

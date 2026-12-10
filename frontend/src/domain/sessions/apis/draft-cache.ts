@@ -5,10 +5,10 @@ import type { SessionDto } from '@/api/generated/models/types/session-dto'
 import { getSession } from '@/api/generated/sessions/clients/get-session'
 import { retryUnlessRefused } from '@/lib/problem-details'
 
-import { SessionKeys, type DraftChannel } from '../apis/session.keys'
-import { patchTimelineRow } from '../apis/timeline-cache'
+import { SessionKeys, type DraftChannel } from './session.keys'
+import { patchTimelineRow } from './timeline-cache'
 import { mentionedPersonIds, plainPreviewOf } from '../editor/content'
-import { isARowThatIsGone, isFinalRefusal } from './serial-saver'
+import { isARowThatIsGone, isFinalRefusal } from '../autosave/serial-saver'
 
 /** A refused read is no refusal of the words, so the save goes again. A read of an entry that is gone moves the words. */
 export const asReadFailure = (error: unknown): never => {
@@ -45,9 +45,11 @@ export function keepSessionCurrent(queryClient: QueryClient, channel: DraftChann
   const isRaw = channel === 'raw'
   const key = SessionKeys.detail(id)
   const isLoaded = queryClient.getQueryData(key) !== undefined
-  void queryClient.cancelQueries({ queryKey: key, exact: true }).then(() => {
+  const cancelling = queryClient.cancelQueries({ queryKey: key, exact: true })
+  void (async () => {
+    await cancelling
     if (!isLoaded) void queryClient.invalidateQueries({ queryKey: key, exact: true })
-  })
+  })()
   queryClient.setQueryData<SessionDto>(key, (session) => {
     if (!session) return session
     const draftRevision = reply.draftRevision ?? session.rawDraftRevision

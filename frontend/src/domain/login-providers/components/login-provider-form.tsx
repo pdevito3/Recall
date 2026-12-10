@@ -78,6 +78,11 @@ interface LoginProviderFormProps {
   onSaved: () => void
 }
 
+function secretHintOf(provider: LoginProviderDto | undefined) {
+  if (!provider) return 'The secret that the provider gave Recall. The server encrypts it, and no page shows it again.'
+  return provider.secretState === 'Unreadable' ? 'The server cannot read the saved secret. Enter it again.' : 'Leave this blank to keep the saved secret.'
+}
+
 export function LoginProviderForm({ provider, onSaved }: LoginProviderFormProps) {
   const queryClient = useQueryClient()
   const add = useAddLoginProvider()
@@ -136,11 +141,7 @@ export function LoginProviderForm({ provider, onSaved }: LoginProviderFormProps)
   // A result of Test describes the values that it sent, so a change to one of them clears it.
   const discoveryField = (name: 'issuer' | 'caCertificatePath') => form.register(name, { onChange: () => test.reset() })
 
-  const secretHint = !provider
-    ? 'The secret that the provider gave Recall. The server encrypts it, and no page shows it again.'
-    : provider.secretState === 'Unreadable'
-      ? 'The server cannot read the saved secret. Enter it again.'
-      : 'Leave this blank to keep the saved secret.'
+  const secretHint = secretHintOf(provider)
 
   return (
     <form onSubmit={(event) => void handleSubmit(event)} noValidate className="flex flex-col gap-4">

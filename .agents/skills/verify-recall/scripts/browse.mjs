@@ -11,7 +11,7 @@
 // --keep-data skips the copy and the restore, so the rows of the recipe stay for a look at them.
 //
 // A recipe is an ES module with a default export:
-//   export default async ({ page, context, stack, expect, step, capture, settle, login, logout, speech }) => { ... }
+//   export default async ({ page, context, stack, expect, step, capture, settle, login, signIn, logout, speech }) => { ... }
 //
 // Evidence goes to artifacts/verify/<RUN_ID>/<label>/ (label defaults to the recipe file name):
 //   steps.log      each step with ok/FAIL and its duration
@@ -287,6 +287,16 @@ async function screenshotWholePage(file) {
 //   ZeroFactor (default): admin@example.com (Admin User), user@example.com (Test User). One click signs in.
 //   DuendeDemo: bob (Bob Smith), alice (Alice Smith). The password is the user name.
 async function login(user) {
+  await signIn(user)
+  await page.waitForURL((u) => u.origin === new URL(stack.urls.web).origin, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible({ timeout: 15_000 })
+  const { name } = await page.evaluate(async () => (await fetch('/auth/me', { headers: { 'X-CSRF': '1' } })).json())
+  if (!name) throw new Error(`The session from ${stack.authProvider} has no name.`)
+  return { name }
+}
+
+// Signs in at the login page of the IdP, and does not wait for the SPA, so a recipe can check a refused sign-in.
+async function signIn(user) {
   if (page.url() === 'about:blank') await page.goto('/', { waitUntil: 'commit' })
   switch (stack.authProvider.toLowerCase()) {
     case 'zerofactor':
@@ -296,13 +306,8 @@ async function login(user) {
       await signInAtDuendeDemo(user ?? 'bob')
       break
     default:
-      throw new Error(`login() cannot sign in at ${stack.authProvider}. See frontend/e2e/idps/ for its login form.`)
+      throw new Error(`signIn() cannot sign in at ${stack.authProvider}. See frontend/e2e/idps/ for its login form.`)
   }
-  await page.waitForURL((u) => u.origin === new URL(stack.urls.web).origin, { waitUntil: 'domcontentloaded', timeout: 60_000 })
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible({ timeout: 15_000 })
-  const { name } = await page.evaluate(async () => (await fetch('/auth/me', { headers: { 'X-CSRF': '1' } })).json())
-  if (!name) throw new Error(`The session from ${stack.authProvider} has no name.`)
-  return { name }
 }
 
 // The 0factor login page lists the seeded users. A click on a user signs in.
@@ -335,7 +340,7 @@ let error = null
 let data = { restored: false, changes: {} }
 try {
   if (recipe.loadError) throw recipe.loadError
-  await recipe.default({ page, context, stack, expect, step, capture, settle, login, logout, speech })
+  await recipe.default({ page, context, stack, expect, step, capture, settle, login, signIn, logout, speech })
 } catch (e) {
   status = 'failed'
   error = e.message

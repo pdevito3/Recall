@@ -128,7 +128,7 @@ export function ImportSkill() {
           Then give the agent the recall-import skill. It tells the agent how to split your old journal into entries and put them in a batch. Copy the skill, and save it as a skill of the agent, or paste it at the start of a chat. For Claude Code, save it as <code className={inlineCode}>~/.claude/skills/recall-import/SKILL.md</code>.
         </p>
         <Collapsible isExpanded={isExpanded} onExpandedChange={setIsExpanded} className="rounded-lg border">
-          <div className={rowClass}>
+          <div data-slot="skill-row" className={rowClass}>
             {/* The trigger has no fill and no left padding, so its arrow starts at the left edge of the text in the rows above.
                 The margin takes away the 1 px border of the button and the empty space at the left of the glyph (5.5 px of 16 px). That space stays in the button, so the focus ring clears the arrow. The right padding keeps the ring off the text.
                 The glyph turned down is 2 px of 16 px wider at the left, so the open arrow moves right by that much.

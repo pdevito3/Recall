@@ -29,7 +29,7 @@ export function importsPage(page: Page) {
 
     async openSettings() {
       await page.goto('/settings')
-      await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+      await expect(at.settingsHeading).toBeVisible()
     },
 
     async isInsideTheWindowWidth(element: Locator) {

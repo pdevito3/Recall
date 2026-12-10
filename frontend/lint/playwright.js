@@ -45,6 +45,13 @@ const playwrightTestMessage = 'Import test and expect from @tests/support/fixtur
 
 export const testOnlyMessage = 'Remove test.only. CI runs each test.'
 
+export const cssSelectorMessage = 'Do not find an element by a CSS class, a tag, a tag chain, or an XPath. Find it by its role and name with getByRole, or by getByLabel. If the element has no role or name, give it one in the app. An attribute selector such as [data-slot="sidebar"] or [aria-current] is the last choice.'
+export const taskSelectorMessage = 'A task does not know a selector. Move the selector to the *.locators.ts file of the feature, and read it through `at`.'
+export const locatorWaitMessage = 'A locators file does not wait. Move the wait to a task in the *.tasks.ts file of the feature, and arm it before the action.'
+export const builderImportMessage = 'A builder imports nothing from Playwright or Vitest. It makes test data only, so the unit tests and the functional tests can both use it. Take the types from the generated client.'
+
+export const toastCountMessage = 'toHaveCount retries, so it passes when a toast closes. To prove that only N toasts show, wait for the toast with toBeVisible, then read the count once: `expect(await at.toasts.count()).toBe(N)`.'
+
 export default {
   meta: { name: 'playwright' },
   rules: {
@@ -68,6 +75,21 @@ export default {
     'spec-no-playwright-test': selectorRule([
       { selector: "ImportDeclaration[source.value='@playwright/test'] > :matches(ImportSpecifier[imported.name=/^(test|expect)$/], ImportNamespaceSpecifier)", message: playwrightTestMessage },
       { selector: "ExportNamedDeclaration[source.value='@playwright/test'] > ExportSpecifier[local.name=/^(test|expect)$/], ExportAllDeclaration[source.value='@playwright/test']", message: playwrightTestMessage },
+    ]),
+    'no-css-selector': selectorRule([
+      { selector: "CallExpression[callee.property.name='locator'] > :matches(Literal, TemplateLiteral).arguments:first-child:not([value=/^(\\[(data-[a-z-]+=\"[^\"]*\"|aria-current)\\])+$/])", message: cssSelectorMessage },
+    ]),
+    'tasks-no-locator': selectorRule([
+      { selector: 'CallExpression[callee.property.name=/^(locator|frameLocator|getBy(Role|Text|Label|Placeholder|AltText|Title|TestId))$/]', message: taskSelectorMessage },
+    ]),
+    'locators-no-wait': selectorRule([
+      { selector: 'CallExpression[callee.property.name=/^waitFor/]', message: locatorWaitMessage },
+    ]),
+    'builder-no-test-import': selectorRule([
+      { selector: "ImportDeclaration[source.value=/^(@playwright\\u002Ftest|vitest|@tests\\u002Fsupport\\u002Ffixtures)$/]", message: builderImportMessage },
+    ]),
+    'spec-no-toast-count': selectorRule([
+      { selector: "CallExpression[callee.property.name='toHaveCount']:not([arguments.0.value=0])[callee.object.callee.name='expect']:matches([callee.object.arguments.0.property.name=/toasts?$/i], [callee.object.arguments.0.callee.property.name=/toasts?$/i])", message: toastCountMessage },
     ]),
     'spec-no-timer': selectorRule([
       { selector: "CallExpression[callee.name='setTimeout']", message: 'A spec does not wait for a time. Wait for a response or a state in a task in the *.tasks.ts file of the feature.' },

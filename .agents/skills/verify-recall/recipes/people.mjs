@@ -136,8 +136,7 @@ export default async ({ page, step, capture, expect, login }) => {
   await step('a third Jane that another device adds joins the choice when the open entry reads its Session again', async () => {
     const added = await api(page, 'POST', '/api/v1/people', { label: 'Jane' })
     expect(added.status).toBe(201)
-    await page.waitForResponse((r) => isCall('GET', `/api/v1/sessions/${sessionId}`)(r) && r.ok(), { timeout: 45_000 })
-    await expect(choices.getByRole('button', { name: /^Tag / })).toHaveCount(3)
+    await expect(choices.getByRole('button', { name: /^Tag / })).toHaveCount(3, { timeout: 45_000 })
     await expect(page.getByRole('button', { name: `Tag ${label}`, exact: true })).toHaveCount(0)
     await choices.scrollIntoViewIfNeeded()
     await capture('third-jane-joined-the-choice')
@@ -189,7 +188,7 @@ export default async ({ page, step, capture, expect, login }) => {
   })
 
   await step('the @ picker of the editor shows the full name under each Jane', async () => {
-    const editor = page.locator('.ProseMirror').first()
+    const editor = page.getByRole('textbox', { name: 'Your words', exact: true })
     await editor.click()
     await page.keyboard.press('End')
     await page.keyboard.type(` @${label}`)

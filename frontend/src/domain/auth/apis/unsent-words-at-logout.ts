@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 import { capturesOf, subscribeToAudioStore, type StoredCapture } from '@/domain/capture/audio-store'
 import { progressOf, unsentAudioOf } from '@/domain/capture/upload-plan'
-import { endOnServer, forgetCaptures, sendStoredAudioBeforeSignOut } from '@/domain/capture/upload-queue'
+import { endOnServer, forgetCaptures, sendStoredAudioBeforeSignOut } from '@/domain/capture/apis/upload-queue'
 import { stopRecordingOfThisTab } from '@/domain/capture/use-capture'
 import { writePointer } from '@/domain/sessions/autosave/composer-pointer'
 import { stopDraftSavers } from '@/domain/sessions/autosave/draft-saver'
@@ -94,12 +94,18 @@ function ask(first: Omit<Question, 'answer'>, owner: string | null) {
     show(first.audio)
     if (!owner) return
     stopFollowing = subscribeToAudioStore(() => {
-      void capturesOf(owner).then((captures) => {
+      void (async () => {
+        let captures: StoredCapture[]
+        try {
+          captures = await capturesOf(owner)
+        } catch {
+          return
+        }
         const audio = unsentAudioOf(captures)
         if (question !== shown || progressOf(audio) === progressOf(shown.audio)) return
         if (audio.length === 0 && first.unsent.length === 0 && !first.isATagUnsaved) answerAboutUnsentWords('keep')
         else show(audio)
-      }, () => undefined)
+      })()
     })
   })
 }

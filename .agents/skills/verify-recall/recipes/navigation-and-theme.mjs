@@ -2,7 +2,7 @@
 export default async ({ page, step, capture, settle, expect, login }) => {
   const breadcrumb = page.getByRole('navigation', { name: 'breadcrumb', exact: true })
   const toggleSidebar = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' })
-  const announcement = page.getByTestId('page-announcement')
+  const announcement = page.locator('[data-slot="page-announcement"]')
 
   await step('log in', () => login())
 

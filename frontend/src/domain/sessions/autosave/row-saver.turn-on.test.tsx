@@ -149,7 +149,10 @@ test('a click on whose reply was lost ends the ask, because the row holds the ch
     const answer = api.put(values, version)
     if (!isReplyLost) return answer
     isReplyLost = false
-    return answer.then(() => Promise.reject(new Error('Network Error')))
+    return (async () => {
+      await answer
+      throw new Error('Network Error')
+    })()
   } }, copy, { rules: rulesOfLocation })
 
   saver.edit({ capture: true })

@@ -183,7 +183,7 @@ export function DraftEditor({ session, channel }: { session: SessionDto; channel
           revision={opened.key}
           initialText={opened.text}
           label={channelLabels[channel]}
-          autoFocus={opened.takesFocus}
+          takesFocus={opened.takesFocus}
           onChange={(text) => {
             currentText.current = text
             setChangeNote(null)

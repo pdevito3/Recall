@@ -46,7 +46,11 @@ export function returnUrlOf({ pathname, search, hash }: Pick<Location, 'pathname
 /** Replaces the page in the history, so that Back from the login of the provider does not come back to a page that goes to the login again. */
 export function login(returnUrl: string = '/'): void {
   if (logoutInFlight) {
-    void logoutInFlight.then(() => login(returnUrl))
+    const loggingOut = logoutInFlight
+    void (async () => {
+      await loggingOut
+      login(returnUrl)
+    })()
     return
   }
   leaveTheApp({ why: 'sessionEnded', to: afterSignOut ?? loginPageFor(returnUrl) })

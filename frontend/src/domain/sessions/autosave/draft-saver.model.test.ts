@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 
 import { allKeys, restartTabNames, Tab, typedSomewhere, type Notice, type Trace } from '@/test/draft-model-tab'
-import { channels, delay, everyTab, freshModel, locks, modelClients, owner, passUntil, randomFrom, setUpTheModel, storageWith, tearDownTheModel, tokensIn, world, type Random, type Row } from '@/test/draft-model-world'
+import { channels, delay, everyTab, freshModel, locks, modelClients, owner, passUntil, randomFrom, setUpTheModel, stampOfNow, storageWith, tearDownTheModel, tokensIn, world, type Random, type Row } from '@/test/draft-model-world'
 
 
 vi.mock('@/api/generated/sessions/clients/add-session', () => ({ addSession: modelClients.addSession }))
@@ -74,6 +74,12 @@ function wordsThatVanished(tabs: Tab[], storage: Storage, trace: Trace) {
 
 const chunksPushedOut = () => world.rows.flatMap((row) => row.chunks.filter((chunk) => !row.text.includes(chunk)).map((chunk) => `${chunk} in ${row.id}`))
 
+function queryFaultOf(roll: number): 'none' | 'rejects' | 'hangs' {
+  if (roll < 3) return 'rejects'
+  if (roll < 6) return 'hangs'
+  return 'none'
+}
+
 class ModelRun {
   private readonly random: Random
   private readonly tabs: Tab[] = []
@@ -97,8 +103,7 @@ class ModelRun {
     // A third stream from the seed, so that the faults of the lock manager do not change the steps of a seed.
     const faults = randomFrom(seed ^ 0x5bd1e995)
     if (hasQueryFaults) locks.queryFault = () => {
-      const roll = faults.below(100)
-      const fault = roll < 3 ? 'rejects' : roll < 6 ? 'hangs' : 'none'
+      const fault = queryFaultOf(faults.below(100))
       if (fault !== 'none') this.note(`the lock manager ${fault === 'rejects' ? 'fails' : 'never answers'} a query`)
       return fault
     }
@@ -293,7 +298,7 @@ class ModelRun {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const read = await world.getSession({ path: { id: row.id } }).catch(() => null)
       if (!read) return
-      const body = { text: typedSomewhere(read.rawText, token, this.random), baseRevision: read.rawDraftRevision, savedAt: new Date().toISOString() }
+      const body = { text: typedSomewhere(read.rawText, token, this.random), baseRevision: read.rawDraftRevision, savedAt: stampOfNow() }
       const reply = await world.saveRaw({ path: { id: row.id }, body }).catch(() => null)
       if (reply?.outcome === 'Won') {
         row.chunks.push(token)
@@ -322,9 +327,13 @@ class ModelRun {
   private async signOut(tab: Tab) {
     const index = tab.name
     // As on the page, the dialog lists the words once each tab reported and the savers of this tab settled, or at 5 s. The person answers at once.
-    const list = () => passUntil(tab
-      .run(() => Promise.all([tab.keys.askOtherTabsToSettle(5000), Promise.race([tab.savers.settleDraftSavers(), delay(5000)])]))
-      .then(([otherTabs]) => tab.run(() => tab.savers.unsentWordsOnThisDevice(owner, otherTabs))))
+    const list = () => {
+      const settling = tab.run(() => Promise.all([tab.keys.askOtherTabsToSettle(5000), Promise.race([tab.savers.settleDraftSavers(), delay(5000)])]))
+      return passUntil((async () => {
+        const [otherTabs] = await settling
+        return tab.run(() => tab.savers.unsentWordsOnThisDevice(owner, otherTabs))
+      })())
+    }
     let shown = await list()
     const discards = this.random.chance(0.3)
     for (;;) {

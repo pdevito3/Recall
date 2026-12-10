@@ -111,7 +111,7 @@ export function toastDemoPage(page: Page) {
 
     async spaceUnderText(message: string) {
       const toast = at.toast(message)
-      const text = (await toast.getByText(message, { exact: true }).boundingBox())!
+      const text = (await at.toastText(message).boundingBox())!
       const box = (await toast.boundingBox())!
       const bottomEdge = await toast.evaluate((node) => {
         const style = getComputedStyle(node)

@@ -82,9 +82,18 @@ function withoutWord(text: string, token: string): string {
   const cut = (words: string) => words.replace(new RegExp(`(^|\\s+)${token}(?=\\s|$)`), '')
   const document = parseDocument(text)
   if (!document) return cut(text)
-  const strip = (node: JSONContent): JSONContent =>
-    node.type === 'text' ? { ...node, text: cut(node.text ?? '') } : node.content ? { ...node, content: node.content.map(strip).filter((child) => child.type !== 'text' || child.text !== '') } : node
+  const strip = (node: JSONContent): JSONContent => {
+    if (node.type === 'text') return { ...node, text: cut(node.text ?? '') }
+    if (!node.content) return node
+    return { ...node, content: node.content.map(strip).filter((child) => child.type !== 'text' || child.text !== '') }
+  }
   return JSON.stringify(strip(document))
+}
+
+function textAtRevision(row: Row | undefined, revision: number): string {
+  if (row === undefined || revision === 0) return ''
+  if (revision === row.draftRevision) return row.text
+  return row.revisions.find(({ number }) => number === revision)?.text ?? ''
 }
 
 export class Tab {
@@ -155,7 +164,7 @@ export class Tab {
   openDraft(clientSessionId: string, sessionId: string | null, baseRevision: number, isNewEntry = false) {
     // As the entry page, the saver starts from the read of the page: the text of the Draft at its revision.
     const row = world.rows.find((other) => other.id === sessionId)
-    const baseText = row === undefined || baseRevision === 0 ? '' : baseRevision === row.draftRevision ? row.text : (row.revisions.find(({ number }) => number === baseRevision)?.text ?? '')
+    const baseText = textAtRevision(row, baseRevision)
     const target = { owner, channel: 'raw' as const, clientSessionId, startedAt: '2026-11-07T00:00:00.000Z', sessionId, baseRevision, baseText }
     this.run(() => {
       const saver = this.mod.draftSaverFor(target, this.queryClient, isNewEntry)

@@ -8,7 +8,7 @@ Server state is the data that the API returns. TanStack Query owns it. It caches
 2. Never copy server state into `useState`, a context, or a store. Read it from the query each time.
 3. Put all the values that the query function uses in the query key.
 4. Make the query keys with a key factory in `[area].keys.ts`.
-5. Call the generated client in a hand-written hook in `domain/[area]/apis/`. Do not write an API function or a DTO type by hand. Kubb generates them. See [frontend.md](../frontend.md#api-contract).
+5. Call the generated client in a hand-written hook in `domain/[area]/apis/`, or in a module of that folder that lives for the tab, such as the upload queue of `domain/capture/apis/`. Do not write an API function or a DTO type by hand. Kubb generates them. See [frontend.md](../frontend.md#api-contract).
 6. After a mutation, invalidate each query that the mutation changes.
 7. Show the loading state and the error state of each query.
 8. Show what the Server allows. Do not copy a state machine, a permission check, or a business limit. To show a button for an action, read `allowedActions` or a flag of the DTO. If the DTO does not have the answer, add it on the Server (rule 11 of [dtos-and-mappings.md](../backend/dtos-and-mappings.md)). `domain/users/components/user-actions.tsx` shows a control for each allowed action of a user that a page sends. A `Record` of the generated union gives each action its control, or `null` while no page sends it.

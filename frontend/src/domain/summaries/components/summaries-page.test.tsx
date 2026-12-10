@@ -1,13 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
 import type { SummaryDto } from '@/api/generated/models/types/summary-dto'
 import type { UserSettingDto } from '@/api/generated/models/types/user-setting-dto'
 import { apiClient } from '@/lib/api-client'
-import { parseTimeZone, todayAt } from '@/lib/zoned-time'
 import { routeTree } from '@/routeTree.gen'
 import type { Answer } from '@/test/answer'
 import { member, signedInMember } from '@/test/session'
@@ -142,7 +141,7 @@ test('an answer that the app cannot use names the model as the likely cause, and
 
 test('an Admin who sees an answer that the app cannot use gets a link to the Model providers page', async () => {
   // Arrange
-  const admin = { ...member, roles: ['Admin'], permissions: ['manage_model_providers'] }
+  const admin = { ...member, roles: ['Admin'], permissions: ['manage_model_providers'], canManageModelProviders: true }
   const { screen } = await openPage('/summaries?period=Week&date=2026-06-03', [
     { method: 'GET', path: `/api/v1/users/by-identifier/${member.identifier}`, body: admin },
     open(weekPath, week({ status: 'Failed', failure: 'BadModelOutput', content: '' })),
@@ -252,9 +251,14 @@ test('Previous is off in the first year that the Server takes', async () => {
 
 test('a period or a date that the contract refuses falls back to the Day of today in the time zone of Settings, not of the browser', async () => {
   // Arrange
-  const today = todayAt(parseTimeZone(settingZone), new Date())
-  const todayPath = `/api/v1/summaries/Day/${today.toString()}`
-  const empty = week({ id: null, period: 'Day', periodDate: today.toString(), periodLastDate: today.toString(), status: 'Missing', content: '', sourceCount: 0 })
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-01T05:00:00Z'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const today = '2026-08-31'
+  const todayPath = `/api/v1/summaries/Day/${today}`
+  const empty = week({ id: null, period: 'Day', periodDate: today, periodLastDate: today, status: 'Missing', content: '', sourceCount: 0 })
   const { screen } = await openPage('/summaries?period=Fortnight&date=2026-02-30', [open(todayPath, empty)])
 
   // Assert

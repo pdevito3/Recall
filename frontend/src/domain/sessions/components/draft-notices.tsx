@@ -51,11 +51,15 @@ export function EntryNotice({ label, text, sessionId, onDismiss }: { label: stri
 }
 
 export function CopyWords({ words }: { words: string }) {
-  const copy = () =>
-    copyToClipboard(plainWordsOf(words)).then(
-      () => Notification.success('Words copied'),
-      () => Notification.error('The browser did not copy the words. Open this page in a newer browser and try again.'),
-    )
+  const copy = async () => {
+    try {
+      await copyToClipboard(plainWordsOf(words))
+    } catch {
+      Notification.error('The browser did not copy the words. Open this page in a newer browser and try again.')
+      return
+    }
+    Notification.success('Words copied')
+  }
   return <Button variant="outline" onPress={() => void copy()}>Copy words</Button>
 }
 

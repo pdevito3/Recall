@@ -110,23 +110,26 @@ function AskForIssue({ user, isSelf, isPending, settings, onIssue }: AskForIssue
     ? 'This ends each of your other sessions and personal access tokens. You stay signed in here.'
     : `This ends each session and personal access token of ${user.fullName}, so they sign in again${passwordsOff ? '' : ' with the new password'}.`
 
+  const settingNotice =
+    settings.isError && !settings.isFetching ? (
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+        <p>The password login setting did not load, so Recall cannot say what this password does.</p>
+        <Button variant="outline" size="sm" onPress={() => void settings.refetch()}>
+          Try again
+        </Button>
+      </div>
+    ) : (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading the password login setting
+      </p>
+    )
+
   return (
     <form onSubmit={(event) => void handleSubmit(event)} noValidate className="flex flex-col gap-4">
       <ResponsiveDialogHeader>
         <ResponsiveDialogTitle>Set a temporary password for {user.fullName}?</ResponsiveDialogTitle>
         {passwordsOff === undefined ? (
-          settings.isError && !settings.isFetching ? (
-            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-              <p>The password login setting did not load, so Recall cannot say what this password does.</p>
-              <Button variant="outline" size="sm" onPress={() => void settings.refetch()}>
-                Try again
-              </Button>
-            </div>
-          ) : (
-            <p role="status" className="text-sm text-muted-foreground">
-              Loading the password login setting
-            </p>
-          )
+          settingNotice
         ) : (
           <ResponsiveDialogDescription>
             {passwordsOff
@@ -185,11 +188,15 @@ function IssuedPassword({ user, issued, isSelf, passwordsOff }: { user: UserDto;
     minute: '2-digit',
   })
 
-  const handleCopy = () =>
-    copyToClipboard(issued.password).then(
-      () => Notification.success('Password copied'),
-      () => Notification.error('The browser did not copy the password. Select the password, and copy it by hand.'),
-    )
+  const handleCopy = async () => {
+    try {
+      await copyToClipboard(issued.password)
+    } catch {
+      Notification.error('The browser did not copy the password. Select the password, and copy it by hand.')
+      return
+    }
+    Notification.success('Password copied')
+  }
 
   return (
     <div className="flex flex-col gap-4">

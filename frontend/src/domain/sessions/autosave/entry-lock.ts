@@ -98,6 +98,11 @@ const lockNameOf = (owner: string, clientSessionId: string) => `recall.edit.${en
 const webLocks: LockManager | undefined = typeof navigator === 'undefined' ? undefined : navigator.locks
 const hasWebLocks = () => webLocks !== undefined
 
+function lockOptionsOf(how: Ask, waitInLine: AbortController | null): LockOptions {
+  if (how === 'steal') return { steal: true }
+  return how === 'ifFree' ? { ifAvailable: true } : { signal: waitInLine?.signal }
+}
+
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
 /** The longest wait for the lock manager to answer the query of a grant. A slow answer under load must still come in time. */
@@ -107,10 +112,16 @@ export const queryWaitMs = 5_000
 function lockManagerAnswers(manager: LockManager): Promise<boolean> {
   return new Promise((resolve) => {
     const limit = setTimeout(() => resolve(false), queryWaitMs)
-    manager.query().then(
-      () => resolve(true),
-      () => resolve(false),
-    ).finally(() => clearTimeout(limit))
+    const asking = manager.query()
+    void (async () => {
+      try {
+        await asking
+        resolve(true)
+      } catch {
+        resolve(false)
+      }
+      clearTimeout(limit)
+    })()
   })
 }
 
@@ -336,7 +347,7 @@ export class EntryLock {
     }
     const waitInLine = how === 'inLine' ? new AbortController() : null
     if (waitInLine) this.waitInLine = waitInLine
-    const options: LockOptions = how === 'steal' ? { steal: true } : how === 'ifFree' ? { ifAvailable: true } : { signal: waitInLine?.signal }
+    const options = lockOptionsOf(how, waitInLine)
     let isHeld = false
     webLocks
       .request(this.name, options, async (lock) => {

@@ -14,8 +14,7 @@ export const appShell = (page: Page) => ({
   // The Dismiss button of a React Aria overlay is for a screen reader only, and it has no size on the screen.
   mobileSidebarControls: page
     .locator('[data-slot="sidebar"][data-mobile="true"]')
-    .getByRole('button')
-    .and(page.locator(':not([aria-label="Dismiss"])'))
+    .getByRole('button', { name: /^(?!Dismiss$)/ })
     .or(page.locator('[data-slot="sidebar"][data-mobile="true"]').getByRole('link')),
   mobileSidebarAppName: page.locator('[data-slot="sidebar"][data-mobile="true"]').getByText('Recall', { exact: true }),
   journalNavigationLink: page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Journal' }),
@@ -26,7 +25,7 @@ export const appShell = (page: Page) => ({
   sidebarTrigger: page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }),
   sidebarToggles: page.getByRole('button', { name: 'Toggle Sidebar' }),
   sidebarRail: page.locator('[data-slot="sidebar-rail"]'),
-  canvas: page.locator('body'),
+  canvasColor: () => page.evaluate(() => getComputedStyle(document.body).backgroundColor),
   frame: page.locator('[data-slot="sidebar-wrapper"]'),
   content: page.locator('[data-slot="sidebar-inset"]'),
   pageHeading: page.getByRole('main').getByRole('heading', { level: 1 }),

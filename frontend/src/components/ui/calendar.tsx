@@ -1,6 +1,6 @@
 "use client"
 
-import { useContext, useState, useEffect, useCallback, useId } from "react"
+import { useContext, useState, useCallback, useId } from "react"
 import { CalendarDate } from "@internationalized/date"
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -285,19 +285,19 @@ function JollyCalendar<T extends AriaDateValue>({
     return todayAt(timeZone, new Date())
   })
 
-  // Sync focusedValue when value changes externally
-  useEffect(() => {
+  const [shownValue, setShownValue] = useState(value)
+  if (value !== shownValue) {
+    setShownValue(value)
     if (value) {
       const calDate = value as CalendarDate
       setFocusedValue(new CalendarDate(calDate.year, calDate.month, calDate.day))
     }
-  }, [value])
+  }
 
   const handleQuickSelect = useCallback((date: CalendarDate) => {
     // Update focused value to navigate calendar view to selected date
     setFocusedValue(date)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onChange?.(date as any)
+    onChange?.(date as T)
   }, [onChange])
 
   // A date that the user is still typing, or a cleared field. It shows in the field while the value is null.
@@ -307,20 +307,16 @@ function JollyCalendar<T extends AriaDateValue>({
     if (isTypedInFull(newValue)) {
       setTypedDate(null)
       setFocusedValue(newValue as CalendarDate)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      onChange?.(newValue as any)
+      onChange?.(newValue as T)
     } else {
       setTypedDate(newValue)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      if (value) onChange?.(null as any)
+      if (value) onChange?.(null)
     }
   }, [onChange, value])
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleCalendarChange = useCallback((newValue: any) => {
-    const calDate = newValue as CalendarDate
-    setFocusedValue(calDate)
-    onChange?.(newValue)
+  const handleCalendarChange = useCallback((newValue: AriaDateValue) => {
+    setFocusedValue(newValue as CalendarDate)
+    onChange?.(newValue as T)
   }, [onChange])
 
   const fieldDate = value ?? typedDate
@@ -437,8 +433,7 @@ function JollyRangeCalendar<T extends AriaDateValue>({
   const handleQuickSelect = useCallback((range: { start: CalendarDate; end: CalendarDate }) => {
     // Update focused value to navigate calendar view to selected range start
     setFocusedValue(range.start)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onChange?.({ start: range.start, end: range.end } as any)
+    onChange?.({ start: range.start as T, end: range.end as T })
   }, [onChange])
 
   // The typed dates while they do not make a range. They show in the fields while the value is null.
@@ -448,8 +443,7 @@ function JollyRangeCalendar<T extends AriaDateValue>({
     const fields = { ...(value ?? draft), ...edit }
     const range = rangeOf(fields)
     setDraft(range ? {} : fields)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if (range || value) onChange?.(range as any)
+    if (range || value) onChange?.(range as RangeValue<T> | null)
   }, [onChange, value, draft])
 
   const handleStartDateChange = useCallback((newValue: AriaDateValue | null) => {

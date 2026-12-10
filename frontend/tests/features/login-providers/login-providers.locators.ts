@@ -54,6 +54,6 @@ export const loginProviders = (page: Page) => {
     keepOn: turnOffAsk.getByRole('button', { name: 'Keep password login on' }),
     toast: (text: string) => page.getByRole('alertdialog').filter({ hasText: text }),
     pageOverflow: () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-    controls: page.locator('main').getByRole('button').or(page.locator('main input:not([type=hidden])')),
+    controls: page.getByRole('main').getByRole('button').or(page.getByRole('main').locator('[data-slot="input"]')),
   }
 }

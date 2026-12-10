@@ -28,6 +28,13 @@ export function SummariesPage({ period, date, onPeriodChange }: SummariesPagePro
     if (picked) onPeriodChange(picked)
   }
 
+  const panelOf = (period: SummaryPeriod) => {
+    if (shownDate) return <SummaryPanel period={period} date={shownDate} />
+    if (setting.isError)
+      return <QueryError title="Your time zone did not load, so the page cannot tell which day is today." error={setting.error} onRetry={() => void setting.refetch()} />
+    return <p role="status" className="text-muted-foreground">Loading your time zone</p>
+  }
+
   return (
     <Page>
       <PageHeading>Summaries</PageHeading>
@@ -46,13 +53,7 @@ export function SummariesPage({ period, date, onPeriodChange }: SummariesPagePro
         </TabList>
         {SUMMARY_PERIODS.map((each) => (
           <TabPanel key={each} id={each} className="rounded-lg outline-none data-focus-visible:ring-3 data-focus-visible:ring-ring/50">
-            {shownDate ? (
-              <SummaryPanel period={each} date={shownDate} />
-            ) : setting.isError ? (
-              <QueryError title="Your time zone did not load, so the page cannot tell which day is today." error={setting.error} onRetry={() => void setting.refetch()} />
-            ) : (
-              <p role="status" className="text-muted-foreground">Loading your time zone</p>
-            )}
+            {panelOf(each)}
           </TabPanel>
         ))}
       </Tabs>

@@ -27,6 +27,9 @@ export const journal = (page: Page) => ({
   loadedEntries: page.getByRole('link').filter({ hasText: 'Entry number' }),
   sidebarToggle: page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }),
   userMenu: page.getByRole('button', { name: /^User menu for/ }),
+  sidebarSettingsLink: page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true }),
+  sidebarJournalLink: page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Journal', exact: true }),
+  settingsHeading: page.getByRole('heading', { level: 1, name: 'Settings' }),
 })
 
 export const entry = (page: Page) => ({
@@ -98,10 +101,11 @@ export const entry = (page: Page) => ({
   cleanupControls: page.getByRole('region', { name: 'Cleanup', exact: true }).getByRole('button'),
   toasts: page.getByRole('alertdialog'),
   pageOverflow: () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  settingsHeading: page.getByRole('heading', { level: 1, name: 'Settings' }),
 })
 
 export const unsent = (page: Page) => ({
-  wholePage: page.locator('body'),
+  anywhere: (text: string) => page.getByText(text),
   movedNotice: page.getByRole('status', { name: 'Your words moved' }),
   openNewEntry: page.getByRole('status', { name: 'Your words moved' }).getByRole('link', { name: 'Open the new entry' }),
   dismissMoved: page.getByRole('status', { name: 'Your words moved' }).getByRole('button', { name: 'Dismiss' }),

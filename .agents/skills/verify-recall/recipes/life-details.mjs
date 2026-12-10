@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 
+const fakeModel = /Fake Model One|fake-model-1/
+
 const fakeBinary = fileURLToPath(new URL('../../../../tests/Recall.FakeModelProvider/bin/Debug/net10.0/Recall.FakeModelProvider.dll', import.meta.url))
 
 const freePort = () =>
@@ -15,20 +17,19 @@ const freePort = () =>
     })
   })
 
-async function startFake(key) {
+async function startFake(key, expect) {
   const port = await freePort()
   const url = `http://127.0.0.1:${port}`
   const child = spawn('dotnet', [fakeBinary, url], { env: { ...process.env, FAKE_PROVIDER_KEY: key }, stdio: 'ignore' })
-  for (let tries = 0; tries < 100; tries++) {
-    const answered = await fetch(`${url}/control`).then((r) => r.ok, () => false)
-    if (answered) {
-      const control = (behavior) => fetch(`${url}/control`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(behavior) })
-      return { url, control, stop: () => child.kill('SIGTERM') }
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100))
+  const answers = () => fetch(`${url}/control`).then((r) => r.ok, () => false)
+  try {
+    await expect.poll(answers, { message: 'The fake did not start. Build the solution first.', timeout: 10_000, intervals: [100] }).toBe(true)
+  } catch (error) {
+    child.kill('SIGTERM')
+    throw error
   }
-  child.kill('SIGTERM')
-  throw new Error('The fake did not start. Build the solution first.')
+  const control = (behavior) => fetch(`${url}/control`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(behavior) })
+  return { url, control, stop: () => child.kill('SIGTERM') }
 }
 
 // The words of the entry. The answer of the fake keeps them as Cleaned and proposes two changes.
@@ -48,7 +49,7 @@ const cleanupReply = JSON.stringify({
 
 export default async ({ page, step, capture, expect, login }) => {
   const key = `fake-key-${randomUUID()}`
-  const fake = await startFake(key)
+  const fake = await startFake(key, expect)
   const main = page.getByRole('main')
   const proposals = page.getByRole('list', { name: 'Proposed changes' })
   const details = page.getByRole('list', { name: 'Your life details' })
@@ -72,7 +73,7 @@ export default async ({ page, step, capture, expect, login }) => {
       await card.getByRole('button', { name: 'Test connection' }).click()
       await expect(card.getByRole('status').filter({ hasText: 'Connected.' })).toBeVisible()
       await card.getByRole('button', { name: /Model of / }).click()
-      await page.getByRole('option').first().click()
+      await page.getByRole('option', { name: fakeModel }).click()
       await card.getByRole('button', { name: 'Make active' }).click()
       await expect(card.getByText('Active', { exact: true })).toBeVisible()
     })

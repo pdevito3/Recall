@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 export const imports = (page: Page) => ({
   nav: page.getByRole('link', { name: 'Imports', exact: true }),
   heading: page.getByRole('heading', { level: 1, name: 'Imports' }),
+  settingsHeading: page.getByRole('heading', { level: 1, name: 'Settings' }),
   batchHeading: (name: string) => page.getByRole('heading', { level: 1, name, exact: true }),
   empty: page.getByText(/^You have no import batches\./),
   batches: page.getByRole('list', { name: 'Your import batches' }),
@@ -56,13 +57,14 @@ export const imports = (page: Page) => ({
   copyMcpUrl: page.getByRole('button', { name: 'Copy MCP URL', exact: true }),
   claudeCodeCommand: page.getByRole('group', { name: 'Claude Code command', exact: true }),
   copyCommand: page.getByRole('button', { name: 'Copy command', exact: true }),
-  mcpUrlValue: page.getByRole('group', { name: 'MCP URL', exact: true }).locator('code'),
+  mcpUrlValue: page.getByRole('group', { name: 'MCP URL', exact: true }).getByRole('code'),
   tokenHeader: page.getByRole('region', { name: 'Import with an agent', exact: true }).getByText('Authorization: Bearer <your token>', { exact: true }),
-  tokenHeaderParagraph: page.getByRole('region', { name: 'Import with an agent', exact: true }).getByText('Authorization: Bearer <your token>', { exact: true }).locator('..'),
+  tokenHeaderParagraph: page.getByRole('region', { name: 'Import with an agent', exact: true }).getByRole('paragraph')
+    .filter({ has: page.getByText('Authorization: Bearer <your token>', { exact: true }) }),
   tokenHeaderParts: ['Authorization: Bearer', '<your token>'].map((part) =>
     page.getByRole('region', { name: 'Import with an agent', exact: true }).getByText('Authorization: Bearer <your token>', { exact: true }).getByText(part, { exact: true })),
-  commandValue: page.getByRole('group', { name: 'Claude Code command', exact: true }).locator('code'),
+  commandValue: page.getByRole('group', { name: 'Claude Code command', exact: true }).getByRole('code'),
   commandText: (command: string) => page.getByRole('group', { name: 'Claude Code command', exact: true }).getByText(command, { exact: true }),
-  skillRow: page.getByRole('button', { name: 'Copy skill', exact: true }).locator('..'),
+  skillRow: page.locator('[data-slot="skill-row"]'),
   text: (text: string) => page.getByText(text, { exact: true }),
 })

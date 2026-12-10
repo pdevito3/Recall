@@ -2,11 +2,6 @@ import { notifyManager, type QueryClient } from '@tanstack/react-query'
 
 import type { DraftSaveResultDto } from '@/api/generated/models/types/draft-save-result-dto'
 import type { SessionDto } from '@/api/generated/models/types/session-dto'
-import { addSession } from '@/api/generated/sessions/clients/add-session'
-import { getCleanedRevision } from '@/api/generated/sessions/clients/get-cleaned-revision'
-import { getRawRevision } from '@/api/generated/sessions/clients/get-raw-revision'
-import { saveCleanedDraft } from '@/api/generated/sessions/clients/save-cleaned-draft'
-import { saveRawDraft } from '@/api/generated/sessions/clients/save-raw-draft'
 import { Notification } from '@/components/notification'
 import { newUuid } from '@/lib/new-uuid'
 
@@ -15,7 +10,8 @@ import { refreshTimelineHead } from '../apis/timeline-cache'
 import { holdsEachWordOf, joinWords, mergeWords } from '../editor/content'
 import { mergeDraft } from '../editor/merge-draft'
 import { pointAtCreatedSession, pointAtNewEntry } from './composer-pointer'
-import { asReadFailure, keepSessionCurrent, patchRow, readSessionNow } from './draft-cache'
+import { asReadFailure, keepSessionCurrent, patchRow, readSessionNow } from '../apis/draft-cache'
+import { addSessionForDraft, readDraftRevision, saveDraft } from '../apis/draft-requests'
 import { draftKey, fateOfWords, newestFirst, queueOf, stampAfter, statesOf, waitAfterLosses, wordsOfAState, type DraftSnapshot, type DraftTarget, type WhyNewWords } from './draft-state'
 import { closeEntryLocks, lockOfEntry, type EntryLock, type HandedEntry, type HandOver, type LockParty } from './entry-lock'
 import { readOutbox, removeFromOutbox, writeToOutbox, type OutboxEntry } from './outbox'
@@ -234,7 +230,10 @@ export class DraftSaver implements LockParty {
   /** A hold can have joined the entry after Done, so these words can be newer than the words at Done. */
   newestWords() {
     const { conflict } = this.snapshot
-    return this.unsettledText() ?? (conflict === null ? this.wordsOnServer : conflict === 'wordsMovedToHistory' ? this.wordsInHistory : null)
+    const unsettled = this.unsettledText()
+    if (unsettled !== null && unsettled !== undefined) return unsettled
+    if (conflict === null) return this.wordsOnServer
+    return conflict === 'wordsMovedToHistory' ? this.wordsInHistory : null
   }
 
   /** The words a page must open with: those not yet settled, or those that the Draft does not hold. */
@@ -489,12 +488,14 @@ export class DraftSaver implements LockParty {
       return
     }
     // With no unsent words, the words of the editor are in the Draft. The page shows the last words until the Draft is read, so the older Draft does not show for a moment.
-    void this.queryClient.invalidateQueries({ queryKey: SessionKeys.detail(sessionId), exact: true }).then(() => {
+    const reading = this.queryClient.invalidateQueries({ queryKey: SessionKeys.detail(sessionId), exact: true })
+    void (async () => {
+      await reading
       // In the queue of the query, so the page has the read Draft when the last words go.
       notifyManager.schedule(() => {
         if (this.snapshot.editing === 'elsewhere' && this.wordsInKeyOfTheEditor() === null) this.update({ wordsOfTheEditor: null })
       })
-    })
+    })()
   }
 
   private wordsInKeyOfTheEditor() {
@@ -563,17 +564,13 @@ export class DraftSaver implements LockParty {
   private async sessionIdForSave(signal: AbortSignal) {
     if (this.snapshot.sessionId) return this.snapshot.sessionId
     const location = await this.target.location?.()
-    const created = await addSession({
-      body: {
-        clientSessionId: this.target.clientSessionId,
-        startedAt: this.target.startedAt,
-        timeZone: this.target.timeZone ?? null,
-        latitude: location?.latitude ?? null,
-        longitude: location?.longitude ?? null,
-      },
-      signal,
-      options: { suppressErrorToast: true },
-    })
+    const created = await addSessionForDraft({
+      clientSessionId: this.target.clientSessionId,
+      startedAt: this.target.startedAt,
+      timeZone: this.target.timeZone ?? null,
+      latitude: location?.latitude ?? null,
+      longitude: location?.longitude ?? null,
+    }, signal)
     this.afterCreate(created)
     return created.id
   }
@@ -622,8 +619,7 @@ export class DraftSaver implements LockParty {
   private async readBaseText(id: string, signal?: AbortSignal): Promise<string> {
     if (this.baseText !== null) return this.baseText
     const number = this.snapshot.baseRevision
-    const read = this.isRaw ? getRawRevision : getCleanedRevision
-    const { text } = await read({ path: { id, number }, signal, options: { suppressErrorToast: true } })
+    const { text } = await readDraftRevision(this.target.channel, id, number, signal)
     // A page that moved the base during the read gave a newer base, and it is exact too.
     if (this.baseText === null && this.snapshot.baseRevision === number) this.baseText = text
     if (this.baseText === null) throw new Error('The base moved during its read.')
@@ -645,10 +641,7 @@ export class DraftSaver implements LockParty {
   private async saveWords(change: Stamped<string>, signal: AbortSignal) {
     const id = await this.sessionIdForSave(signal)
     const body = { text: change.value, baseRevision: this.snapshot.baseRevision, savedAt: change.savedAt }
-    const options = { suppressErrorToast: true }
-    return this.isRaw
-      ? saveRawDraft({ path: { id }, body, signal, options })
-      : saveCleanedDraft({ path: { id }, body, signal, options })
+    return saveDraft(this.target.channel, id, body, signal)
   }
 
   /** The words go on as a new entry. With no room in storage, they are only in this page. */

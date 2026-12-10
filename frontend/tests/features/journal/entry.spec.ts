@@ -751,7 +751,7 @@ test.describe('deleting an entry', () => {
 
       expect(api.all('post', sessionsPaths.timeline)).toHaveLength(0)
       expect(await unsent.keys()).toEqual([])
-      await expect(unsent.at.wholePage).not.toContainText('Your words are safe')
+      await expect(unsent.at.anywhere('Your words are safe')).toHaveCount(0)
     })
   }
 })

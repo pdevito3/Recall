@@ -16,7 +16,7 @@ type ShownComposer = Partial<Pick<Composer, 'status' | 'isMergeNoted' | 'editorK
 const composerWith = (shown: ShownComposer): Composer => ({
   editorKey: 0,
   words: '',
-  autoFocus: false,
+  takesFocus: false,
   status: { kind: 'idle' },
   conflict: null,
   composingSessionId: null,

@@ -81,7 +81,17 @@ test('a slice that this browser refuses to store stops the recording', async () 
   recording = await startRecording(owner, undefined, onSliceFailed)
 
   // Assert
-  const stopped = await Promise.race([recording.ended.then(() => true), wait(3 * sliceMs).then(() => false)])
+  const ended = recording.ended
+  const stopped = await Promise.race([
+    (async () => {
+      await ended
+      return true
+    })(),
+    (async () => {
+      await wait(3 * sliceMs)
+      return false
+    })(),
+  ])
   expect(stopped).toBe(true)
   expect(onSliceFailed).toHaveBeenCalledOnce()
   expect(await storedSlices()).toBe(0)

@@ -59,5 +59,7 @@ export const users = (page: Page) => {
     leave: leaveQuestion.getByRole('button', { name: 'Leave', exact: true }),
     toast: (text: string) => page.getByRole('alertdialog').filter({ hasText: text }),
     toasts: page.getByRole('alertdialog'),
+    removeSignInMethod: (name: string) => page.getByRole('button', { name: `Remove ${name}`, exact: true }),
+    confirmRemove: page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }),
   }
 }

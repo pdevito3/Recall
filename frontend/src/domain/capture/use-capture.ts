@@ -9,7 +9,7 @@ import { isNotFound, useRecording, useRetryRecording } from './apis/get-recordin
 import { CaptureGoneError, capturesOf, removeCapture, subscribeToAudioStore, type StoredCapture } from './audio-store'
 import { captureViewOf, followedCapture, micReducer, waitingBesides, type MicEvent, type MicState } from './capture-view'
 import { MicStartError, recordingFormat, startRecording, type ActiveRecording } from './mic-recorder'
-import { discardStoredAudio, tryAgainToSend } from './upload-queue'
+import { discardStoredAudio, tryAgainToSend } from './apis/upload-queue'
 
 // The mic of this tab outlives the card, so a recording goes on when the person opens another page and shows again on return.
 let mic: MicState = { kind: 'idle' }
@@ -72,10 +72,16 @@ function useStoredCaptures(owner: string) {
     if (!owner) return
     let isCurrent = true
     const readAgain = () =>
-      void capturesOf(owner).then(
-        (captures) => isCurrent && setRead({ owner, captures, canStore: true, at: Date.now() }),
-        () => isCurrent && setRead({ owner, captures: [], canStore: false, at: Date.now() }),
-      )
+      void (async () => {
+        let captures: StoredCapture[]
+        try {
+          captures = await capturesOf(owner)
+        } catch {
+          if (isCurrent) setRead({ owner, captures: [], canStore: false, at: Date.now() })
+          return
+        }
+        if (isCurrent) setRead({ owner, captures, canStore: true, at: Date.now() })
+      })()
     readAgain()
     const stop = subscribeToAudioStore(readAgain)
     return () => {
@@ -91,14 +97,18 @@ function useMicPermission() {
     let status: PermissionStatus | null = null
     const follow = () => dispatch(status?.state === 'denied' ? { type: 'permissionDenied' } : { type: 'permissionAllowed' })
     // Safari before 16 has no permission query for the mic, and the first tap then tells.
-    navigator.permissions
-      ?.query({ name: 'microphone' as PermissionName })
-      .then((answer) => {
-        status = answer
-        follow()
-        answer.addEventListener('change', follow)
-      })
-      .catch(() => undefined)
+    const asking = navigator.permissions?.query({ name: 'microphone' as PermissionName })
+    if (asking)
+      void (async () => {
+        try {
+          const answer = await asking
+          status = answer
+          follow()
+          answer.addEventListener('change', follow)
+        } catch {
+          // With no answer, the first tap tells.
+        }
+      })()
     return () => status?.removeEventListener('change', follow)
   }, [])
 }
@@ -146,7 +156,10 @@ export function useCapture() {
     sendAgain: (clientRecordingId: string) => void tryAgainToSend(clientRecordingId),
     // A discard can delete the entry that the recording made, so the timeline reads its first page again.
     discard: (clientRecordingId: string) =>
-      void discardStoredAudio(stored?.captures.filter((one) => one.clientRecordingId === clientRecordingId) ?? []).then(() => refreshTimelineHead(queryClient)),
+      void (async () => {
+        await discardStoredAudio(stored?.captures.filter((one) => one.clientRecordingId === clientRecordingId) ?? [])
+        await refreshTimelineHead(queryClient)
+      })(),
   }
 }
 

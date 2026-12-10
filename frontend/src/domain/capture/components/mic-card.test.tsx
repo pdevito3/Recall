@@ -18,7 +18,7 @@ import { member, signedInMember } from '@/test/session'
 
 import { addCapture, capturesOf, removeCapture, storeSlice, updateCapture, type StoredCapture, type UploadProblem } from '../audio-store'
 import { sliceMs } from '../mic-recorder'
-import { settleStoppedUploadQueues } from '../upload-queue'
+import { settleStoppedUploadQueues } from '../apis/upload-queue'
 import { stopRecordingOfThisTab } from '../use-capture'
 import { useSendStoredAudio } from '../use-send-stored-audio'
 import { MicCard } from './mic-card'

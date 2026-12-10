@@ -17,11 +17,15 @@ import { LoginProviderForm } from './login-provider-form'
 import { PasswordLoginCard } from './password-login-card'
 
 function CallbackUrl({ url }: { url: string }) {
-  const handleCopy = () =>
-    copyToClipboard(url).then(
-      () => Notification.success('Callback URL copied'),
-      () => Notification.error('The browser did not copy the callback URL. Select it, and copy it by hand.'),
-    )
+  const handleCopy = async () => {
+    try {
+      await copyToClipboard(url)
+    } catch {
+      Notification.error('The browser did not copy the callback URL. Select it, and copy it by hand.')
+      return
+    }
+    Notification.success('Callback URL copied')
+  }
 
   return (
     <Card>

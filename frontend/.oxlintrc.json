@@ -1,11 +1,11 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["eslint", "typescript", "react", "import", "oxc"],
+  "plugins": ["eslint", "typescript", "react", "import", "oxc", "unicorn"],
   "jsPlugins": ["./lint/recall.js", "./lint/server-state.js", "./lint/playwright.js", "./lint/anti-slop/index.ts"],
   "categories": { "correctness": "off" },
   "options": { "reportUnusedDisableDirectives": "warn" },
   "env": { "browser": true, "es2020": true },
-  "ignorePatterns": ["dist", "src/api/generated*", "lint/anti-slop/{rules,shared}/**"],
+  "ignorePatterns": ["dist", "src/api/generated", "src/api/generated-v[0-9]", "src/api/generated-v[0-9][0-9]", "src/routeTree.gen.ts", "lint/anti-slop/{rules,shared}/**"],
   "rules": {
     "for-direction": "error", "no-async-promise-executor": "error", "no-case-declarations": "error", "no-compare-neg-zero": "error", "no-cond-assign": "error", "no-constant-binary-expression": "error", "no-constant-condition": "error", "no-control-regex": "error", "no-debugger": "error", "no-delete-var": "error", "no-dupe-else-if": "error", "no-duplicate-case": "error", "no-empty": "error", "no-empty-character-class": "error", "no-empty-pattern": "error", "no-empty-static-block": "error", "no-ex-assign": "error", "no-extra-boolean-cast": "error", "no-fallthrough": "error", "no-global-assign": "error", "no-invalid-regexp": "error", "no-irregular-whitespace": "error", "no-loss-of-precision": "error", "no-misleading-character-class": "error", "no-nonoctal-decimal-escape": "error", "no-prototype-builtins": "error", "no-regex-spaces": "error", "no-self-assign": "error", "no-shadow-restricted-names": "error", "no-sparse-arrays": "error", "no-unexpected-multiline": "error", "no-unsafe-finally": "error", "no-unsafe-optional-chaining": "error", "no-unused-labels": "error", "no-unused-private-class-members": "error", "no-useless-backreference": "error", "no-useless-catch": "error", "no-useless-escape": "error", "require-yield": "error", "use-isnan": "error", "valid-typeof": "error", "no-var": "error", "prefer-const": "error", "prefer-rest-params": "error", "prefer-spread": "error", "typescript/ban-ts-comment": "error", "no-array-constructor": "error", "typescript/no-duplicate-enum-values": "error", "typescript/no-empty-object-type": "error", "typescript/no-explicit-any": "error", "typescript/no-extra-non-null-assertion": "error", "typescript/no-misused-new": "error", "typescript/no-namespace": "error", "typescript/no-non-null-asserted-optional-chain": "error", "typescript/no-require-imports": "error", "typescript/no-this-alias": "error", "typescript/no-unnecessary-type-constraint": "error", "typescript/no-unsafe-declaration-merging": "error", "typescript/no-unsafe-function-type": "error", "no-unused-expressions": "error", "no-unused-vars": ["error", { "argsIgnorePattern": "[^\\s\\S]", "varsIgnorePattern": "[^\\s\\S]", "caughtErrorsIgnorePattern": "[^\\s\\S]", "destructuredArrayIgnorePattern": "[^\\s\\S]" }], "typescript/no-wrapper-object-types": "error", "typescript/prefer-as-const": "error", "typescript/prefer-namespace-keyword": "error", "typescript/triple-slash-reference": "error",
     "react/rules-of-hooks": "error",
@@ -25,11 +25,17 @@
     "anti-slop/no-unknown-type-aliases": "error",
     "anti-slop/no-unsafe-dictionary-type": "error",
     "anti-slop/no-widen-then-assert": "error",
+    "server-state/dto-types": "error",
     "no-restricted-imports": ["error", {
       "paths": [
         { "name": "react-aria-components", "importNames": ["Link"], "message": "Use Link from @/components/ui/link. It takes typed `to` and `params`. The href of a React Aria Link is a string that TypeScript does not check." },
         { "name": "@animate-ui/react/primitives/react-aria", "importNames": ["Link"], "message": "Use Link from @/components/ui/link. It takes typed `to` and `params`. The href of a React Aria Link is a string that TypeScript does not check." },
         { "name": "@tanstack/react-router", "importNames": ["Link"], "message": "Use Link from @/components/ui/link. It has the React Aria focus and press behavior." }
+      ],
+      "patterns": [
+        { "group": ["formik", "formik/*", "react-final-form", "final-form", "@tanstack/react-form", "@tanstack/react-form/*", "@conform-to/*", "react-form"], "message": "Build a form with react-hook-form and the zodResolver of its schema (docs/frontend.md, section \"Forms\")." },
+        { "group": ["zustand", "zustand/*", "jotai", "jotai/*", "redux", "@reduxjs/toolkit", "@reduxjs/toolkit/*", "react-redux", "mobx", "mobx-react*", "valtio", "valtio/*", "recoil"], "message": "Do not add a global store. Keep server data in TanStack Query, and client state in useState, the URL, or a React context (docs/frontend/client-state.md)." },
+        { "group": ["@mui/*", "antd", "antd/*", "@chakra-ui/*"], "message": "Do not add a second UI library. Use the components of @/components/ui, which build on React Aria." }
       ]
     }]
   },
@@ -47,8 +53,120 @@
         "recall/no-browser-zone": "error",
         "recall/no-words-from-code": "error",
         "recall/no-way-out": "error",
-        "recall/no-login-page": "error"
+        "recall/no-login-page": "error",
+        "recall/code-style": "error",
+        "recall/no-then": "error",
+        "typescript/consistent-type-definitions": ["error", "interface"],
+        "typescript/consistent-type-imports": ["error", { "fixStyle": "inline-type-imports", "disallowTypeAnnotations": false }],
+        "no-nested-ternary": "error",
+        "import/no-default-export": "error",
+        "recall/kebab-case-file": "error"
       }
+    },
+    {
+      // A .d.ts file declares the default export of a module that Vite loads, such as an SVG.
+      "files": ["src/**/*.d.ts"],
+      "rules": { "import/no-default-export": "off" }
+    },
+    {
+      "files": ["src/**/index.ts"],
+      "rules": { "recall/no-barrel": "error" }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "server-state/generated-clients": "error" }
+    },
+    {
+      // A hook in src/domain/<area>/apis/ calls a generated client. src/lib sets up the client, main.tsx wires it, and a test mocks it.
+      "files": ["src/domain/*/apis/**", "src/lib/**", "src/main.tsx", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
+      "rules": { "server-state/generated-clients": "off" }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "server-state/no-permission-check": "error", "server-state/query-fn-passes-signal": "error", "server-state/query-rules": "error" }
+    },
+    {
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
+      "rules": { "server-state/no-permission-check": "off" }
+    },
+    {
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
+      "rules": { "server-state/query-fn-passes-signal": "off", "server-state/query-rules": "off" }
+    },
+    {
+      // The first read of a period sends the POST that opens it. React mounts the page twice in development, and a
+      // canceled open would send a second POST, so that call takes no signal.
+      "files": ["src/domain/summaries/apis/summaries.ts"],
+      "rules": { "server-state/query-fn-passes-signal": "off" }
+    },
+    {
+      "files": ["src/**/apis/**/*.ts", "src/**/apis/**/*.tsx"],
+      "rules": { "server-state/no-remove-queries": "error" }
+    },
+    {
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "rules": { "server-state/no-remove-queries": "off" }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "recall/contract-values": "error" }
+    },
+    {
+      "files": ["src/lib/api-contract.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
+      "rules": { "recall/contract-values": "off" }
+    },
+    {
+      "files": ["src/routes/**/*.ts", "src/routes/**/*.tsx"],
+      "rules": { "recall/search-params": "error" }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "recall/date-strings": "error" }
+    },
+    {
+      "files": ["src/lib/zoned-time.ts"],
+      "rules": { "recall/date-strings": "off" }
+    },
+    {
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "rules": { "recall/test-today": "error" }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "react/set-state-in-effect": "error", "server-state/no-fetch-in-effect": "error" }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "recall/variant-imports": "error" }
+    },
+    {
+      "files": ["src/components/ui/*-variants.ts"],
+      "rules": { "recall/variants": "error" }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": { "recall/querykit-text": "error" }
+    },
+    {
+      // The encoder, and the filter builder, which names each QueryKit operator.
+      "files": ["src/lib/querykit-text.ts", "src/components/filter-builder/**", "src/**/*.test.ts", "src/**/*.test.tsx"],
+      "rules": { "recall/querykit-text": "off" }
+    },
+    {
+      "files": ["src/**/*.tsx"],
+      "rules": { "recall/table-label": "error" }
+    },
+    {
+      "files": ["src/components/ui/**", "src/**/*.test.tsx"],
+      "rules": { "recall/table-label": "off" }
+    },
+    {
+      "files": ["src/**/*.tsx"],
+      "rules": { "recall/no-autofocus": "error" }
+    },
+    {
+      "files": ["src/components/ui/**", "src/**/*.test.tsx"],
+      "rules": { "recall/no-autofocus": "off" }
     },
     {
       "files": ["src/**/*.keys.ts"],
@@ -84,8 +202,21 @@
       "rules": {
         "playwright/no-selector-string": ["error", "app"],
         "playwright/no-position": "error",
-        "playwright/no-wait-for-timeout": "error"
+        "playwright/no-wait-for-timeout": "error",
+        "playwright/no-css-selector": "error"
       }
+    },
+    {
+      "files": ["tests/**/*.tasks.ts"],
+      "rules": { "playwright/tasks-no-locator": "error" }
+    },
+    {
+      "files": ["tests/**/*.locators.ts"],
+      "rules": { "playwright/locators-no-wait": "error" }
+    },
+    {
+      "files": ["tests/support/builders/**"],
+      "rules": { "playwright/builder-no-test-import": "error" }
     },
     {
       "files": ["tests/**/*.spec.ts"],
@@ -93,6 +224,7 @@
         "playwright/spec-no-locator": "error",
         "playwright/spec-no-wait": "error",
         "playwright/spec-no-timer": "error",
+        "playwright/spec-no-toast-count": "error",
         "playwright/spec-no-playwright-test": "error",
         "playwright/no-test-only": "error"
       }
@@ -105,8 +237,8 @@
       }
     },
     {
-      "files": ["src/routeTree.gen.ts"],
-      "rules": { "max-lines": "off" }
+      "files": ["src/**/*.js", "src/**/*.jsx", "src/**/*.mjs", "src/**/*.cjs", "src/**/*.mts", "src/**/*.cts"],
+      "rules": { "recall/typescript-file": "error" }
     }
   ]
 }

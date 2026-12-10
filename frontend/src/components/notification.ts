@@ -80,7 +80,10 @@ export const toastQueue = new ShownToastQueue<ToastMessage>({
 })
 
 // A reference takes longer to read and to copy.
-const durationOf = (type: ToastType, traceId: string | undefined) => (traceId ? 10_000 : type === 'error' ? 6000 : 5000)
+function durationOf(type: ToastType, traceId: string | undefined) {
+  if (traceId) return 10_000
+  return type === 'error' ? 6000 : 5000
+}
 
 function createToast(message: string, type: ToastType, options?: NotificationOptions): string {
   const { description, traceId, duration = durationOf(type, traceId) } = options ?? {}

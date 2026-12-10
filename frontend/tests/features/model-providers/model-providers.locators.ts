@@ -39,5 +39,5 @@ export const modelProviders = (page: Page) => ({
   saveUrl: page.getByRole('button', { name: 'Save URL' }),
   saveKey: page.getByRole('button', { name: 'Save key' }),
   anyCleanup: page.getByRole('heading', { name: /Cleanup/ }).or(page.getByRole('button', { name: /Cleanup/ })),
-  controls: page.locator('main').getByRole('button').or(page.locator('main input:not([type=hidden])')),
+  controls: page.getByRole('main').getByRole('button').or(page.getByRole('main').locator('[data-slot="input"]')),
 })
