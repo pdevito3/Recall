@@ -61,7 +61,7 @@ public class ImportBatchRaceTests : TestBase
         var failure = await accept.ContinueWith(t => t.Exception?.InnerException, TaskScheduler.Default);
 
         // Assert
-        failure.ShouldBeOfType<StaleVersionException>().Message.ShouldBe(ImportBatch.ChangedMessage);
+        failure.ShouldBeOfType<StaleSeenVersionException>().Message.ShouldBe(ImportBatch.ChangedMessage);
         OutcomesOf(put).ShouldBe([("late", "Added")]);
         var stored = await EntriesAsync(owner, batch.Id);
         stored.Entries.Select(e => e.ClientSessionId).ShouldBe(["a", "late"]);
@@ -174,5 +174,104 @@ public class ImportBatchRaceTests : TestBase
         // Assert
         failure.ShouldBeOfType<ConflictException>().Message.ShouldBe(ImportBatch.AcceptedMessage);
         (await WebSessionOf(owner).ExecuteDbContextAsync(db => db.Sessions.Select(s => s.ClientSessionId).ToListAsync())).ShouldBe(["a"]);
+    }
+
+    [Test]
+    public async Task a_put_that_a_rival_put_beat_after_the_batch_load_runs_again_and_both_save()
+    {
+        // Arrange
+        var owner = await AddOwnerAsync();
+        var batch = await OpenAsync(owner);
+        await PutAsync(owner, batch.Id, Entry("a", 0));
+        var pause = PauseAtQuery.After("import_batches.put.load");
+        await using var services = pause.BuildServices();
+
+        // Act
+        var put = WebSessionOf(owner, services).SendAsync(new PutImportEntries.Command(batch.Id, new ImportEntriesPutDto { Entries = [Entry("late", 2)] }));
+        await pause.ReachedAsync();
+        var rival = await PutAsync(owner, batch.Id, Entry("b", 1));
+        pause.Release();
+
+        // Assert
+        var answer = await put;
+        OutcomesOf(rival).ShouldBe([("b", "Added")]);
+        OutcomesOf(answer).ShouldBe([("late", "Added")]);
+        var stored = await EntriesAsync(owner, batch.Id);
+        stored.Entries.Select(e => e.ClientSessionId).ShouldBe(["a", "b", "late"]);
+        stored.Version.ShouldBe(answer.Version);
+    }
+
+    [Test]
+    public async Task a_remove_that_a_rival_put_beat_after_the_batch_load_runs_again_and_both_save()
+    {
+        // Arrange
+        var owner = await AddOwnerAsync();
+        var batch = await OpenAsync(owner);
+        await PutAsync(owner, batch.Id, Entry("a", 0));
+        var pause = PauseAtQuery.After("import_batches.remove.load");
+        await using var services = pause.BuildServices();
+
+        // Act
+        var remove = WebSessionOf(owner, services).SendAsync(new RemoveImportEntries.Command(batch.Id, new ImportEntriesRemoveDto { ClientSessionIds = ["a"] }));
+        await pause.ReachedAsync();
+        var rival = await PutAsync(owner, batch.Id, Entry("b", 1));
+        pause.Release();
+
+        // Assert
+        var answer = await remove;
+        OutcomesOf(rival).ShouldBe([("b", "Added")]);
+        var stored = await EntriesAsync(owner, batch.Id);
+        stored.Entries.Select(e => e.ClientSessionId).ShouldBe(["b"]);
+        stored.Version.ShouldBe(answer.Version);
+    }
+
+    [Test]
+    public async Task a_day_review_that_a_rival_put_beat_after_the_batch_load_runs_again_and_both_save()
+    {
+        // Arrange
+        var owner = await AddOwnerAsync();
+        var batch = await OpenAsync(owner);
+        await PutAsync(owner, batch.Id, Entry("a", 0));
+        var pause = PauseAtQuery.After("import_batches.review_day.load");
+        await using var services = pause.BuildServices();
+
+        // Act
+        var review = WebSessionOf(owner, services).SendAsync(new ReviewImportDay.Command(batch.Id, new ImportDayReviewDto { Date = Day, Rejected = true }));
+        await pause.ReachedAsync();
+        var rival = await PutAsync(owner, batch.Id, Entry("b", 0, date: Day.AddDays(1)));
+        pause.Release();
+
+        // Assert
+        var answer = await review;
+        OutcomesOf(rival).ShouldBe([("b", "Added")]);
+        var stored = await EntriesAsync(owner, batch.Id);
+        stored.RejectedDays.ShouldBe([Day]);
+        stored.Entries.Select(e => e.ClientSessionId).ShouldBe(["a", "b"]);
+        stored.Version.ShouldBe(answer.Version);
+    }
+
+    [Test]
+    public async Task an_entry_review_that_a_rival_put_beat_after_the_batch_load_runs_again_and_both_save()
+    {
+        // Arrange
+        var owner = await AddOwnerAsync();
+        var batch = await OpenAsync(owner);
+        await PutAsync(owner, batch.Id, Entry("a", 0));
+        var pause = PauseAtQuery.After("import_batches.review_entry.load");
+        await using var services = pause.BuildServices();
+
+        // Act
+        var review = WebSessionOf(owner, services).SendAsync(new ReviewImportEntry.Command(batch.Id, new ImportEntryReviewDto { ClientSessionId = "a", Rejected = true }));
+        await pause.ReachedAsync();
+        var rival = await PutAsync(owner, batch.Id, Entry("b", 1));
+        pause.Release();
+
+        // Assert
+        var answer = await review;
+        OutcomesOf(rival).ShouldBe([("b", "Added")]);
+        answer.Entry.IsRejected.ShouldBeTrue();
+        var stored = await EntriesAsync(owner, batch.Id);
+        stored.Entries.Select(e => (e.ClientSessionId, e.IsRejected)).ShouldBe([("a", true), ("b", false)]);
+        stored.Version.ShouldBe(answer.Version);
     }
 }

@@ -219,13 +219,13 @@ public class Session : BaseEntity, ITenantable, IJournalOwned
         RefreshFromDrafts();
     }
 
-    public bool SetMetadata(SessionMetadata metadata, uint metadataVersion)
+    public bool SetMetadata(SessionMetadata metadata, SeenVersion metadataVersion)
     {
         var isStored = Activity == metadata.Activity && Moods.SequenceEqual(metadata.Moods) && UserTopics.SequenceEqual(metadata.UserTopics);
-        if (isStored && metadataVersion != MetadataVersion)
+        if (isStored && !metadataVersion.Matches(MetadataVersion))
             return false;
 
-        if (metadataVersion != MetadataVersion)
+        if (!metadataVersion.Matches(MetadataVersion))
             throw new StaleMetadataVersionException();
 
         MetadataVersion++;

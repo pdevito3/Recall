@@ -16,7 +16,7 @@ public static class AcceptImportBatch
 {
     public const string ReviewMessage = "The import review is on, so only you can accept this batch, in Recall in a browser.";
 
-    public sealed record Command(string Id, ImportBatchAcceptDto Dto) : IRequest<ImportBatchDto>;
+    public sealed record Command(string Id, ImportBatchAcceptDto Dto) : IRequest<ImportBatchDto>, IRunsAgainWhenRaced;
 
     public sealed class Handler(AppDbContext dbContext, ICurrentUserService currentUserService, TimeProvider timeProvider)
         : IRequestHandler<Command, ImportBatchDto>
@@ -29,30 +29,7 @@ public static class AcceptImportBatch
             var owner = dbContext.RequireJournalOwner();
             Activity.Current?.SetTag("app.import_batch_id", request.Id);
 
-            return await RootLock.Tenant.RunSharedAsync(dbContext, owner.TenantId, async ct =>
-            {
-                for (var run = 1; ; run++)
-                {
-                    try
-                    {
-                        return await AcceptAsync(request, ct);
-                    }
-                    catch (StaleVersionException raced)
-                    {
-                        dbContext.DiscardLostRace();
-                        var stored = await dbContext.ImportBatches
-                            .TagWithOperationCallSite("import_batches.accept.reload")
-                            .AsNoTracking()
-                            .GetBatchAsync(request.Id, ct);
-                        if (stored.State == ImportBatchState.Accepted)
-                            return stored.ToImportBatchDto(0);
-                        if (run > 1 || stored.Version != request.Dto.Version)
-                            throw new StaleVersionException(ImportBatch.ChangedMessage, raced);
-
-                        Telemetry.AddEvent([("app.race.run", run)], "race.lost");
-                    }
-                }
-            }, cancellationToken);
+            return await RootLock.Tenant.RunSharedAsync(dbContext, owner.TenantId, ct => AcceptAsync(request, ct), cancellationToken);
         }
 
         private async Task<ImportBatchDto> AcceptAsync(Command request, CancellationToken ct)

@@ -122,6 +122,12 @@ namespace Recall.ArchitectureFixtures.Core
         }
     }
 
+    // Rule 4: core copies a command that runs again with a with expression
+    public static class CoreWithRunAgainCopy
+    {
+        public static object Copy(CleanRunAgainCommand command) => command with { Value = 2 };
+    }
+
     // Not rule 4: a struct command that its own code does not create
     public readonly record struct RunAgainStructCommand(int Value) : IRequest<int>, IRunsAgainWhenRaced;
 
@@ -148,6 +154,8 @@ namespace Recall.ArchitectureFixtures.Core
     // RunAgainRequestTests: a version on the command, in a DTO of the command, and in a list of DTOs
     public sealed record RunAgainCommandWithVersion(string Id, uint Version) : IRunsAgainWhenRaced;
 
+    public sealed record RunAgainCommandWithParentVersion(string Id, uint TenantVersion) : IRunsAgainWhenRaced;
+
     public sealed record RunAgainCommandWithVersionInDto(string Id, VersionedBody Body) : IRunsAgainWhenRaced;
 
     public sealed record RunAgainCommandWithVersionInDtoList(IReadOnlyList<VersionedBody> Lines) : IRunsAgainWhenRaced;
@@ -163,6 +171,29 @@ namespace Recall.ArchitectureFixtures.Core
     {
         public string Name { get; init; } = string.Empty;
         public uint Version { get; init; }
+    }
+
+    // RunAgainRequestTests: a seen version is not a version of the row, so the rule passes it
+    public sealed record RunAgainCommandWithSeenVersion(string Id, Recall.Server.Domain.SeenVersion Version) : IRunsAgainWhenRaced;
+
+    // RunAgainRequestTests: a stale seen version throws the exception that RaceRetryBehavior catches
+    public static class SeenVersionCheckedAsARowVersion
+    {
+        public static void Check(Recall.Server.Domain.SeenVersion seen, uint current)
+        {
+            if (!seen.Matches(current))
+                throw new Recall.Server.Exceptions.StaleVersionException();
+        }
+    }
+
+    // RunAgainRequestTests: a seen version with its own exception
+    public static class SeenVersionCheckedWithItsOwnException
+    {
+        public static void Check(Recall.Server.Domain.SeenVersion seen, uint current)
+        {
+            if (!seen.Matches(current))
+                throw new Recall.Server.Exceptions.StaleSeenVersionException();
+        }
     }
 }
 
@@ -214,5 +245,101 @@ namespace Recall.ArchitectureFixtures.Adapters
     {
         [McpServerTool(Name = "fixture")]
         public static string Run(Microsoft.EntityFrameworkCore.DbContext db) => db.GetType().Name;
+    }
+}
+
+namespace Recall.ArchitectureFixtures.Adapters.Rules
+{
+    using Recall.Server.Domain.Users;
+    using Recall.Server.Exceptions;
+    using Recall.Server.Resources.Entrypoints.Http;
+    using MediatR;
+    using Microsoft.AspNetCore.Builder;
+    using Microsoft.AspNetCore.Http;
+    using Microsoft.AspNetCore.Routing;
+    using ModelContextProtocol.Server;
+
+    // Not rule 10: an async endpoint, whose state machine has the catch of the compiler only
+    public sealed class CleanAsyncEndpoint : IEndpoint
+    {
+        public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapPost("/clean-async",
+            async (ISender sender) => Results.Ok(await sender.Send(new Core.CleanRunAgainCommand(1))));
+    }
+
+    // Not rule 10: an await using, whose catch the compiler adds
+    public sealed class CleanAwaitUsingEndpoint : IEndpoint
+    {
+        public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapPost("/clean-await-using",
+            async (ISender sender) =>
+            {
+                await using var stream = new MemoryStream();
+                return Results.Ok(await sender.Send(new Core.CleanRunAgainCommand((int)stream.Length)));
+            });
+    }
+
+    // Rule 10: a catch with no type
+    public sealed class EndpointWithBareCatch : IEndpoint
+    {
+        public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapGet("/bare-catch", () =>
+        {
+            try
+            {
+                return Results.Ok();
+            }
+            catch
+            {
+                return Results.NotFound();
+            }
+        });
+    }
+
+    // Rule 9: an endpoint checks a permission
+    public sealed class EndpointWithPermissionCheck : IEndpoint
+    {
+        public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapGet("/check",
+            async (IPermissionGuard guard, CancellationToken ct) => await guard.RequireAsync(Permission.ReadUsers(), ct));
+    }
+
+    // Rule 9: an MCP tool takes the caller
+    [McpServerToolType]
+    public static class ToolWithCaller
+    {
+        [McpServerTool(Name = "caller")]
+        public static bool Run(Caller caller) => caller.IsRecognized;
+    }
+
+    // Rule 10: an endpoint catches a domain exception in its async lambda
+    public sealed class EndpointWithCatch : IEndpoint
+    {
+        public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapPost("/catch",
+            async (ISender sender) =>
+            {
+                try
+                {
+                    return Results.Ok(await sender.Send(new Core.CleanRunAgainCommand(1)));
+                }
+                catch (NotFoundException)
+                {
+                    return Results.NotFound();
+                }
+            });
+    }
+
+    // Rule 10: an MCP tool filters an exception
+    [McpServerToolType]
+    public static class ToolWithFilter
+    {
+        [McpServerTool(Name = "filter")]
+        public static int Run(string value)
+        {
+            try
+            {
+                return int.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+            }
+            catch (FormatException) when (value.Length > 0)
+            {
+                return 0;
+            }
+        }
     }
 }

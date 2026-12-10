@@ -170,4 +170,43 @@ public class GetUserByIdentifierQueryTests : TestBase
         userReturned.Id.ShouldBe(targetUser.Id);
         userReturned.FirstName.ShouldBe("TargetUser");
     }
+
+    [Test]
+    public async Task a_member_with_no_permission_reads_their_own_identifier()
+    {
+        // Arrange
+        var scope = new TestingServiceScope();
+        await scope.StartGraph(out _)
+            .AddUser(out var member, u => u.Roles = [])
+            .BuildAsync();
+        scope.SetUserWithDefaults(identifier: member.Identifier);
+
+        // Act
+        var userReturned = await scope.SendAsync(new GetUserByIdentifier.Query(member.Identifier));
+
+        // Assert
+        userReturned.Id.ShouldBe(member.Id);
+    }
+
+    [Test]
+    public async Task a_member_with_no_permission_gets_forbidden_for_another_identifier_whether_or_not_it_exists()
+    {
+        // Arrange
+        var scope = new TestingServiceScope();
+        await scope.StartGraph(out _)
+            .AddTenant(out var tenant)
+            .AddUser(out var member, u => u.Roles = [])
+            .Under(tenant)
+            .AddUser(out var other)
+            .BuildAsync();
+        scope.SetUserWithDefaults(identifier: member.Identifier);
+
+        // Act
+        var readOther = () => scope.SendAsync(new GetUserByIdentifier.Query(other.Identifier));
+        var readMissing = () => scope.SendAsync(new GetUserByIdentifier.Query($"missing-{Guid.NewGuid()}"));
+
+        // Assert
+        await readOther.ShouldThrowAsync<ForbiddenAccessException>();
+        await readMissing.ShouldThrowAsync<ForbiddenAccessException>();
+    }
 }

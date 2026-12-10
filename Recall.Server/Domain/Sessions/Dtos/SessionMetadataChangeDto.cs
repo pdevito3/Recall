@@ -12,5 +12,5 @@ public sealed record SessionMetadataChangeDto
     public IReadOnlyList<string> UserTopics { get; init; } = [];
 
     /// <summary>The <c>metadataVersion</c> of the Session that the client read. A save from another version gets 409, unless the Session already holds these values.</summary>
-    public required uint MetadataVersion { get; init; }
+    public required SeenVersion MetadataVersion { get; init; }
 }

@@ -303,7 +303,7 @@ public class LifeDetailApiTests : TestBase
         // Assert
         (KindOn(add), KindOn(change), KindOn(remove)).ShouldBe(("Add", "Change", "Remove"));
 
-        string? KindOn(LifeDetailProposal proposal) => AllExportedSpans()
+        string? KindOn(LifeDetailProposal proposal) => ExportedSpans()
             .Where(s => s.GetTagItem("app.life_detail_proposal_id") as string == proposal.Id)
             .Select(s => s.GetTagItem("app.life_detail_proposal.kind") as string)
             .FirstOrDefault(kind => kind is not null);
@@ -325,7 +325,7 @@ public class LifeDetailApiTests : TestBase
 
         // Assert
         accepted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        AllExportedSpans()
+        ExportedSpans()
             .Where(s => s.GetTagItem("app.life_detail_proposal_id") as string == remove.Id)
             .ShouldContain(s => s.GetTagItem("app.life_detail_proposal.wal_scrubbed") is bool);
     }

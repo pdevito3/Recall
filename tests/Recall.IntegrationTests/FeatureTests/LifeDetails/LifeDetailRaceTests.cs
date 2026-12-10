@@ -194,6 +194,29 @@ public class LifeDetailRaceTests : TestBase
         await Should.ThrowAsync<DbUpdateException>(save);
     }
 
+    [Test]
+    public async Task a_reject_that_a_rival_accept_beat_after_the_load_runs_again_and_finds_no_proposal()
+    {
+        // Arrange
+        var owner = await AddOwnerWithDetailsAsync(0);
+        var proposal = LifeDetailProposal.Create(owner.TenantId, owner.Id, new ProposedChange.Add(LifeDetailText.Of("I work at Acme.", "text")), null);
+        await new TestingServiceScope().InsertAsync(proposal);
+        var pause = PauseAtQuery.After("life_details.reject.load");
+        await using var services = pause.BuildServices();
+
+        // Act
+        var reject = ScopeOf(owner, services).SendAsync(new RejectLifeDetailProposal.Command(proposal.Id));
+        await pause.ReachedAsync();
+        await ScopeOf(owner).SendAsync(new AcceptLifeDetailProposal.Command(proposal.Id, new LifeDetailProposalAcceptDto()));
+        pause.Release();
+
+        // Assert
+        await Should.ThrowAsync<NotFoundException>(reject);
+        (await CountAsync(owner)).ShouldBe(1);
+        (await OnlyDetailAsync(owner)).Text.ShouldBe("I work at Acme.");
+        (await ProposalCountAsync(owner)).ShouldBe(0);
+    }
+
     private static CleanupOutput ChangeOf(LifeDetail target)
         => CleanupOutput.Checked("Cleaned words.", "A day.", [], [], [],
             new LifeDetailReading.Read([new ProposedChange.Change(target.Id, LifeDetailText.Of("I work at Acme.", "text"))]))!;
