@@ -1,6 +1,6 @@
 import { defaultScheduler, notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
-import { expect, onTestFinished, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { commands, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
@@ -15,10 +15,19 @@ import { dayHeading } from '../timeline-days'
 import { Timeline } from './timeline'
 
 const zone = parseTimeZone('Pacific/Pago_Pago')
-const today = todayAt(zone, new Date())
+// 07:00 UTC on August 16 is August 15 in Pago Pago, so a day taken from the UTC date shows the wrong heading.
+const now = new Date('2026-08-16T07:00:00Z')
+const today = todayAt(zone, now)
 const fiveDaysAgo = today.subtract({ days: 5 })
 const sixDaysAgo = today.subtract({ days: 6 })
 const headingOf = (day: typeof today) => dayHeading(day, today)
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 const entry = (change: Partial<SessionSummaryDto>): SessionSummaryDto => ({
   id: 'ses_1',
@@ -116,7 +125,7 @@ test('a fast load shows the entries with no flash of the loading words', async (
   const firstPage = '/api/v1/sessions?pageSize=50'
   const fastLoadMs = 300
   await commands.holdRequests(firstPage)
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now })
   notifyManager.setScheduler(queueMicrotask)
   onTestFinished(() => {
     notifyManager.setScheduler(defaultScheduler)

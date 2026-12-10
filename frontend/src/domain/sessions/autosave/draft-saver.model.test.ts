@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 
 import { allKeys, restartTabNames, Tab, typedSomewhere, type Notice, type Trace } from '@/test/draft-model-tab'
-import { channels, delay, everyTab, freshModel, locks, modelClients, owner, passUntil, randomFrom, setUpTheModel, storageWith, tearDownTheModel, tokensIn, world, type Random, type Row } from '@/test/draft-model-world'
+import { channels, delay, everyTab, freshModel, locks, modelClients, owner, passUntil, randomFrom, setUpTheModel, stampOfNow, storageWith, tearDownTheModel, tokensIn, world, type Random, type Row } from '@/test/draft-model-world'
 
 
 vi.mock('@/api/generated/sessions/clients/add-session', () => ({ addSession: modelClients.addSession }))
@@ -293,7 +293,7 @@ class ModelRun {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const read = await world.getSession({ path: { id: row.id } }).catch(() => null)
       if (!read) return
-      const body = { text: typedSomewhere(read.rawText, token, this.random), baseRevision: read.rawDraftRevision, savedAt: new Date().toISOString() }
+      const body = { text: typedSomewhere(read.rawText, token, this.random), baseRevision: read.rawDraftRevision, savedAt: stampOfNow() }
       const reply = await world.saveRaw({ path: { id: row.id }, body }).catch(() => null)
       if (reply?.outcome === 'Won') {
         row.chunks.push(token)

@@ -148,12 +148,6 @@
       "rules": { "recall/test-today": "error" }
     },
     {
-      // The fake Server of the model test stamps each save with the clock, as the real Server does, and the test reads
-      // only the order of the stamps. The timeline test's fast-load case fakes setTimeout, which drops a fake Date.
-      "files": ["src/domain/sessions/autosave/draft-saver.model.test.ts", "src/domain/sessions/components/timeline.test.tsx"],
-      "rules": { "recall/test-today": "off" }
-    },
-    {
       // docs/frontend/client-state.md, "Calculate, do not store": calculate a value during render, and load server data with a query.
       "files": ["src/**/*.ts", "src/**/*.tsx"],
       "rules": { "react/set-state-in-effect": "error", "server-state/no-fetch-in-effect": "error" }

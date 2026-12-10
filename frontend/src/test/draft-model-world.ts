@@ -5,6 +5,9 @@ import { ProblemDetailsError } from '@/lib/problem-details'
 
 import type { Tab } from './draft-model-tab'
 
+/** The time of the model clock, which the world fakes, as the Server stamps a save. */
+export const stampOfNow = () => new Date().toISOString()
+
 export const owner = 'person-a'
 
 export const randomFrom = (seed: number) => {
@@ -129,7 +132,7 @@ class ModelServer {
   appendChunk(row: Row, chunk: string) {
     const number = row.latestRevision + 1
     row.text = withChunk(row.text, chunk)
-    row.savedAt = new Date().toISOString()
+    row.savedAt = stampOfNow()
     row.revisions.push({ number, text: row.text, claimedAt: row.savedAt, tookAt: number })
     row.draftRevision = number
     row.latestRevision = number
