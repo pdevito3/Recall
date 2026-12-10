@@ -37,10 +37,15 @@ public static class QueryKitInputExtensions
     // The user list adds the login name of each row after the page loads, as it adds the allowed actions.
     private const string LoginNameMember = "LoginName";
     private const string AddableRolesMember = "AddableRoles";
-    // The roles of a user give their permissions in code, so the user list adds the permissions after the page loads. The
-    // permissions of an agent are rows, so the agent list still filters and sorts on them.
-    private static readonly System.Reflection.PropertyInfo UserPermissionsMember =
-        typeof(Domain.Users.Dtos.UserDto).GetProperty(nameof(Domain.Users.Dtos.UserDto.Permissions))!;
+    // The roles of a user give their permissions in code, so the user list adds the permissions and the flags that come from
+    // them after the page loads. The permissions of an agent are rows, so the agent list still filters and sorts on them.
+    private static readonly System.Reflection.PropertyInfo[] UserPermissionMembers =
+    [
+        typeof(Domain.Users.Dtos.UserDto).GetProperty(nameof(Domain.Users.Dtos.UserDto.Permissions))!,
+        typeof(Domain.Users.Dtos.UserDto).GetProperty(nameof(Domain.Users.Dtos.UserDto.CanReadUsers))!,
+        typeof(Domain.Users.Dtos.UserDto).GetProperty(nameof(Domain.Users.Dtos.UserDto.CanManageUserAccess))!,
+        typeof(Domain.Users.Dtos.UserDto).GetProperty(nameof(Domain.Users.Dtos.UserDto.CanManageModelProviders))!,
+    ];
 
     [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
         Justification = "The one parse of a filter, before the checks of the filter.")]
@@ -89,7 +94,7 @@ public static class QueryKitInputExtensions
                 $"The {Words(parameter)} cannot use the addable roles, because they depend on the caller. Choose another field.");
         if (MemberReader.Reads(expression, LoginNameMember))
             throw new QueryInputException(parameter, $"The {Words(parameter)} cannot use the login name. Choose another field.");
-        if (MemberReader.Reads(expression, UserPermissionsMember))
+        if (UserPermissionMembers.Any(member => MemberReader.Reads(expression, member)))
             throw new QueryInputException(parameter,
                 $"The {Words(parameter)} cannot use the permissions, because the roles give them. Choose another field.");
     }
@@ -188,7 +193,7 @@ public static class QueryKitInputExtensions
     private static string FieldsOf<T>() => string.Join(", ", RequestRules.For(typeof(T))
         .Where(rule => rule.Holds == PropertyHolds.Value
             && rule.Property.Name is not (nameof(BaseEntity.Version) or AllowedActionsMember or LoginNameMember or AddableRolesMember)
-            && rule.Property != UserPermissionsMember)
+            && !UserPermissionMembers.Contains(rule.Property))
         .Select(rule => rule.JsonName));
 
     private static string NotReadMessage(string parameter) =>
