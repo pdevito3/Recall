@@ -195,7 +195,6 @@ public class UserListQueryTests : TestBase
         problem.Errors.ShouldHaveSingleItem().Key.ShouldBe(parameter);
     }
 
-    // The handler adds the allowed actions, the addable roles, the permissions, and the permission flags after the page loads, so they are not columns of the query.
     [Test]
     [Arguments("filters", "allowedActions @=* \"Del\"")]
     [Arguments("filters", "AllowedActions.Count > 0")]
