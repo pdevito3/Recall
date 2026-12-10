@@ -260,6 +260,7 @@ public class EntrypointBoundaryTests
             "Recall.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: make the endpoint sealed",
             "Recall.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: move the adapter to Features/LooseThing/LooseThing.Http.cs",
             "Recall.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: put the static class LooseThing with its request and handler in Features/LooseThing/LooseThing.cs, in the namespace Recall.ArchitectureFixtures.Domain.Things.Features",
+            "Recall.ArchitectureFixtures.Domain.Things.Features.ThingRoutes: make Count return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>",
             "Recall.ArchitectureFixtures.Domain.Things.Features.ThingRoutes: make the lambda of Map return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>",
             "Recall.ArchitectureFixtures.Domain.Things.Features.ThingRoutes: name the adapter [Feature]Endpoint",
         ]);

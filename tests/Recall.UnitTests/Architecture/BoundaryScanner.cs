@@ -122,8 +122,9 @@ public sealed class BoundaryScanner(
     /// <summary>
     /// Rule 5: the HTTP endpoints out of place or out of shape. An endpoint is a public sealed <c>[Feature]Endpoint</c>
     /// in <c>Features/[Feature]/[Feature].Http.cs</c>, next to the static class <c>[Feature]</c> in
-    /// <c>[Feature].cs</c> of the same namespace. Each method that it maps returns a <c>Task</c> of a typed result, so that
-    /// OpenAPI reads each status from the type. The file of a type comes from the sequence points of the PDB.
+    /// <c>[Feature].cs</c> of the same namespace. Each method or lambda that it maps to a route returns a <c>Task</c> of
+    /// a typed result, so that OpenAPI reads each status from the type. The file of a type comes from the sequence
+    /// points of the PDB.
     /// </summary>
     public string[] EndpointFaults()
     {
@@ -145,24 +146,45 @@ public sealed class BoundaryScanner(
         return found.Order(StringComparer.Ordinal).ToArray();
     }
 
-    /// <summary>
-    /// The methods that an endpoint hands to a route: <c>Handle</c>, and each method or lambda whose delegate
-    /// <c>Map</c> makes, as in <c>MapPost(route, Accept)</c>.
-    /// </summary>
+    private const BindingFlags DeclaredMethods = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+
     private static IEnumerable<MethodInfo> HandlersOf(TypeDefinition definition, Type type)
-    {
-        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
-        var mapped = definition.Methods.Where(m => m.Name == nameof(IEndpoint.Map) && m.HasBody)
+        => type.GetMethods(DeclaredMethods).Where(m => m.Name == "Handle").Concat(DelegatesMadeInMap(definition, type)).Distinct();
+
+    private static readonly HashSet<string> RouteMaps = ["Map", "MapGet", "MapPost", "MapPut", "MapDelete", "MapPatch", "MapMethods", "MapFallback"];
+
+    private static IEnumerable<MethodInfo> DelegatesMadeInMap(TypeDefinition definition, Type type)
+        => definition.Methods.Where(m => m.HasBody && (m.Name == nameof(IEndpoint.Map) || m.Name.EndsWith("." + nameof(IEndpoint.Map), StringComparison.Ordinal)))
             .SelectMany(m => m.Body.Instructions)
-            .Where(i => i.OpCode.Code is Code.Ldftn or Code.Ldvirtftn)
-            .Select(i => (MethodReference)i.Operand)
-            .Select(reference => type.Assembly.GetType(reference.DeclaringType.FullName.Replace('/', '+'))?.GetMethods(all)
-                .FirstOrDefault(m => m.Name == reference.Name && m.GetParameters().Length == reference.Parameters.Count))
+            .Where(i => i.OpCode.Code is Code.Ldftn or Code.Ldvirtftn && IsPassedToARouteMap(i))
+            .Select(i => ((MethodReference)i.Operand).Resolve())
+            .OfType<MethodDefinition>()
+            .Where(method => method.Module == definition.Module)
+            .Select(method => type.Module.ResolveMethod(method.MetadataToken.ToInt32()))
             .OfType<MethodInfo>();
-        return type.GetMethods(all).Where(m => m.Name == "Handle").Concat(mapped).Distinct();
+
+    /// <summary>
+    /// The delegate goes straight into the route map: <c>ldftn; newobj</c>, then <c>dup; stsfld</c> when the compiler
+    /// caches a lambda, then the call. A delegate kept in a local or passed to another call is not a route handler.
+    /// </summary>
+    private static bool IsPassedToARouteMap(Instruction loadFunction)
+    {
+        var next = loadFunction.Next;
+        if (next?.OpCode.Code is not Code.Newobj)
+            return false;
+        next = next.Next;
+        if (next?.OpCode.Code is Code.Dup && next.Next?.OpCode.Code is Code.Stsfld)
+            next = next.Next.Next;
+        return next?.OpCode.Code is Code.Call or Code.Callvirt && RouteMaps.Contains(((MethodReference)next.Operand).Name);
     }
 
-    private static string NameOf(MethodInfo handler) => handler.Name.StartsWith('<') ? "the lambda of Map" : handler.Name;
+    private static string NameOf(MethodInfo handler)
+    {
+        var localFunction = handler.Name.IndexOf("g__", StringComparison.Ordinal);
+        if (localFunction >= 0)
+            return handler.Name[(localFunction + 3)..handler.Name.IndexOf('|', localFunction)];
+        return handler.Name.StartsWith('<') ? "the lambda of Map" : handler.Name;
+    }
 
     /// <summary>
     /// Rule 6: the MCP tool types out of place or out of shape. A tool type is a public static <c>[Feature]Tool</c> in
