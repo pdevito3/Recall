@@ -1,6 +1,7 @@
 namespace Recall.Server.Resources.Entrypoints.Http.OpenApi;
 
 using System.Text.Json;
+using Domain;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerUI;
@@ -44,7 +45,9 @@ public static class SwaggerExtension
             // ValidationProblemDetails, which it had with MVC. The two types have the same JSON shape.
             options.CreateSchemaReferenceId = type => type.Type == typeof(HttpValidationProblemDetails)
                 ? "ValidationProblemDetails"
-                : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+                : type.Type == typeof(SeenVersion)
+                    ? null
+                    : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
 
             options.AddDocumentTransformer((document, context, cancellationToken) =>
             {
@@ -95,6 +98,7 @@ public static class SwaggerExtension
             options.AddSchemaTransformer<UnsignedIntegerRangeTransformer>();
             options.AddSchemaTransformer<FixedNamesTransformer>();
             options.AddSchemaTransformer<InstantWithOffsetTransformer>();
+            options.AddSchemaTransformer<SeenVersionTransformer>();
             options.AddSchemaTransformer<SchemaLimitsTransformer>();
             options.AddOperationTransformer<PaginationHeaderTransformer>();
             options.AddOperationTransformer<JsonContentTypeTransformer>();

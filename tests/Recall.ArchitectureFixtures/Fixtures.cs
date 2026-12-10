@@ -172,6 +172,29 @@ namespace Recall.ArchitectureFixtures.Core
         public string Name { get; init; } = string.Empty;
         public uint Version { get; init; }
     }
+
+    // RunAgainRequestTests: a seen version is not a version of the row, so the rule passes it
+    public sealed record RunAgainCommandWithSeenVersion(string Id, Recall.Server.Domain.SeenVersion Version) : IRunsAgainWhenRaced;
+
+    // RunAgainRequestTests: a stale seen version throws the exception that RaceRetryBehavior catches
+    public static class SeenVersionCheckedAsARowVersion
+    {
+        public static void Check(Recall.Server.Domain.SeenVersion seen, uint current)
+        {
+            if (!seen.Matches(current))
+                throw new Recall.Server.Exceptions.StaleVersionException();
+        }
+    }
+
+    // RunAgainRequestTests: a seen version with its own exception
+    public static class SeenVersionCheckedWithItsOwnException
+    {
+        public static void Check(Recall.Server.Domain.SeenVersion seen, uint current)
+        {
+            if (!seen.Matches(current))
+                throw new Recall.Server.Exceptions.StaleSeenVersionException();
+        }
+    }
 }
 
 namespace Recall.ArchitectureFixtures.Resources.Entrypoints

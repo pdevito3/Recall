@@ -2,7 +2,11 @@ namespace Recall.UnitTests.Architecture;
 
 using System.Collections;
 using System.Reflection;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
 using Recall.ArchitectureFixtures;
+using Recall.Server.Domain;
+using Recall.Server.Exceptions;
 using Recall.Server.Resources;
 using Shouldly;
 
@@ -14,20 +18,32 @@ using Shouldly;
 /// </summary>
 public class RunAgainRequestTests
 {
-    /// <summary>The versions that a marked command may send, each with the reason.</summary>
-    private static readonly string[] AllowedVersions =
-    [
-        // Not the row version: a stale one throws StaleMetadataVersionException, which the run again does not catch
-        "Recall.Server.Domain.Sessions.Features.SetSessionMetadata+Command.Dto.MetadataVersion",
-    ];
-
     [Test]
     public void no_request_that_runs_again_when_raced_has_a_version()
     {
         // Act & Assert
-        VersionsInRunAgainRequests(typeof(PagedList).Assembly).Except(AllowedVersions).ShouldBeEmpty(
+        VersionsInRunAgainRequests(typeof(PagedList).Assembly).ShouldBeEmpty(
             "A command that sends a version gets a stale version when it loses a race. Remove IRunsAgainWhenRaced from " +
-            "it, or remove the version. See docs/backend/concurrency.md.");
+            "it, remove the version, or send it as a SeenVersion that the domain checks with StaleSeenVersionException. " +
+            "See docs/backend/concurrency.md.");
+    }
+
+    [Test]
+    public void a_method_that_reads_a_seen_version_throws_no_stale_version()
+    {
+        // Act & Assert
+        MethodsThatCheckASeenVersionAsARowVersion(typeof(PagedList).Assembly).ShouldBeEmpty(
+            "A stale SeenVersion throws an exception that RaceRetryBehavior does not catch, such as " +
+            "StaleSeenVersionException. With a StaleVersionException, the command runs again on each stale run, and the " +
+            "caller gets a concurrent change. See docs/backend/concurrency.md.");
+    }
+
+    [Test]
+    public void rule_finds_a_seen_version_that_throws_a_stale_version()
+    {
+        // Act & Assert
+        MethodsThatCheckASeenVersionAsARowVersion(typeof(FixtureMarker).Assembly).ShouldBe(
+            ["Recall.ArchitectureFixtures.Core.SeenVersionCheckedAsARowVersion.Check"]);
     }
 
     [Test]
@@ -59,6 +75,9 @@ public class RunAgainRequestTests
 
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
+            if (property.PropertyType == typeof(SeenVersion))
+                continue;
+
             var propertyPath = $"{path}.{property.Name}";
             if (string.Equals(property.Name, "Version", StringComparison.OrdinalIgnoreCase)
                 || property.PropertyType == typeof(uint) && property.Name.EndsWith("Version", StringComparison.Ordinal))
@@ -80,4 +99,22 @@ public class RunAgainRequestTests
             : type.GetInterfaces().Append(type)
                 .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>))
                 ?.GetGenericArguments()[0];
+
+    private static string[] MethodsThatCheckASeenVersionAsARowVersion(Assembly assembly)
+    {
+        var module = ModuleDefinition.ReadModule(new MemoryStream(File.ReadAllBytes(assembly.Location)));
+        return module.GetTypes()
+            .SelectMany(type => type.Methods)
+            .Where(method => method.HasBody
+                && method.Body.Instructions.Any(i => i.Operand is MethodReference { DeclaringType.FullName: var owner } && owner == typeof(SeenVersion).FullName)
+                && method.Body.Instructions.Any(ThrowsAStaleVersion))
+            .Select(method => $"{method.DeclaringType.FullName.Replace('/', '+')}.{method.Name}")
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    private static bool ThrowsAStaleVersion(Instruction instruction)
+        => instruction.Operand is MethodReference method
+           && (instruction.OpCode == OpCodes.Newobj && method.DeclaringType.FullName == typeof(StaleVersionException).FullName
+               || method.Name == "GuardVersion" && method.DeclaringType.FullName == typeof(BaseEntity).FullName);
 }

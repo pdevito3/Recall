@@ -114,6 +114,7 @@ public static partial class BindingProblem
         ["System.UInt32"] = WholeNumber,
         ["System.Int64"] = WholeNumber,
         ["System.UInt64"] = WholeNumber,
+        [typeof(Domain.SeenVersion).FullName!] = WholeNumber,
         ["System.Single"] = new("number", HasRange: false),
         ["System.Double"] = new("number", HasRange: false),
         ["System.Decimal"] = new("number", HasRange: true),
