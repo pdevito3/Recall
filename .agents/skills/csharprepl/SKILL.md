@@ -5,7 +5,7 @@ description: Runs C# inside the live development server with CSharpRepl. Use to 
 
 # CSharpRepl
 
-CSharpRepl connects to the running `Recall.Server` process and runs C# in it. The code runs against the live DI container, database, and configuration. The AppHost loads the CSharpRepl hook only in the `Development` environment. [docs/csharp-repl.md](../../../docs/csharp-repl.md) tells how the hook is wired and guarded.
+[docs/csharp-repl.md](../../../docs/csharp-repl.md) tells how the hook is wired and guarded. Its Troubleshooting section gives the fix for each error of a connect.
 
 ## Steps
 
@@ -16,11 +16,7 @@ CSharpRepl connects to the running `Recall.Server` process and runs C# in it. Th
    dotnet csharprepl connect list
    ```
 
-3. Load the prelude once for each process ID. The prelude adds the usings and the `Send`, `SendAs`, and `InScope` helpers.
-
-   ```bash
-   NO_COLOR=1 dotnet csharprepl connect <pid> --eval-file .agents/skills/csharprepl/prelude.csx
-   ```
+3. Load `.agents/skills/csharprepl/prelude.csx` once for each process ID. Its first lines give the command, and it adds the `Send`, `SendAs`, and `InScope` helpers.
 
 4. Run your code. Pick the input mode from the table in [Input modes](#input-modes).
 5. Before you finish, revert all patches. The step is done when `#patches` prints `No active patches.`
@@ -63,21 +59,11 @@ Rules for submissions:
 - `Console.WriteLine` writes to the server console log (the `server` resource in Aspire), not to the CLI.
 - Usings, variables, and helpers stay in the server process across connections, until the process restarts. Add a `using` for each feature namespace that you use, for example `using Recall.Server.Domain.Tenants.Features;`.
 
-## Services and scopes
-
-`Get<T>()` resolves from the root provider. It works for singletons, such as `IWebHostEnvironment`, `IConfiguration`, and `IHttpContextAccessor`. A scoped service, such as `AppDbContext` or `IMediator`, fails with `Cannot resolve scoped service ... from root provider`. Use the prelude helpers for scoped services:
-
-| Helper | What it does |
-|--------|--------------|
-| `Send(request)` | Sends a MediatR request in a new system scope, with no user. |
-| `SendAs("<sub>", request)` | Sends a MediatR request as the user with this `sub` claim, signed in through the app (`Auth:ClientId`). The user has all of their permissions. |
-| `InScope<TService, TResult>(service => ...)` | Runs code against one scoped service, in a new system scope. |
-
-`Send` goes through the full MediatR pipeline: `RequestTracingBehavior`, the handler, and the domain events. Commands write to the development database.
-
 ## Tenants and users
 
-A scope with no user and no opt-in gets `TenantScope.NoTenant`, so it sees no rows. `Send` and `InScope` opt in with `CreateSystemScope()`. A system scope gets `TenantScope.AllTenants`, so it sees the rows of all tenants and can add a tenant. Do not use `Get<IServiceScopeFactory>().CreateScope()` directly, because that scope sees no rows. To see the data as one tenant, use `SendAs` with the `Identifier` of a user in that tenant. The user needs the permission that the request checks, for example `read_users` for `GetUserList`. If no user has this `Identifier`, `SendAs` stops with `No user has the identifier`.
+`Send` and `SendAs` go through the full MediatR pipeline: the handler and the domain events. A command writes to the development database.
+
+`Get<T>()` resolves from the root provider, so it works only for a singleton. For a scoped service, such as `AppDbContext` or `IMediator`, use `Send`, `SendAs`, or `InScope`. Do not use `Get<IServiceScopeFactory>().CreateScope()` directly. That scope gets `TenantScope.NoTenant`, so it sees no rows and gives no error. To see the data as one tenant, use `SendAs` with the `Identifier` of a user in that tenant. The user needs the permission that the request checks, for example `read_users` for `GetUserList`.
 
 ```bash
 NO_COLOR=1 dotnet csharprepl connect <pid> --streamPipedInput <<'EOF'

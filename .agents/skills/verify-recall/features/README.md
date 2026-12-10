@@ -1,21 +1,12 @@
 # Recall verification map
 
-This directory is the maintained source for the proof of user-facing behavior in the Recall SPA. Read this index before you drive the app. Then use the matching feature file as the recipe.
-
-## Baseline preconditions
-
-- `scripts/launch.sh` started an isolated stack for this checkout, and `scripts/doctor.sh` exits with 0.
-- The browser is a new Chromium context from `scripts/browse.mjs`. Nobody is logged in. `localStorage` is empty, so the theme is `system`.
-- The database has the rows of a new stack. `browse.mjs` puts back each row that a recipe writes, so each recipe starts from the same rows. Each recipe that logs in writes rows, because the first login makes the Owner. A login writes an auth session row, and the restore deletes it.
-- The IdP is ZeroFactor, unless `launch.sh` got `--auth-provider`. The ZeroFactor users are `admin@example.com` (name `Admin User`) and `user@example.com` (name `Test User`).
-- Never drive a stack that the current verification run did not start.
+This directory is the maintained source for the proof of user-facing behavior in the Recall SPA. Read this index before you drive the app. Then read the matching feature file and its recipe.
 
 ## Driving conventions
 
-- Run each recipe with `node .agents/skills/verify-recall/scripts/browse.mjs .agents/skills/verify-recall/recipes/<feature>.mjs`.
-- Each recipe starts from the baseline state. A recipe that needs a login calls `login()` itself and uses the `name` that it returns. Do not write a fixed user name in a recipe, because each IdP has other users.
 - Use ARIA roles and accessible names. Use CSS only where a feature file names it.
 - Copy the quoted names and commands exactly.
+- A recipe that needs a login calls `login()` itself and uses the `name` that it returns. Do not write a fixed user name in a recipe, because each IdP has other users.
 - Assert that the screen matches the API response of the same run, never a fixed value.
 
 ## Proof and skip reporting
@@ -33,8 +24,10 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 
 1. `Sub-features` gives short IDs, one line for each behavior.
 2. `How to get to it (user POV)` gives each user entry point.
-3. `Driving it with browse.mjs` starts with `Preconditions:`. Then labeled bullets give each user action, the exact Playwright call, and the observable result.
+3. `Driving it with browse.mjs` starts with `Preconditions:`, the state that the recipe needs. The recipe in `recipes/` gives each user action, the Playwright call, and the observable result.
 4. `Gotchas` gives the traps that can waste or invalidate a verification run.
+
+`VerifyFeatureMapTests` checks this shape and names each fault.
 
 Keep implementation details out of the map. Name only user paths, stable handles, required state, commands, and observable proof.
 

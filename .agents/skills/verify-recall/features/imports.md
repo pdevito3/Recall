@@ -33,19 +33,6 @@ Preconditions:
 - `doctor.sh` exits with 0.
 - The database has no tenant, so `login()` makes an Admin with no batch.
 
-- **Token.** On `/settings/personal-access-tokens`, make a token with `Change my journal`. The agent calls use it as `Authorization: Bearer <value>`.
-- **Agent.** `POST /api/v1/import-batches` with a name and `America/New_York`, then `PUT /api/v1/import-batches/<id>/entries` with entries on several days: with a time, without a time, with its own zone, with Moods and Topics.
-- **Panel.** On `/imports`, the region `The text of the recall-import skill` has the text of the skill file. Grant the clipboard, then choose `Copy MCP URL`, `Copy command`, and `Copy skill`: the clipboard holds the URL, the command, and the file. `POST <MCP URL>` with the token and `tools/list` answers with the import tools. Tab from `Copy skill` with the disclosure open focuses the box; read the ring pixels of the shot in light and dark. Replace `navigator.clipboard.writeText` and `document.execCommand` to refuse, then press each copy button: the selection is the whole value.
-- **List.** Open `/imports`. The row of the batch shows the count and the zone of the API answer.
-- **Review.** Choose the batch. Each entry shows the start time in its zone. Edit words and time, `Save`, and the `PUT .../entries/review` body has the whole review.
-- **Reject.** `Reject the entry at <time>` and `Reject <day>`. The counts change.
-- **Gone.** Remove an entry with `POST .../entries/remove`, then choose its Reject: the 404 message shows, the entry leaves, and the focus is on the `h1`.
-- **Accept.** `Accept`, then put one more entry as the agent, then `Accept batch`: the 409 message and the new counts show. `Accept batch` again shows the result. `GET /api/v1/sessions` has the start times of the review.
-- **Setting and discard.** Toggle the setting off and on. Open a second batch and discard it from the list.
-- **Nothing to accept.** Open a batch of one day as the agent and reject the day: `Accept` is off with its reason. Open a batch with no entry: `Accept` is off with the other reason.
-
-Recipe: `recipes/imports.mjs`.
-
 ## Gotchas
 
 - The recipe reads the skill file from the checkout, so it compares the page with the file of the same commit. A stack in `--preview` serves the build of its launch, so launch it again after a change to the file.

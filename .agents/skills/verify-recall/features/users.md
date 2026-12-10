@@ -25,12 +25,6 @@ Preconditions:
 - The database has no tenant. This is true on a new stack. The first login makes the user of `login()` the Owner, an Admin of the tenant `Recall`.
 - The SPA has no page to add a user yet. The recipe adds a second user with `fetch('/api/v1/users')` in the page, with the `X-CSRF: 1` header. The Server makes the identifier of that user its ID.
 
-- **List.** Choose `Users` in the sidebar after `waitForResponse` on `GET /api/v1/users`. Each row of the table has the name, the email, and the roles of its row in the response.
-- **Detail.** Choose the name of the second user. The heading is the `fullName` of the user, and the group `Actions for <fullName>` has the buttons `Add role`, `Remove role`, and `Delete`, in this order.
-- **Roles.** The colleague starts as an Auditor. Choose `Add role`, pick `User manager` in `Role`, and confirm after `waitForResponse` on `POST /api/v1/users/{id}/roles`. The response is 200 with both roles, and the details show both. Then remove `Auditor` after `waitForResponse` on `DELETE /api/v1/users/{id}/roles/Auditor`: `read_users` stays, because User manager gives it. The heading has the focus after each change.
-- **Delete.** Choose `Delete`, then `Delete user` in the dialog after `waitForResponse` on `DELETE /api/v1/users/{id}`. The response is 204. The toast `User deleted` has count 1. The heading `Users` has the focus, and the list has no row for the user.
-- **Proof.** Run `node $S/scripts/browse.mjs $S/recipes/users.mjs`. The captures `list`, `detail`, `add-role-dialog`, `roles-added`, `role-removed`, `delete-dialog`, and `after-delete` show each state.
-
 ## Gotchas
 
 - The queries retry one time. For a refused list, the toast shows first, and `The users did not load.` shows about 1 s later. Wait for the text, not for the toast.

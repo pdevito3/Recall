@@ -12,9 +12,6 @@ A backend change is not done until the on-call person can answer questions about
 1. Read the handler from top to bottom. List each exit path: success, each client error, each server error, each fallback, and each skipped item.
 2. For each path, write the question that a person asks during an incident. Use the table "The support questions" in `docs/backend/feature-telemetry.md`.
 3. For each question, add the signal that answers it. Obey the rules in the doc. The minimum for each feature:
-   - Each EF query has `TagWithOperationCallSite` with a constant `area.operation` name.
-   - The feature span has the ids of the entities that the feature reads or changes, set with `Activity.Current?.SetTag`.
-   - Each state change has one `Information` log through `Here()`, with the ids as named properties.
    - Each degraded path has a `Warning` log.
    - Each caught server error calls `Telemetry.RecordError` and writes an `Error` log with the exception.
 4. If a person needs a rate or a trend, add a counter in `Domain/[EntityName]s/[EntityName]Metrics.cs` on `Telemetry.Meter`.
@@ -27,11 +24,8 @@ A backend change is not done until the on-call person can answer questions about
 
 Before you call the change done, make sure that each item is true:
 
-- [ ] No span name, event name, query name, or metric tag has an id or a value from the caller.
-- [ ] No tag, log property, or metric tag has personal data or user-entered text.
 - [ ] Each log uses `Here()` and a message template.
 - [ ] No log repeats a span, and no log records a client error.
-- [ ] Each tag name matches the names in the section "Names" of the doc.
 - [ ] The trace of the request in the running stack shows the id tags on the feature span and a `SQL:` name on each SQL span.
 - [ ] The logs of that trace each have a `CallSite`.
 

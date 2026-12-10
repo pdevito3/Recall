@@ -5,8 +5,6 @@ description: Queries and writes the app's OpenTelemetry logs, spans, traces, and
 
 # Aspire Telemetry
 
-The server sends logs, traces, and metrics to the Aspire dashboard. Each log written with `Here()`, and each span from the telemetry helpers, has a call site. Use the call site to go from the telemetry to the code.
-
 The design is in `docs/telemetry.md`. Read it before you change a helper or the registration.
 
 ## Read telemetry
@@ -19,7 +17,7 @@ The stack must be running. The `aspire-cli` skill tells how to start it. Run eac
 | Failed traces | `dotnet aspire otel traces server --has-error true` |
 | All signals of one request | `dotnet aspire otel logs --trace-id <id>` and `dotnet aspire otel spans --trace-id <id>` |
 | A text or attribute search | `dotnet aspire otel logs --search "<text>"` |
-| All requests of one tenant, user, or agent | `dotnet aspire otel spans server --search <id>`. The `app.caller.*` tags of each feature slice span have the id. |
+| All requests of one tenant, user, or agent | `dotnet aspire otel spans server --search <id>`. The `app.caller.*` tags of each feature slice span hold the tenant id, the agent id, or the `sub` of the user. |
 | Fields for a script | Add `--format Json` |
 | Console output (stdout) of a resource | `dotnet aspire logs server` |
 
@@ -34,9 +32,7 @@ For a dashboard with no AppHost, such as the standalone `aspire-dashboard` conta
 1. Find the failed log or span.
 2. Read its `code.file.path` and `code.line.number` attributes. A log also has `CallSite`, for example `MigrationHostedService.cs:StartAsync@31`.
 3. Open the file at that line.
-4. If the item has no call site, get its trace id. Then read the other spans and logs of the trace to find an item that has one.
-
-These spans have a call site: the spans from `Telemetry.Trace` and `Telemetry.TraceRoot`, the events from `Telemetry.AddEvent`, and the SQL spans of queries tagged with `TagWithOperationCallSite`. A feature slice span has no call site. Its name (for example `GetUser.Query`) is the feature class.
+4. A feature slice span has no call site. Its name (for example `GetUser.Query`) is the feature class. If another item has no call site, get its trace id. Then read the other spans and logs of the trace to find an item that has one.
 
 ## Write telemetry
 
@@ -57,8 +53,6 @@ Each feature slice already has a span and the `app.request.duration` metric from
 
 Obey these rules:
 
-- Tags and log properties carry ids, names of operations, and counts. User-entered content and personal data, such as names and email addresses, stay out of all telemetry.
-- Span names, event names, and operation names are stable dotted names with no ids in them.
 - Log messages use message templates with named properties, not string interpolation.
 - Each log call goes through `Here()`, so that the log has a call site.
 

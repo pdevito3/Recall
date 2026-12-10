@@ -5,9 +5,7 @@ description: Starts, stops, and drives the full stack with the Aspire CLI. Use t
 
 # Aspire CLI
 
-The repository pins the Aspire CLI as a local .NET tool in `dotnet-tools.json`. Run it as `dotnet aspire`. If the command is not found, run `dotnet tool restore`. A global `aspire` of the same version works the same.
-
-The Aspire MCP server in `.mcp.json` runs the same pinned CLI (`dotnet aspire agent mcp`). Its tools (`list_resources`, `list_console_logs`, `execute_resource_command`, `list_apphosts`, `select_apphost`, and more) give the same data as the commands below.
+Run the pinned CLI as `dotnet aspire`. If the command is not found, run `dotnet tool restore`.
 
 ## Isolation
 
@@ -72,7 +70,7 @@ All rows need `--apphost Recall.AppHost` (see [Select the AppHost](#select-the-a
 | Rebuild a .NET project and restart it | `dotnet aspire resource <resource> rebuild` |
 | Stop the stack | `dotnet aspire stop` |
 
-The resource names are the names in `Recall.AppHost/AppHost.cs`: `server`, `webfrontend`, and `tests` (the Labcoat test UI).
+The resource names are `server`, `webfrontend`, and `tests` (the Labcoat test UI).
 
 ## Code changes
 

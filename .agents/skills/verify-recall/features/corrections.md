@@ -24,15 +24,6 @@ Preconditions:
 - `doctor.sh` exits with 0.
 - The database has no tenant, so `login()` makes an Admin with no Corrections.
 
-- **Empty.** Choose `Corrections`. The empty text shows.
-- **Add.** Choose `Add correction`. Fill `Term` with a long word with no spaces and `Mishearings` with two lines, check `Always replace`, and choose `Save correction`. The row shows the term of the `POST` answer, its mishearings, and `Always replaced`.
-- **Search.** Fill `Search misheard words` with a mishearing in other case. The row stays, and the URL has the search. A search with no match shows the no-match text.
-- **Edit.** Choose `Edit <term>`. Add a line to `Mishearings`, clear `Always replace`, and choose `Save correction`. The `PUT` body has the version of the row, and the row shows the mishearings of the answer with no `Always replaced`.
-- **Delete.** Choose `Delete <term>`, then `Delete correction`. The list shows the empty text, and the heading has the focus.
-- **Known words.** Type `Radancy`, `Profisee`, and `Aspire` in `Known words`, each with Enter. Each `POST` body has no mishearings and `hardReplace` false, each pill shows the term of the answer, and the list still shows the empty text. Type the first term in lower case and press Enter: the alert says that it is already a known word, and no `POST` goes out. Choose `Remove <second term>`: the `DELETE` has the version of the pill, two pills stay, and the input has the focus.
-- **Edit to a known word.** Add `GRDB` with the mishearing `grdb`: the dialog says `A mishearing must differ from the term.` and sends nothing. Change it to `grid b` and save. Choose `Edit <term>`, clear `Mishearings`, and save. The `PUT` body has no mishearings, the toast says that the term is now a known word, the term is a pill, the list shows the empty text, and the heading has the focus.
-- **Proof.** Run `node $S/scripts/browse.mjs $S/recipes/corrections.mjs`. The captures `empty`, `added`, `searched`, `edit-dialog`, `edited`, `deleted`, `known-words`, `known-word-in-use`, `known-word-removed`, `mishearing-is-the-term`, `edit-clear-mishearings`, `edited-to-known-word`, `known-words-phone`, and `known-words-phone-dark` show each state. `KnownWordCleanupTests` proves that the Cleanup prompt lists a known word, because a browser run cannot see the prompt.
-
 ## Gotchas
 
 - The sweep gives `canonicalTerm` a long value in each answer, so the recipe finds a row by the term of the answer, not by the typed term.

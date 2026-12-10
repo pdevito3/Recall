@@ -4,7 +4,6 @@ The sweep checks the layout and the focus mechanically. See [Sweep](SKILL.md#swe
 
 ## Copy
 
-- Each label, button, and message says what happens, in the words of the user. No internal names, no codes, no placeholders.
 - A message for an error says what went wrong and what the user can do.
 - The same thing has the same name on each page.
 - An empty state says why the list is empty and gives the next action.
