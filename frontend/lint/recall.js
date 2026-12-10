@@ -106,7 +106,6 @@ export const loginPageRules = [
   },
 ]
 
-// docs/frontend/code-style.md, sections "TypeScript", "React components", and "Files and imports".
 export const codeStyleRules = [
   { selector: 'TSEnumDeclaration', message: 'Do not use an enum. Use a string union, and make a list of its options with `as const`.' },
   {
@@ -154,7 +153,6 @@ export const barrelRules = [{
   message: 'Do not make a barrel file. Import from the file that has the code. An index.ts holds code or types of its own.',
 }]
 
-// docs/frontend.md, sections "Routes", "Links", and "Forms": search params, links, and form limits come from the contract.
 export const searchParamRules = [{
   selector: ":matches(Property[key.name='validateSearch'], VariableDeclarator[id.name=/search(Schema|Params)$/i]) > CallExpression[callee.property.name='object'] > ObjectExpression.arguments:first-child > Property:not([value.callee.property.name='catch'][value.arguments.0.name='undefined'])",
   message: 'End each search param with .catch(undefined), so that a value that the contract refuses falls back to the default and the page still opens. Take the param schema from the contract, such as getUserListQueryPageNumberSchema.catch(undefined).',
@@ -170,8 +168,6 @@ export const contractRules = [
   },
 ]
 
-// docs/frontend/code-style.md, "Dates and times", and .agents/skills/writing-tests/SKILL.md: a date string is midnight
-// UTC, and the UTC date is not the date of the place.
 export const dateStringRules = [{
   selector: "NewExpression[callee.name='Date'][arguments.length=1][arguments.0.value=/^\\d{4}-\\d{2}-\\d{2}$/], CallExpression[callee.object.name='Date'][callee.property.name='parse'][arguments.0.value=/^\\d{4}-\\d{2}-\\d{2}$/]",
   message: 'A date string is midnight UTC, which is the day before in a browser west of UTC. Parse a date with no time with parseDate(value) from @internationalized/date, and show it with formatDate from @/lib/zoned-time.',
@@ -187,24 +183,20 @@ export const testTodayRules = [
   },
 ]
 
-// docs/frontend.md, section "Structure": the variants of components/ui live in *-variants.ts, and the hooks in use-*.ts.
 export const variantRules = [{
   selector: "CallExpression[callee.name='cva']:not(CallExpression[callee.name='withMergedClasses'] > CallExpression.arguments)",
   message: 'Wrap the cva call in withMergedClasses from @/lib/utils. Then a direct call, such as buttonVariants({ variant: "outline" }), merges a base class and a variant class for the same CSS property.',
 }]
-// dialog-description.ts holds a hook and its context, and no component, so its hook stays in it.
 export const variantImportRules = [{
   selector: "ImportDeclaration[source.value=/^@\\u002Fcomponents\\u002Fui\\u002F(?!use-)[^\\u002F]+$/]:not([source.value=/(-variants|\\u002Fdialog-description)$/]) > ImportSpecifier[imported.name=/(Variants$|^use[A-Z])/]",
   message: 'Import the variants from the *-variants.ts file and a hook from the use-*.ts file of the component, such as buttonVariants from @/components/ui/button-variants.',
 }]
 
-// .agents/skills/frontend-feature/SKILL.md: one encoder quotes the text of a QueryKit filter.
 export const queryKitTextRules = [{
   selector: 'Literal[value=/@=\\*/], TemplateElement[value.raw=/@=\\*/]',
   message: 'Do not write a QueryKit contains filter by hand. A quote or a backslash in the text breaks it. Use containsText(field, text) from @/lib/querykit-text.',
 }]
 
-// .agents/skills/frontend-feature/SKILL.md: a table has a name, and a page does not move the focus when it opens.
 export const tableLabelRules = [{
   selector: "JSXOpeningElement[name.name='Table']:not(:has(JSXAttribute[name.name=/^aria-label(ledby)?$/]))",
   message: 'Give the table a name with aria-label, such as <Table aria-label="People">. A screen reader reads the name when the user moves to the table.',

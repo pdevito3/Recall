@@ -63,7 +63,6 @@ export function useMembership(): Membership {
   return { status: 'member', user: user.data }
 }
 
-/** Whether the signed-in person can read the users of the install. `undefined` while the membership loads. A failed check counts as no. */
 export function useCanReadUsers(): boolean | undefined {
   const membership = useMembership()
   if (membership.status === 'loading') return undefined

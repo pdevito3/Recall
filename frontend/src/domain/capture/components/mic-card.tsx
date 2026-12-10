@@ -268,7 +268,6 @@ function DiscardAudio({ onDiscard, name }: { onDiscard: () => void; name?: strin
   const [isAsking, setIsAsking] = useState(false)
   const discardRef = useRef<HTMLButtonElement>(null)
   const keepRef = useRef<HTMLButtonElement>(null)
-  // Each press takes away the button that has the focus, so the focus goes to the button that takes its place.
   const ask = (isNowAsking: boolean) => {
     flushSync(() => setIsAsking(isNowAsking))
     const target = isNowAsking ? keepRef : discardRef

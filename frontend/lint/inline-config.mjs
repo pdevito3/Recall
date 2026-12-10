@@ -1,6 +1,4 @@
-// AGENTS.md, "Rules": a comment does not change the lint. Oxlint has no noInlineConfig
-// option, and a disable comment also turns off a plugin rule that would report it, so this script reads the comments
-// of each file that `pnpm lint` reads and fails on each lint directive.
+// Oxlint has no noInlineConfig option, and a disable comment also turns off a plugin rule that would report it.
 import { globSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -16,7 +14,6 @@ export const inlineConfigMessage = 'A comment does not change the lint here. Cor
 const lineDirective = /^\s*(?:eslint|oxlint)(?:-[a-z-]+)?(?:\s|$)/
 const blockDirective = /^\s*(?:(?:eslint|oxlint)(?:-[a-z-]+)?|globals?|exported)(?:\s|$)/
 
-/** The lint directive comments of a TypeScript or JavaScript text, each with its line. */
 export function directivesIn(text, fileName = 'file.tsx') {
   const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
   const seen = new Set()
@@ -46,7 +43,6 @@ export function directivesIn(text, fileName = 'file.tsx') {
 
 const scriptFiles = '**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}'
 
-/** Each problem as a line `path:line: message`, for the files that `pnpm lint` reads. */
 export function inlineConfigProblems() {
   const problems = []
   const report = (path, line, comment) => problems.push(`${relative(repo, path)}:${line}: ${comment}\n  ${inlineConfigMessage}`)

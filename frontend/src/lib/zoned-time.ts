@@ -140,7 +140,6 @@ interface FormatInstantOptions
   showZone?: boolean
 }
 
-// The offset tells apart the two times of the repeated fall hour.
 function timeZoneNameFor(isRepeatedTime: boolean, showZone: boolean) {
   if (isRepeatedTime) return 'shortOffset'
 

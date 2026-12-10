@@ -24,7 +24,6 @@ import { layoutClassNames, type CalendarLayout } from "@/components/ui/calendar-
 
 type CalendarView = "days" | "months" | "years"
 
-// The heading button zooms out one level. The years view is the last level.
 const zoomOutLabels = {
   days: "Select month",
   months: "Select year",

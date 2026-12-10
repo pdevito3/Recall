@@ -6,7 +6,6 @@ import {
 import { cn } from "@/lib/utils"
 import { TooltipTrigger } from "@/components/ui/tooltip-trigger"
 
-// The arrow is a rotated square. Half of it shows on the side of the tooltip that faces the trigger.
 function arrowTransform(placement: string | null) {
   if (placement === "bottom") return "translate(-50%, calc(50% + 2px)) rotate(45deg)"
 

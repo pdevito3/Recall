@@ -285,7 +285,6 @@ function JollyCalendar<T extends AriaDateValue>({
     return todayAt(timeZone, new Date())
   })
 
-  // Move the view to a value that changes from outside. The render sets it, so the view does not show the old month first.
   const [shownValue, setShownValue] = useState(value)
   if (value !== shownValue) {
     setShownValue(value)

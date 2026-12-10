@@ -15,7 +15,6 @@ import { dayHeading } from '../timeline-days'
 import { Timeline } from './timeline'
 
 const zone = parseTimeZone('Pacific/Pago_Pago')
-// 07:00 UTC on August 16 is August 15 in Pago Pago, so a day taken from the UTC date shows the wrong heading.
 const now = new Date('2026-08-16T07:00:00Z')
 const today = todayAt(zone, now)
 const fiveDaysAgo = today.subtract({ days: 5 })

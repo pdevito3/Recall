@@ -33,7 +33,6 @@ const STATE_TEXT: Record<LoginSettingsDtoPasswordLoginEnumKey, { badge: string; 
   },
 }
 
-// The 409 of IDP-13 says what to do.
 function refusalText(error: Error) {
   if (isStaleVersionError(error)) return 'Password login changed after you loaded this page. The card shows the setting now.'
   return isProblemDetailsError(error) ? error.displayMessage : 'The change failed. Try again.'

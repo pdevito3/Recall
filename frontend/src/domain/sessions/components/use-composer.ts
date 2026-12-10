@@ -272,7 +272,6 @@ export function useComposer() {
     [owner, beginEntry, isReading],
   )
 
-  // A finished saver that the Server refuses, or that meets a conflict, comes back to the person.
   useEffect(() => {
     if (saver !== null || finished === null) return
     let isTakenBack = false

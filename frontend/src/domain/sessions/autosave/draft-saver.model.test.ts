@@ -74,7 +74,6 @@ function wordsThatVanished(tabs: Tab[], storage: Storage, trace: Trace) {
 
 const chunksPushedOut = () => world.rows.flatMap((row) => row.chunks.filter((chunk) => !row.text.includes(chunk)).map((chunk) => `${chunk} in ${row.id}`))
 
-/** A roll of 0 to 99: 3 in 100 queries of the lock manager fail, and 3 in 100 get no answer. */
 function queryFaultOf(roll: number): 'none' | 'rejects' | 'hangs' {
   if (roll < 3) return 'rejects'
   if (roll < 6) return 'hangs'

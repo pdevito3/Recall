@@ -8,7 +8,6 @@ import { saveRawDraft } from '@/api/generated/sessions/clients/save-raw-draft'
 
 import type { DraftChannel } from './session.keys'
 
-// The draft saver shows each refusal itself, so no request of the saver shows a toast.
 const options = { suppressErrorToast: true }
 
 export const addSessionForDraft = (body: SessionForCreationDto, signal: AbortSignal) => addSession({ body, signal, options })

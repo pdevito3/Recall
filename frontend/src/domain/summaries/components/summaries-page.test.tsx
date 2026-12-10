@@ -251,7 +251,6 @@ test('Previous is off in the first year that the Server takes', async () => {
 
 test('a period or a date that the contract refuses falls back to the Day of today in the time zone of Settings, not of the browser', async () => {
   // Arrange
-  // 05:00 UTC on September 1 is August 31 in Pago Pago, and September 1 in Kiritimati, the zone of the component tests.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-09-01T05:00:00Z'))
   onTestFinished(() => {

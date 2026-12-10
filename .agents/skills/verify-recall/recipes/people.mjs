@@ -136,7 +136,6 @@ export default async ({ page, step, capture, expect, login }) => {
   await step('a third Jane that another device adds joins the choice when the open entry reads its Session again', async () => {
     const added = await api(page, 'POST', '/api/v1/people', { label: 'Jane' })
     expect(added.status).toBe(201)
-    // The open entry reads its Session again on a timer, so the third choice shows at the next read.
     await expect(choices.getByRole('button', { name: /^Tag / })).toHaveCount(3, { timeout: 45_000 })
     await expect(page.getByRole('button', { name: `Tag ${label}`, exact: true })).toHaveCount(0)
     await choices.scrollIntoViewIfNeeded()

@@ -5,7 +5,6 @@
   "categories": { "correctness": "off" },
   "options": { "reportUnusedDisableDirectives": "warn" },
   "env": { "browser": true, "es2020": true },
-  // Kubb writes src/api/generated for v1 and src/api/generated-v{n} for each other version. TanStack Router writes the route tree.
   "ignorePatterns": ["dist", "src/api/generated", "src/api/generated-v[0-9]", "src/api/generated-v[0-9][0-9]", "src/routeTree.gen.ts", "lint/anti-slop/{rules,shared}/**"],
   "rules": {
     "for-direction": "error", "no-async-promise-executor": "error", "no-case-declarations": "error", "no-compare-neg-zero": "error", "no-cond-assign": "error", "no-constant-binary-expression": "error", "no-constant-condition": "error", "no-control-regex": "error", "no-debugger": "error", "no-delete-var": "error", "no-dupe-else-if": "error", "no-duplicate-case": "error", "no-empty": "error", "no-empty-character-class": "error", "no-empty-pattern": "error", "no-empty-static-block": "error", "no-ex-assign": "error", "no-extra-boolean-cast": "error", "no-fallthrough": "error", "no-global-assign": "error", "no-invalid-regexp": "error", "no-irregular-whitespace": "error", "no-loss-of-precision": "error", "no-misleading-character-class": "error", "no-nonoctal-decimal-escape": "error", "no-prototype-builtins": "error", "no-regex-spaces": "error", "no-self-assign": "error", "no-shadow-restricted-names": "error", "no-sparse-arrays": "error", "no-unexpected-multiline": "error", "no-unsafe-finally": "error", "no-unsafe-optional-chaining": "error", "no-unused-labels": "error", "no-unused-private-class-members": "error", "no-useless-backreference": "error", "no-useless-catch": "error", "no-useless-escape": "error", "require-yield": "error", "use-isnan": "error", "valid-typeof": "error", "no-var": "error", "prefer-const": "error", "prefer-rest-params": "error", "prefer-spread": "error", "typescript/ban-ts-comment": "error", "no-array-constructor": "error", "typescript/no-duplicate-enum-values": "error", "typescript/no-empty-object-type": "error", "typescript/no-explicit-any": "error", "typescript/no-extra-non-null-assertion": "error", "typescript/no-misused-new": "error", "typescript/no-namespace": "error", "typescript/no-non-null-asserted-optional-chain": "error", "typescript/no-require-imports": "error", "typescript/no-this-alias": "error", "typescript/no-unnecessary-type-constraint": "error", "typescript/no-unsafe-declaration-merging": "error", "typescript/no-unsafe-function-type": "error", "no-unused-expressions": "error", "no-unused-vars": ["error", { "argsIgnorePattern": "[^\\s\\S]", "varsIgnorePattern": "[^\\s\\S]", "caughtErrorsIgnorePattern": "[^\\s\\S]", "destructuredArrayIgnorePattern": "[^\\s\\S]" }], "typescript/no-wrapper-object-types": "error", "typescript/prefer-as-const": "error", "typescript/prefer-namespace-keyword": "error", "typescript/triple-slash-reference": "error",
@@ -88,7 +87,6 @@
     },
     {
       // The user DTO of the membership has no flags yet, so these hooks are the one place that reads its permission list.
-      // A screen asks them, and the fix that removes this site adds the flags on the Server.
       "files": ["src/domain/membership/apis/get-membership.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
       "rules": { "server-state/no-permission-check": "off" }
     },
@@ -135,7 +133,6 @@
       "rules": { "recall/test-today": "error" }
     },
     {
-      // docs/frontend/client-state.md, "Calculate, do not store": calculate a value during render, and load server data with a query.
       "files": ["src/**/*.ts", "src/**/*.tsx"],
       "rules": { "react/set-state-in-effect": "error", "server-state/no-fetch-in-effect": "error" }
     },

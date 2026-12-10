@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 
-// The fake lists fake-model-1 (Fake Model One) and fake-model-2. The pick names the first.
 const fakeModel = /Fake Model One|fake-model-1/
 
 const fakeBinary = fileURLToPath(new URL('../../../../tests/Recall.FakeModelProvider/bin/Debug/net10.0/Recall.FakeModelProvider.dll', import.meta.url))
@@ -22,7 +21,6 @@ async function startFake(key, expect) {
   const port = await freePort()
   const url = `http://127.0.0.1:${port}`
   const child = spawn('dotnet', [fakeBinary, url], { env: { ...process.env, FAKE_PROVIDER_KEY: key }, stdio: 'ignore' })
-  // The fake is a child process with no ready event, so the poll asks it until it answers.
   const answers = () => fetch(`${url}/control`).then((r) => r.ok, () => false)
   try {
     await expect.poll(answers, { message: 'The fake did not start. Build the solution first.', timeout: 10_000, intervals: [100] }).toBe(true)

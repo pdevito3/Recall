@@ -90,7 +90,6 @@ function withoutWord(text: string, token: string): string {
   return JSON.stringify(strip(document))
 }
 
-/** The text of the Draft of a row at a revision, as the read of the entry page gives it. A new entry has no text. */
 function textAtRevision(row: Row | undefined, revision: number): string {
   if (row === undefined || revision === 0) return ''
   if (revision === row.draftRevision) return row.text

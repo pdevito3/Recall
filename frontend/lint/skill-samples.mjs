@@ -1,7 +1,3 @@
-// Lints the TypeScript samples of the skills in .agents/skills. An agent copies a sample of a skill, so the sample obeys
-// the rules of src. Oxlint does not read Markdown, so this script writes each ```ts or ```tsx block to a file of its own
-// and runs Oxlint on the files. A sample is a part of a file, so only the rules that need no other file apply. Put
-// `<!-- oxlint-skip -->` on the line above a block that does not parse alone.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,7 +18,6 @@ export const sampleRules = {
 
 const fence = /^\s*```(ts|tsx|typescript)\s*$/
 
-/** Each ts or tsx block of the Markdown text, with the line of its first line of code. */
 export function samplesOf(text) {
   const lines = text.split('\n')
   const samples = []
@@ -41,7 +36,6 @@ export function samplesOf(text) {
 
 const markdownFilesIn = (folder) => readdirSync(folder, { recursive: true }).filter((name) => name.endsWith('.md')).map((name) => join(folder, name))
 
-/** Lints each sample of the given Markdown files, and gives one line for each problem, at its line in the Markdown. */
 export function lintSamples(files) {
   const root = mkdtempSync(join(tmpdir(), 'recall-skill-samples-'))
   try {

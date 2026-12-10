@@ -44,7 +44,6 @@ async function openAbout(answers: Answer[]) {
 
 test('Summaries in the main navigation opens the Summary of today', async () => {
   // Arrange
-  // 12:00 UTC on September 1 is September 1 in Lisbon, and September 2 in Kiritimati, the zone of the component tests.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-09-01T12:00:00Z'))
   onTestFinished(() => {

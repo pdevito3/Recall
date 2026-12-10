@@ -1,8 +1,5 @@
 import { selectorRule } from './selector-rule.js'
 
-// .agents/skills/verify-recall/SKILL.md, "Recipe rules" and "Selector rules". Each rule stops a recipe that passes one
-// time and fails on the next run, on the next day, or on a slow machine. A recipe makes "now" for the API with
-// new Date().toISOString(), which is an instant and correct, so the date rule refuses only a day of the machine clock.
 export const recipeRules = [
   {
     selector: "CallExpression[callee.property.name='waitForTimeout'], CallExpression[callee.name='setTimeout']",

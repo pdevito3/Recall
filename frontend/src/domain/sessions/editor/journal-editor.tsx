@@ -36,7 +36,6 @@ interface JournalEditorProps {
   /** The ID of the message of a refused value. The box then shows as invalid and names the message. */
   errorId?: string
   placeholder?: string
-  /** Puts the cursor at the end of the words when the editor opens and when it opens new words. */
   takesFocus?: boolean
   /** A text that the Server refused can be very long, so it scrolls in its box and the page stays usable. */
   isBounded?: boolean

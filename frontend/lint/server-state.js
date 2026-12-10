@@ -292,7 +292,6 @@ const keyHasEachParamRule = {
   },
 }
 
-// docs/frontend/server-state.md: a generated client is called only in the hooks of src/domain/<area>/apis/.
 const generatedClientMessage = 'Call a generated client only in a query or mutation hook in src/domain/<area>/apis/, and import that hook here.'
 export const generatedClientRules = [{
   selector: "ImportDeclaration[source.value=/^@\\u002Fapi\\u002Fgenerated[^\\u002F]*\\u002F[^\\u002F]+\\u002Fclients\\u002F/], ImportDeclaration[source.value='@/lib/api-client']",
@@ -306,7 +305,6 @@ export const dtoTypeRules = [
 
 const generatedClientModule = /^@\/api\/generated[^/]*\/[^/]+\/clients\//
 
-// docs/frontend/server-state.md: give the signal to the client, so that TanStack Query can cancel the request.
 export const queryFnPassesSignalRule = {
   meta: {
     type: 'problem',
@@ -339,7 +337,6 @@ export const queryFnPassesSignalRule = {
   },
 }
 
-// docs/frontend/server-state.md and .agents/skills/api-contract/SKILL.md: the rules of a query and of a form.
 export const queryRules = [
   {
     selector: "Property[key.name='queryKey'] > ArrayExpression.value",
@@ -351,13 +348,11 @@ export const queryRules = [
   },
 ]
 
-// .agents/skills/frontend-feature/SKILL.md: the page leaves a deleted record before its detail query goes.
 export const removeQueriesRules = [{
   selector: "CallExpression[callee.property.name='removeQueries']",
   message: 'A mutation hook does not remove the detail query: the open page then reads the record again and shows a 404. Call leaveDeletedRecord from @/lib/leave-deleted-record in the onSuccess of mutate on the page.',
 }]
 
-// docs/frontend/server-state.md, rule 8: the SPA shows what the Server allows. It does not copy a permission check.
 const permissionCheckMessage = 'Do not check a permission in the SPA. Show what the Server allows with allowedActions or a flag of the DTO. If the DTO does not have the answer, add it on the Server (rule 11 of docs/backend/dtos-and-mappings.md).'
 export const permissionCheckRules = [
   {
@@ -370,7 +365,6 @@ export const permissionCheckRules = [
   },
 ]
 
-// docs/frontend/client-state.md, "Effects": an effect does not load server data. A query does.
 export const fetchInEffectRules = [{
   selector: "CallExpression[callee.name=/^use(Layout)?Effect$/] CallExpression[callee.name='fetch']",
   message: 'Do not fetch in an effect. Read server data with a query hook in src/domain/<area>/apis, which caches, retries, and cancels it (docs/frontend/server-state.md).',
