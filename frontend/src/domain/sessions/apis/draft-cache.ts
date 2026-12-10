@@ -45,9 +45,11 @@ export function keepSessionCurrent(queryClient: QueryClient, channel: DraftChann
   const isRaw = channel === 'raw'
   const key = SessionKeys.detail(id)
   const isLoaded = queryClient.getQueryData(key) !== undefined
-  void queryClient.cancelQueries({ queryKey: key, exact: true }).then(() => {
+  const cancelling = queryClient.cancelQueries({ queryKey: key, exact: true })
+  void (async () => {
+    await cancelling
     if (!isLoaded) void queryClient.invalidateQueries({ queryKey: key, exact: true })
-  })
+  })()
   queryClient.setQueryData<SessionDto>(key, (session) => {
     if (!session) return session
     const draftRevision = reply.draftRevision ?? session.rawDraftRevision

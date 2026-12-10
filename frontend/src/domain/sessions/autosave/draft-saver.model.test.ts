@@ -322,9 +322,13 @@ class ModelRun {
   private async signOut(tab: Tab) {
     const index = tab.name
     // As on the page, the dialog lists the words once each tab reported and the savers of this tab settled, or at 5 s. The person answers at once.
-    const list = () => passUntil(tab
-      .run(() => Promise.all([tab.keys.askOtherTabsToSettle(5000), Promise.race([tab.savers.settleDraftSavers(), delay(5000)])]))
-      .then(([otherTabs]) => tab.run(() => tab.savers.unsentWordsOnThisDevice(owner, otherTabs))))
+    const list = () => {
+      const settling = tab.run(() => Promise.all([tab.keys.askOtherTabsToSettle(5000), Promise.race([tab.savers.settleDraftSavers(), delay(5000)])]))
+      return passUntil((async () => {
+        const [otherTabs] = await settling
+        return tab.run(() => tab.savers.unsentWordsOnThisDevice(owner, otherTabs))
+      })())
+    }
     let shown = await list()
     const discards = this.random.chance(0.3)
     for (;;) {

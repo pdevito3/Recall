@@ -49,11 +49,16 @@ function hear({ data: message }: MessageEvent<Message>) {
     case 'left':
       for (const watcher of otherTabWatchers) watcher()
       break
-    case 'settle':
+    case 'settle': {
       if (!answerASettle) break
       talk({ kind: 'settling', nonce: message.nonce, writer: thisTab })
-      void answerASettle().then((report) => talk({ kind: 'settled', nonce: message.nonce, writer: thisTab, report }))
+      const settling = answerASettle()
+      void (async () => {
+        const report = await settling
+        talk({ kind: 'settled', nonce: message.nonce, writer: thisTab, report })
+      })()
       break
+    }
     case 'here':
     case 'settling':
     case 'settled':

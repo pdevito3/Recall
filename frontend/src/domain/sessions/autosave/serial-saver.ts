@@ -204,16 +204,19 @@ export class SerialSaver<T, R> {
     if (this.isDisposed || generation !== this.generation) return
     const limit = new AbortController()
     const limitTimer = setTimeout(() => limit.abort(), requestLimitMs)
-    this.options.send(change, limit.signal).then(
-      (reply) => {
-        clearTimeout(limitTimer)
-        if (generation === this.generation) this.handleReply(reply, change)
-      },
-      (error: unknown) => {
+    const sending = this.options.send(change, limit.signal)
+    void (async () => {
+      let reply: R
+      try {
+        reply = await sending
+      } catch (error) {
         clearTimeout(limitTimer)
         if (generation === this.generation) this.handleFailure(error)
-      },
-    )
+        return
+      }
+      clearTimeout(limitTimer)
+      if (generation === this.generation) this.handleReply(reply, change)
+    })()
   }
 
   private handleReply(reply: R, change: Stamped<T>) {

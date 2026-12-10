@@ -112,10 +112,16 @@ export const queryWaitMs = 5_000
 function lockManagerAnswers(manager: LockManager): Promise<boolean> {
   return new Promise((resolve) => {
     const limit = setTimeout(() => resolve(false), queryWaitMs)
-    manager.query().then(
-      () => resolve(true),
-      () => resolve(false),
-    ).finally(() => clearTimeout(limit))
+    const asking = manager.query()
+    void (async () => {
+      try {
+        await asking
+        resolve(true)
+      } catch {
+        resolve(false)
+      }
+      clearTimeout(limit)
+    })()
   })
 }
 

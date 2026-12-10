@@ -94,12 +94,18 @@ function ask(first: Omit<Question, 'answer'>, owner: string | null) {
     show(first.audio)
     if (!owner) return
     stopFollowing = subscribeToAudioStore(() => {
-      void capturesOf(owner).then((captures) => {
+      void (async () => {
+        let captures: StoredCapture[]
+        try {
+          captures = await capturesOf(owner)
+        } catch {
+          return
+        }
         const audio = unsentAudioOf(captures)
         if (question !== shown || progressOf(audio) === progressOf(shown.audio)) return
         if (audio.length === 0 && first.unsent.length === 0 && !first.isATagUnsaved) answerAboutUnsentWords('keep')
         else show(audio)
-      }, () => undefined)
+      })()
     })
   })
 }

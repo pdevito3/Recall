@@ -140,19 +140,28 @@ export function useComposer() {
     const giveUp = setTimeout(openWithNoRead, readWaitMs)
     const readLimit = setInterval(() => void queryClient.cancelQueries({ queryKey: SessionKeys.detail(resumedSessionId), exact: true }), readLimitMs)
     let readRetry: ReturnType<typeof setTimeout> | undefined
-    const read = (): Promise<void> =>
-      queryClient.fetchQuery({ ...sessionQueryOptions(resumedSessionId), staleTime: 0 }).then(open, (error: unknown) => {
-        if (!isCurrent) return
-        if (isCancelledError(error)) return read()
-        if (isTheEntryGone(error)) {
-          if (saver?.wordsInHold() == null) flushSync(startOver)
-          else openWords('')
+    const read = (): Promise<void> => {
+      const fetching = queryClient.fetchQuery({ ...sessionQueryOptions(resumedSessionId), staleTime: 0 })
+      return (async () => {
+        let session: SessionDto
+        try {
+          session = await fetching
+        } catch (error) {
+          if (!isCurrent) return
+          if (isCancelledError(error)) return read()
+          if (isTheEntryGone(error)) {
+            if (saver?.wordsInHold() == null) flushSync(startOver)
+            else openWords('')
+            return
+          }
+          openWithNoRead()
+          clearTimeout(readRetry)
+          readRetry = setTimeout(() => void read(), readRetryMs)
           return
         }
-        openWithNoRead()
-        clearTimeout(readRetry)
-        readRetry = setTimeout(() => void read(), readRetryMs)
-      })
+        open(session)
+      })()
+    }
     const stopWatching = onlineManager.subscribe((isOnline) => {
       if (!isOnline) {
         openWithNoRead()
@@ -291,15 +300,19 @@ export function useComposer() {
   }, [saver, canFinish, owner, setSaver, openEditorWith])
 
   const keepWords = useCallback(() => {
-    void saver?.keepWords(currentWords.current).then((merged) => {
+    if (!saver) return
+    void (async () => {
+      const merged = await saver.keepWords(currentWords.current)
       if (merged !== null && latestSaver.current === saver) openEditorWith(merged)
-    })
+    })()
   }, [saver, openEditorWith])
 
   const showNewest = useCallback(() => {
-    void saver?.takeNewestWords().then((newest) => {
+    if (!saver) return
+    void (async () => {
+      const newest = await saver.takeNewestWords()
       if (newest !== null && latestSaver.current === saver) openEditorWith(newest)
-    })
+    })()
   }, [saver, openEditorWith])
 
   return {

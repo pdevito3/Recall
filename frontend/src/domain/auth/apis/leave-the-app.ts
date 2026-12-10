@@ -133,6 +133,6 @@ export function leaveTheApp(departure: Departure) {
   }
   // A page that never learned its person, as at a first load with an ended session, has no audio to name.
   const owner = pageUserOf()
-  if (owner) void audioThatWaits(owner).then(goOrShow)
+  if (owner) void (async () => goOrShow(await audioThatWaits(owner)))()
   else goOrShow([])
 }

@@ -70,19 +70,6 @@
       "rules": { "import/no-default-export": "off" }
     },
     {
-      // Each .then here starts work from a place that cannot await: an event, an effect, a lock or a timer callback, or a
-      // sync API such as login(). The tab-wide savers and the lock order their callbacks by these promises, so a rewrite
-      // into an async function is a change of behavior, not of style.
-      "files": [
-        "src/domain/auth/apis/auth-actions.ts", "src/domain/auth/apis/leave-the-app.ts", "src/domain/auth/apis/unsent-words-at-logout.ts",
-        "src/domain/capture/mic-recorder.ts", "src/domain/capture/use-capture.ts",
-        "src/domain/sessions/autosave/draft-saver.ts", "src/domain/sessions/autosave/entry-lock.ts", "src/domain/sessions/autosave/serial-saver.ts", "src/domain/sessions/autosave/tab-keys.ts",
-        "src/domain/sessions/components/use-composer.ts", "src/domain/sessions/editor/mention-suggestion.ts", "src/domain/settings/apis/use-report-device-time-zone.ts",
-        "src/domain/capture/mic-recorder.test.tsx", "src/domain/sessions/autosave/row-saver.test.tsx", "src/domain/sessions/autosave/draft-saver.web-locks.test.tsx", "src/domain/sessions/autosave/draft-saver.model.test.ts"
-      ],
-      "rules": { "recall/no-then": "off" }
-    },
-    {
       "files": ["src/**/index.ts"],
       "rules": { "recall/no-barrel": "error" }
     },

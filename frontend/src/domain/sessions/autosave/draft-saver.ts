@@ -488,12 +488,14 @@ export class DraftSaver implements LockParty {
       return
     }
     // With no unsent words, the words of the editor are in the Draft. The page shows the last words until the Draft is read, so the older Draft does not show for a moment.
-    void this.queryClient.invalidateQueries({ queryKey: SessionKeys.detail(sessionId), exact: true }).then(() => {
+    const reading = this.queryClient.invalidateQueries({ queryKey: SessionKeys.detail(sessionId), exact: true })
+    void (async () => {
+      await reading
       // In the queue of the query, so the page has the read Draft when the last words go.
       notifyManager.schedule(() => {
         if (this.snapshot.editing === 'elsewhere' && this.wordsInKeyOfTheEditor() === null) this.update({ wordsOfTheEditor: null })
       })
-    })
+    })()
   }
 
   private wordsInKeyOfTheEditor() {

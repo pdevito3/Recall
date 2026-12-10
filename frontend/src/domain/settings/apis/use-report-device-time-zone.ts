@@ -26,11 +26,15 @@ function reportTheZone(queryClient: QueryClient) {
   const zone = deviceTimeZone()
   if (zone === null || zone === setting.timeZone || zone === reportedZone) return
   reportedZone = zone
-  void reportDeviceTimeZone({ body: { timeZone: zone }, options: { suppressErrorToast: true } })
-    .then((reply) => queryClient.setQueryData<UserSettingDto>(SettingKeys.mine(), (cached) => newerSettingOf(cached, reply)))
-    .catch(() => {
+  const reporting = reportDeviceTimeZone({ body: { timeZone: zone }, options: { suppressErrorToast: true } })
+  void (async () => {
+    try {
+      const reply = await reporting
+      queryClient.setQueryData<UserSettingDto>(SettingKeys.mine(), (cached) => newerSettingOf(cached, reply))
+    } catch {
       if (reportedZone === zone) reportAgainNextTime()
-    })
+    }
+  })()
 }
 
 export function useReportDeviceTimeZone() {
@@ -42,15 +46,20 @@ export function useReportDeviceTimeZone() {
     const reportAgainOnReturn = () => {
       if (document.visibilityState !== 'visible' || returning) return
       returning = true
-      void queryClient
-        .fetchQuery({ ...userSettingOptions, staleTime: 0 })
-        .then(() => {
+      const reading = queryClient.fetchQuery({ ...userSettingOptions, staleTime: 0 })
+      void (async () => {
+        try {
+          try {
+            await reading
+          } catch {
+            return
+          }
           reportAgainNextTime()
           reportTheZone(queryClient)
-        }, () => undefined)
-        .finally(() => {
+        } finally {
           returning = false
-        })
+        }
+      })()
     }
     document.addEventListener('visibilitychange', reportAgainOnReturn)
     window.addEventListener('focus', reportAgainOnReturn)
