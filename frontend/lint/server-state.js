@@ -354,13 +354,15 @@ export const removeQueriesRules = [{
 }]
 
 const permissionCheckMessage = 'Do not check a permission in the SPA. Show what the Server allows with allowedActions or a flag of the DTO. If the DTO does not have the answer, add it on the Server (rule 11 of docs/backend/dtos-and-mappings.md).'
+const onPermissions = ":matches([callee.object.name=/permissions$/i], [callee.object.property.name=/permissions$/i], [callee.object.type='NewExpression'][callee.object.arguments.0.name=/permissions$/i], [callee.object.type='NewExpression'][callee.object.arguments.0.property.name=/permissions$/i])"
+const namedPermission = ":matches(Literal[value=/./], TemplateLiteral[expressions.length=0], MemberExpression[object.name=/PermissionsEnum$/])"
 export const permissionCheckRules = [
   {
-    selector: "CallExpression[callee.property.name=/^(includes|has|indexOf)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i])[arguments.0.type='Literal']",
+    selector: `CallExpression[callee.property.name=/^(includes|has|indexOf)$/]${onPermissions}:matches([arguments.0.type='Literal'], [arguments.0.object.name=/PermissionsEnum$/])`,
     message: permissionCheckMessage,
   },
   {
-    selector: "CallExpression[callee.property.name=/^(some|every|find|findIndex|filter)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i]):matches(:has(BinaryExpression[operator=/^[!=]==?$/] > :matches(Literal[value=/./], TemplateLiteral[expressions.length=0])), :has(CallExpression > Literal.arguments[value=/./]))",
+    selector: `CallExpression[callee.property.name=/^(some|every|find|findIndex|filter)$/]${onPermissions}:matches(:has(BinaryExpression[operator=/^[!=]==?$/] > ${namedPermission}), :has(CallExpression > Literal.arguments[value=/./]))`,
     message: permissionCheckMessage,
   },
 ]

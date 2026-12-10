@@ -546,6 +546,11 @@ describe('server-state/no-permission-check', () => {
     ['export const a = (permissions, removed) => permissions.filter((p) => p !== removed)', []],
     ['export const a = (permissions, removed) => permissions.find((p) => p === removed)', []],
     ["export const a = (permissions) => permissions.filter((p) => p.trim() !== '')", []],
+    ["import { userDtoPermissionsEnum } from '@/api/generated/models/types/user-dto'\nexport const a = (user) => user.permissions.includes(userDtoPermissionsEnum.read_users)", [permissionCheckRules[0].message]],
+    ["import { userDtoPermissionsEnum } from '@/api/generated/models/types/user-dto'\nexport const a = (user) => user.permissions.some((p) => p === userDtoPermissionsEnum.read_users)", [permissionCheckRules[1].message]],
+    ["export const a = (userPermissions) => userPermissions.includes('read_users')", [permissionCheckRules[0].message]],
+    ["export const a = (user) => new Set(user.permissions).has('read_users')", [permissionCheckRules[0].message]],
+    ['export const a = (user, permission) => user.permissions.includes(permission)', []],
     ["export const a = (user) => user.allowedActions.includes('Delete')", []],
   ].map(([code, expected]) => [code, addCase(`${code}\n`, 'src/components/app-sidebar.tsx'), expected]))('reads %s', (_, read, expected) => {
     expect(messagesOf(read)).toEqual(expected)
@@ -626,6 +631,7 @@ describe('search params, links, and form limits from the contract', () => {
     ['export const A = ({ email }) => <a href={`mailto:${email}`}>Mail</a>', []],
     ['export const A = ({ phone }) => <a href={`tel:${phone}`}>Call</a>', []],
     ['export const A = ({ site }) => <a href={`https://${site}/help`}>Help</a>', []],
+    ['export const A = ({ code }) => <a href={`javascript:${code}`}>Run</a>', [contractRules[0].message]],
     ["import { z } from 'zod'\nexport const name = z.string().max(100)", [contractRules[1].message]],
     ["import { z } from 'zod'\nexport const name = z.string().min(3)", [contractRules[1].message]],
     ["import { z } from 'zod'\nexport const name = z.string().min(1)", []],
