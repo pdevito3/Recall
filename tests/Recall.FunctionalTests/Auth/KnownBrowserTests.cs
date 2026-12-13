@@ -5,6 +5,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Recall.Server.Auth;
 using Recall.Server.Auth.Entities;
+using Recall.Server.Resources.Entrypoints.Auth;
 using Shouldly;
 
 public class KnownBrowserTests
@@ -218,6 +219,28 @@ public class KnownBrowserTests
         attributes.Contains("secure").ShouldBe(tls);
         var expires = DateTimeOffset.Parse(attributes.Single(attribute => attribute.StartsWith("expires=", StringComparison.Ordinal))[8..], CultureInfo.InvariantCulture);
         expires.ShouldBeInRange(DateTimeOffset.UtcNow.AddDays(399), DateTimeOffset.UtcNow.AddDays(401));
+    }
+
+    [Test]
+    [Property("Rule", "PWD-24")]
+    public async Task the_browser_that_changed_the_password_stays_known_to_the_stopped_account()
+    {
+        // Arrange
+        var person = await PasswordPeople.AddAsync(Host);
+        using var browser = new AuthBrowser(Host);
+        (await browser.SignInAsync(person.LoginName, person.Password, NewAddress())).StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        const string next = "a new long passphrase that this person picked";
+        (await browser.PostFormAsync(AuthRoutes.PasswordChange, [("currentPassword", person.Password), ("newPassword", next)], csrf: true))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await browser.PostFormAsync("/auth/logout", [], csrf: true)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await StopAsync(Host, person);
+
+        // Act
+        var answer = await browser.SignInAsync(person.LoginName, next, NewAddress());
+
+        // Assert
+        answer.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        browser.SessionCookie.ShouldNotBeNull();
     }
 
     private static async Task SignInAndOutAsync(AuthBrowser browser, PasswordPerson person)
