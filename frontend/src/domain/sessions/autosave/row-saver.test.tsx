@@ -295,7 +295,7 @@ test('a row that changes on each try goes to the retry with a growing wait, and 
 
 test('a change that resumes after a reload keeps its base, so a changed row gets a 409 and the prompt', async () => {
   const api = server({ capture: false })
-  const base = { values: fieldsOf(api.row.current), version: api.row.current.version }
+  const base = { values: fieldsOf(api.row.current), version: api.row.current.version, epoch: null }
   api.otherClientSets({ zone: 'Africa/Cairo' })
   const { saver } = saverOn(api, { current: api.row.current })
 
@@ -324,7 +324,7 @@ test('the base of a change is the row at the change, so a stale tab that sends l
 
 test('a stale key with a change of a field does not replace a later choice of the person in another tab', async () => {
   const api = server({ capture: true })
-  const base = { values: fieldsOf(api.row.current), version: api.row.current.version }
+  const base = { values: fieldsOf(api.row.current), version: api.row.current.version, epoch: null }
   api.otherClientSets({ capture: false })
   const { saver } = saverOn(api, { current: api.row.current })
 
@@ -338,7 +338,7 @@ test('a stale key with a change of a field does not replace a later choice of th
 
 test('a field that this tab changed after the stale key stays', async () => {
   const api = server({ zone: 'Africa/Cairo' })
-  const base = { values: fieldsOf(api.row.current), version: api.row.current.version }
+  const base = { values: fieldsOf(api.row.current), version: api.row.current.version, epoch: null }
   api.goesDown()
   const { saver } = saverOn(api, { current: api.row.current })
   saver.edit({ zone: 'Asia/Tokyo' })
@@ -362,7 +362,7 @@ test('an ask of a stale key joins the asks of this saver', () => {
 
 test('a stale key that turns capture off asks, and does not go over a later choice of on', async () => {
   const api = server({ capture: true })
-  const base = { values: fieldsOf(api.row.current), version: api.row.current.version }
+  const base = { values: fieldsOf(api.row.current), version: api.row.current.version, epoch: null }
   api.otherClientSets({ zone: 'Africa/Cairo' })
   api.otherClientSets({ capture: true })
   const { saver } = saverOn(api, { current: api.row.current })
@@ -397,7 +397,7 @@ test.each([
 test('a change older than the answer to keep its field leaves nothing behind', async () => {
   vi.setSystemTime(new Date('2026-11-06T10:00:00.000Z'))
   const api = server({ capture: true })
-  const base = { values: fieldsOf(api.row.current), version: api.row.current.version }
+  const base = { values: fieldsOf(api.row.current), version: api.row.current.version, epoch: null }
   api.otherClientSets({ zone: 'Africa/Cairo' })
   const { saver } = saverOn(api, { current: api.row.current })
   saver.adopt({ change: null, attempt: null, asks: [{ field: 'capture', yours: false, now: true }] })

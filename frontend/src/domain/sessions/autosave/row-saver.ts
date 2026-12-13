@@ -15,7 +15,7 @@ export interface RowBase<F> {
   values: F
   version: number
   /** The start of the Server that gave the version. A restore moves the versions back, so the version alone can match a row that the person never saw. */
-  epoch?: string | null
+  epoch: string | null
 }
 
 interface Attempt<F> {
@@ -83,8 +83,8 @@ interface RowSaverOptions<F extends object, R> {
   read: (signal: AbortSignal) => Promise<R>
   fieldsOf: (row: R) => F
   versionOf: (row: R) => number
-  epochOf?: (row: R) => string | null | undefined
-  put: (values: F, version: number, signal: AbortSignal, epoch: string | null | undefined) => Promise<R>
+  epochOf: (row: R) => string | null
+  put: (values: F, version: number, signal: AbortSignal, epoch: string | null) => Promise<R>
   onReply: (row: R) => void
   rules?: StaleRules<F>
   onAppliedWithNoAsk?: (fields: (keyof F & string)[]) => void
@@ -152,7 +152,9 @@ export class RowSaver<F extends object, R> {
     ])
     if (change && fieldsIn(fields).length > 0) {
       for (const field of fieldsIn(fields)) this.keptAsTheyAre.delete(field)
-      const oldest = [this.attempt, attempt].filter((one) => one !== null).sort((one, other) => one.base.version - other.base.version)[0]
+      const oldest = this.attempt && attempt && this.attempt.base.epoch !== attempt.base.epoch
+        ? attempt
+        : [this.attempt, attempt].filter((one) => one !== null).sort((one, other) => one.base.version - other.base.version)[0]
       // A new base outlives the reply of a save that runs now, which has another base.
       if (oldest) this.attempt = { base: { ...oldest.base }, hadNoReply: true }
       this.saver.edit(fields, isOlder ? newest.savedAt : change.savedAt)
@@ -228,7 +230,7 @@ export class RowSaver<F extends object, R> {
   }
 
   private baseOf(row: R): RowBase<F> {
-    return { values: this.options.fieldsOf(row), version: this.options.versionOf(row), epoch: this.options.epochOf?.(row) }
+    return { values: this.options.fieldsOf(row), version: this.options.versionOf(row), epoch: this.options.epochOf(row) }
   }
 
   private isOnlyFromALiveClick(field: keyof F, value: unknown) {

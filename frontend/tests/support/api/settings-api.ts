@@ -28,7 +28,6 @@ export const settingsApi = {
     return { method: 'put', path: settingsPaths.mine, status: 200, body: setting }
   },
 
-  /** The Server was restored after the page read the row, so the start of the copy is gone (SES-17). */
   refusesACopyOfBeforeARestore(): MockRoute {
     return { method: 'put', path: settingsPaths.mine, status: 409, body: { ...aProblem().staleVersion().build(), detail: restoredMessage, errors: { syncEpoch: [restoredMessage] } } }
   },

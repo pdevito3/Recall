@@ -12,8 +12,8 @@ using Recall.Server.Databases;
 namespace Recall.Server.Databases.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261213213658_AddSyncEpochs")]
-partial class _20261213213658_AddSyncEpochs
+[Migration("20261213221711_AddSyncEpochs")]
+partial class _20261213221711_AddSyncEpochs
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -2011,7 +2011,6 @@ partial class _20261213213658_AddSyncEpochs
                     .HasName("pk_sync_epochs");
 
                 b.HasIndex("Token")
-                    .IsUnique()
                     .HasDatabaseName("ix_sync_epochs_token");
 
                 b.ToTable("sync_epochs");

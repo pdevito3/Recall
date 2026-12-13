@@ -128,7 +128,7 @@ export function settingSaver(queryClient: QueryClient) {
     read: () => queryClient.fetchQuery({ ...userSettingOptions, staleTime: 0 }),
     fieldsOf: settingFieldsOf,
     versionOf: (setting) => setting.version,
-    epochOf: (setting) => setting.syncEpoch,
+    epochOf: (setting) => setting.syncEpoch ?? null,
     put: (values, version, signal, syncEpoch) => changeUserSetting({ body: { ...values, version, syncEpoch }, signal, options: { suppressErrorToast: true } }),
     rules: {
       asksFirst: (field, value) => field === 'locationCaptureEnabled' && value === true,

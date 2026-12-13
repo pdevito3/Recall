@@ -281,6 +281,8 @@ With a folder in place of the volume, stop Recall and copy the folder with `sudo
 
 The Server runs its migrations at startup, and the volume stays.
 
+After a rollback to a release from before the sync epoch, sign out of Recall on each phone and sign in again, because the older release refuses the sync cursor that the phone holds.
+
 After the first release, you can use the published image in place of a build. Run `docker compose pull` and `docker compose up -d`. To stay on one version, set `RECALL_TAG` in `.env` to that version.
 
 ## Troubleshoot

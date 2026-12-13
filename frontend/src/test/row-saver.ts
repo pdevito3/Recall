@@ -66,6 +66,7 @@ export function saverOn(api: ReturnType<typeof server>, copy: { current: Row }, 
     },
     fieldsOf,
     versionOf: (row) => row.version,
+    epochOf: () => null,
     put: (values, version) => api.put(values, version),
     onReply: (row) => {
       copy.current = row

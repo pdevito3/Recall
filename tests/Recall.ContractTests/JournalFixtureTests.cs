@@ -74,6 +74,18 @@ public class JournalFixtureTests
         staleSettings.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         await fixtures.CheckAsync("error-stale-settings", staleSettings);
 
+        var staleSyncEpoch = await client.PutAsJsonAsync(ApiRoutes.UserSettings.Root, new
+        {
+            timeZoneMode = "Fixed",
+            timeZone = "Europe/Paris",
+            locationCaptureEnabled = false,
+            requirePeopleProposalApproval = true,
+            version = 1,
+            syncEpoch = "ffffffffffffffff",
+        });
+        staleSyncEpoch.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        await fixtures.CheckAsync("error-stale-sync-epoch", staleSyncEpoch);
+
         var create = new { clientSessionId = "client-session-1", startedAt = Morning, latitude = 59.437, longitude = 24.7536 };
         var created = await client.PostAsJsonAsync(ApiRoutes.Sessions.Root, create);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);

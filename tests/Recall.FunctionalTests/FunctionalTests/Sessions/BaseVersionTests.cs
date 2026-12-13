@@ -456,6 +456,38 @@ public class BaseVersionTests : TestBase
         TopicsOf(stored).ShouldBe(FoodAndWork);
     }
 
+    [Test]
+    [Property("Rule", "SES-17")]
+    [Arguments("")]
+    [Arguments("0123456789abcde")]
+    [Arguments("0123456789abcdef0")]
+    [Arguments("0123456789ABCDEF")]
+    [Arguments("0123456789abcdeg")]
+    public async Task a_settings_save_with_a_sync_epoch_that_is_not_a_token_gives_400_and_changes_nothing(string syncEpoch)
+    {
+        // Arrange
+        await SignInAsync();
+        var defaults = await SettingsAsync();
+
+        // Act
+        var refused = await FactoryClient.PutAsJsonAsync(ApiRoutes.UserSettings.Root, new
+        {
+            timeZoneMode = "Fixed",
+            timeZone = "UTC",
+            locationCaptureEnabled = true,
+            requirePeopleProposalApproval = true,
+            version = defaults.GetProperty("version").GetUInt32(),
+            syncEpoch,
+        });
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        var stored = await SettingsAsync();
+
+        // Assert
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        problem.GetProperty("errors").TryGetProperty("syncEpoch", out _).ShouldBeTrue();
+        stored.GetProperty("locationCaptureEnabled").GetBoolean().ShouldBeFalse();
+    }
+
     private async Task SignInAsync()
     {
         var (_, member) = await JournalScenario.AddPeopleAsync();

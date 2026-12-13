@@ -23,6 +23,7 @@ public static class GetSyncChangePage
     public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Query, SyncChangePageDto>
     {
         private const string AheadMessage = "The cursor is ahead of the server. Drop the synced rows and pull from the start.";
+        private const string RestoredMessage = "Recall was restored from a backup after this cursor was given. Drop the synced rows and pull from the start.";
 
         public async Task<SyncChangePageDto> Handle(Query request, CancellationToken cancellationToken)
         {
@@ -30,9 +31,9 @@ public static class GetSyncChangePage
             var cursor = SyncCursor.Parse(request.Parameters.Cursor);
             var after = cursor.Sequence;
             // New saves after a restore can bring the feed to the sequence of the cursor again, so only the epoch shows it.
-            if (await SyncEpoch.IsGoneAsync(dbContext, cursor.Epoch, cancellationToken))
-                throw new ValidationException("cursor", AheadMessage);
-            var epoch = await SyncEpoch.CurrentAsync(dbContext, cancellationToken);
+            if (await dbContext.IsSyncEpochGoneAsync(cursor.Epoch, cancellationToken))
+                throw new ValidationException("cursor", RestoredMessage);
+            var epoch = await dbContext.CurrentSyncEpochAsync(cancellationToken);
 
             var (page, hasMore) = await dbContext.SyncChanges
                 .TagWithOperationCallSite("sync.page")

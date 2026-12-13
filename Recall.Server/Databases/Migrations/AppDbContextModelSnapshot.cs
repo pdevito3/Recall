@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213213658_AddSyncEpochs";
+    public override string LastMigrationId => "20261213221711_AddSyncEpochs";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2013,7 +2013,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_sync_epochs");
 
                 b.HasIndex("Token")
-                    .IsUnique()
                     .HasDatabaseName("ix_sync_epochs_token");
 
                 b.ToTable("sync_epochs");

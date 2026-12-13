@@ -5,11 +5,11 @@ using Databases;
 using Dtos;
 using Exceptions;
 using Mappings;
-using Sync;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Resources;
 using Serilog;
+using Sync;
 using Users;
 
 public static class ChangeImportReview
@@ -52,7 +52,7 @@ public static class ChangeImportReview
 
             _logger.Here().Information("Took an import review change of user {UserId}, applied {Applied}, on {RequireImportReview}",
                 owner.UserId, applied, setting.RequireImportReview);
-            return setting.ToUserSettingDto(await SyncEpoch.CurrentAsync(dbContext, cancellationToken));
+            return setting.ToUserSettingDto(await dbContext.CurrentSyncEpochAsync(cancellationToken));
         }
     }
 }

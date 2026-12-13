@@ -4,12 +4,12 @@ using System.Diagnostics;
 using Databases;
 using Dtos;
 using Mappings;
-using Sync;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Resources;
 using Resources.Jobs;
 using Serilog;
+using Sync;
 
 public static class ReportDeviceTimeZone
 {
@@ -50,7 +50,7 @@ public static class ReportDeviceTimeZone
                 await schedules.TryEnsureAsync(owner.UserId, owner.TenantId, setting.JournalZone, cancellationToken);
 
             _logger.Here().Information("Took a device time zone of user {UserId}, applied {Applied}", owner.UserId, applied);
-            return setting.ToUserSettingDto(await SyncEpoch.CurrentAsync(dbContext, cancellationToken));
+            return setting.ToUserSettingDto(await dbContext.CurrentSyncEpochAsync(cancellationToken));
         }
     }
 }

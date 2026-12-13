@@ -17,7 +17,6 @@ using Recall.SharedTestHelpers.EntityGraphs;
 using Recall.SharedTestHelpers.Utilities;
 using Shouldly;
 
-/// <summary>A restore is a copy of the data file while the server is stopped, so each test owns its file and starts the server again.</summary>
 public sealed class SyncRestoreTests : IAsyncDisposable
 {
     private readonly SqliteTestDatabase _database = new();
@@ -61,6 +60,7 @@ public sealed class SyncRestoreTests : IAsyncDisposable
         phone.Settings!.LocationCaptureEnabled.ShouldBeTrue();
         tabletZone.Version.ShouldBe(phone.Settings.Version);
         refusal.Property.ShouldBe("cursor");
+        refusal.Message.ShouldStartWith("Recall was restored from a backup");
         fresh.Settings!.LocationCaptureEnabled.ShouldBeFalse();
         fresh.Settings.TimeZone.ShouldBe("Europe/Tallinn");
     }
@@ -119,7 +119,6 @@ public sealed class SyncRestoreTests : IAsyncDisposable
         saved.LocationCaptureEnabled.ShouldBeFalse();
     }
 
-    /// <summary>Runs the start of the server, as <c>Program</c> does before Kestrel binds.</summary>
     private async Task<ServiceProvider> StartAsync()
     {
         _server = TestFixture.BuildServiceProvider(_ => { }, _database.ConnectionString);

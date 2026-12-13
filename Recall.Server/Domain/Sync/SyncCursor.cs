@@ -19,7 +19,7 @@ public readonly record struct SyncCursor(long Sequence, string? Epoch)
         var parts = text.Split('.');
         return parts.Length <= 2
             && long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var sequence)
-            && (parts.Length == 1 || parts[1].Length is > 0 and <= SyncEpoch.TokenLength)
+            && (parts.Length == 1 || SyncEpoch.IsToken(parts[1]))
                 ? new SyncCursor(sequence, parts.Length == 2 ? parts[1] : null)
                 : throw new QueryInputException("cursor", "The cursor is not valid. Send the cursor of the page before.");
     }

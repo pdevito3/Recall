@@ -72,7 +72,7 @@ internal sealed partial class ContractFixtures(string directory)
 
             if (key == "traceId")
                 element[key] = "00000000000000000000000000000000";
-            else if (key == "syncEpoch")
+            else if (key == "syncEpoch" && value is JsonValue)
                 element[key] = "0000000000000000";
             else if (key == "cursor" && value is JsonValue cursor)
                 element[key] = StableCursor(cursor.GetValue<string>());
@@ -81,7 +81,6 @@ internal sealed partial class ContractFixtures(string directory)
         }
     }
 
-    /// <summary>A cursor of the feed is the sequence and the token of the start, so iOS sees that shape (SES-17).</summary>
     private string StableCursor(string cursor)
     {
         var dot = cursor.IndexOf('.', StringComparison.Ordinal);

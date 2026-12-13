@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { ProblemDetailsError } from '@/lib/problem-details'
-import { fieldsOf, rulesOfLocation, saverOn, server, type Fields, type Row } from '@/test/row-saver'
+import { fieldsOf, rulesOfLocation, saverOn, server, stale, type Fields, type Row } from '@/test/row-saver'
 
-import type { RowSaverState } from './row-saver'
+import { RowSaver, type RowSaverState } from './row-saver'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -194,7 +194,7 @@ test('no key holds a turn on, and a key from an older version with a turn on doe
 
   const next = server({ capture: false })
   const { saver: taker } = saverOn(next, { current: next.row.current }, { rules: rulesOfLocation })
-  taker.adopt({ change: { value: { capture: true, zone: 'Asia/Tokyo' }, savedAt: '2026-11-06T00:00:00.000Z' }, attempt: { base: { values: fieldsOf(next.row.current), version: 1 }, hadNoReply: true }, asks: [{ field: 'capture', yours: true, now: false }] })
+  taker.adopt({ change: { value: { capture: true, zone: 'Asia/Tokyo' }, savedAt: '2026-11-06T00:00:00.000Z' }, attempt: { base: { values: fieldsOf(next.row.current), version: 1, epoch: null }, hadNoReply: true }, asks: [{ field: 'capture', yours: true, now: false }] })
   await vi.advanceTimersByTimeAsync(40_000)
 
   expect(next.row.current).toMatchObject({ capture: false, zone: 'Asia/Tokyo' })
@@ -257,5 +257,42 @@ test('an answer to a failed turn on leaves no old base, so the next change of an
 
   expect(saver.asks()).toEqual([])
   expect(api.row.current).toMatchObject({ capture: false, zone: 'Asia/Tokyo', topics: ['a'] })
+  saver.dispose()
+})
+
+test('a key from a tab of before a restore goes with its own base, so its turn on asks first and is not applied', async () => {
+  let row: Row & { epoch: string } = { capture: false, zone: 'UTC', topics: [], version: 1, epoch: 'after-restore' }
+  const epochsOfTurnOns: (string | null)[] = []
+  let isDown = true
+  const saver = new RowSaver<Fields, typeof row>({
+    copyOf: () => row,
+    read: () => Promise.resolve(row),
+    fieldsOf,
+    versionOf: ({ version }) => version,
+    epochOf: ({ epoch }) => epoch,
+    put: (values, version, _signal, epoch) => {
+      if (values.capture) epochsOfTurnOns.push(epoch)
+      if (isDown) return Promise.reject(new Error('Network Error'))
+      if (epoch === 'before-restore' || version !== row.version) return Promise.reject(stale())
+      row = { ...values, version: version + 1, epoch: row.epoch }
+      return Promise.resolve(row)
+    },
+    onReply: () => undefined,
+    rules: { asksFirst: (field, value) => field === 'capture' && value === true },
+  })
+  saver.edit({ zone: 'Asia/Tokyo' })
+  await vi.advanceTimersByTimeAsync(10)
+
+  saver.adopt({
+    change: { value: { capture: true }, savedAt: '2026-11-06T00:00:00.000Z' },
+    attempt: { base: { values: { capture: false, zone: 'UTC', topics: [] }, version: 2, epoch: 'before-restore' }, hadNoReply: true },
+    asks: [],
+  })
+  isDown = false
+  await vi.advanceTimersByTimeAsync(40_000)
+
+  expect(row.capture).toBe(false)
+  expect(new Set(epochsOfTurnOns)).toEqual(new Set(['before-restore']))
+  expect(saver.asks()).toContainEqual(expect.objectContaining({ field: 'capture', yours: true }))
   saver.dispose()
 })
