@@ -1,5 +1,6 @@
 namespace Recall.Server.Domain.Users;
 
+using Auth.Entities;
 using Databases;
 using Microsoft.EntityFrameworkCore;
 using Resources;
@@ -21,6 +22,12 @@ public interface ITenantIdProvider
     /// audit log names the user with no query of its own.
     /// </summary>
     Task<LiveUser?> FindLiveUserAsync(string userIdentifier, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The live user whose external login link has the issuer and the subject, and its tenant, or null. It does not
+    /// cache, so a removed link names no user on the next request.
+    /// </summary>
+    Task<LiveUser?> FindLinkedUserAsync(string issuer, string subject, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Invalidates the cached tenant ID for a user. <see cref="TenantLookupInterceptor"/> calls it after each save that
@@ -92,6 +99,20 @@ public sealed class TenantIdProvider(
             .TagWithOperationCallSite("users.tenant_id_lookup")
             .IgnoreQueryFilters([QueryFilterNames.Tenant])
             .Where(u => u.Identifier == userIdentifier)
+            .Join(dbContext.Tenants, u => u.TenantId, t => t.Id, (u, t) => new LiveUser(u.Id, t.Id))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<LiveUser?> FindLinkedUserAsync(string issuer, string subject, CancellationToken cancellationToken = default)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        return await dbContext.Set<ExternalLogin>()
+            .TagWithOperationCallSite("users.linked_user_lookup")
+            .IgnoreQueryFilters([QueryFilterNames.Tenant])
+            .Where(l => l.Issuer == issuer && l.Subject == subject)
+            .Join(dbContext.Users, l => l.UserId, u => u.Id, (_, u) => u)
             .Join(dbContext.Tenants, u => u.TenantId, t => t.Id, (u, t) => new LiveUser(u.Id, t.Id))
             .FirstOrDefaultAsync(cancellationToken);
     }

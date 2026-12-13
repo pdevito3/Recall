@@ -1,6 +1,7 @@
 namespace Recall.Server.Domain.Users;
 
 using System.Diagnostics;
+using System.Linq.Expressions;
 using Databases;
 using Exceptions;
 using Microsoft.EntityFrameworkCore;
@@ -54,11 +55,11 @@ public sealed class PermissionGuard(
         {
             { CanManageAllTenants: true } => Caller.AllTenantsManager.Instance,
             CallerIdentity.AllTenantsClient => new Caller.Outsider(OutsiderKind.MachineClient),
-            CallerIdentity.User user => await LoadUserAsync(user.Subject, cancellationToken) is { } member
+            CallerIdentity.User user => await LoadUserAsync(u => u.Identifier == user.Subject, cancellationToken) is { } member
                 ? new Caller.Member(member.Id, member.Permissions())
                 : new Caller.Outsider(OutsiderKind.NoUserRecord),
             CallerIdentity.DelegatedAgent agent => await LoadDelegatedAgentAsync(agent, cancellationToken),
-            CallerIdentity.PersonalAccessToken token => await LoadUserAsync(token.Subject, cancellationToken) is { } user
+            CallerIdentity.PersonalAccessToken token => await LoadUserAsync(u => u.Identifier == token.Subject, cancellationToken) is { } user
                 ? new Caller.PersonalAccessToken(token.TokenId, user.Id, user.Permissions(), token.Grant)
                 : new Caller.Outsider(OutsiderKind.NoUserRecord),
             CallerIdentity.MachineAgent agent => await LoadGrantAsync(agent.AgentId, cancellationToken) is { } grant
@@ -72,7 +73,8 @@ public sealed class PermissionGuard(
     private async Task<Caller> LoadDelegatedAgentAsync(
         CallerIdentity.DelegatedAgent agent, CancellationToken cancellationToken)
     {
-        if (await LoadUserAsync(agent.Subject, cancellationToken) is not { } user)
+        // The sub of a provider token is not the identifier of the user, so this reads the user that the resolver found.
+        if (await LoadUserAsync(u => u.Id == agent.LiveUser.UserId, cancellationToken) is not { } user)
             return new Caller.Outsider(OutsiderKind.NoUserRecord);
 
         if (await LoadGrantAsync(agent.AgentId, cancellationToken) is not { } grant)
@@ -81,13 +83,13 @@ public sealed class PermissionGuard(
         return new Caller.DelegatedAgent(agent.ClientId, user.Permissions(), grant);
     }
 
-    private Task<User?> LoadUserAsync(string identifier, CancellationToken cancellationToken)
+    private Task<User?> LoadUserAsync(Expression<Func<User, bool>> match, CancellationToken cancellationToken)
         => dbContext.Users
             .TagWithOperationCallSite("users.permission_guard.load")
             .AsNoTracking()
             .Include(u => u.UserPermissions)
             .Include(u => u.Roles)
-            .FirstOrDefaultAsync(u => u.Identifier == identifier, cancellationToken);
+            .FirstOrDefaultAsync(match, cancellationToken);
 
     private async Task<IEnumerable<Permission>?> LoadGrantAsync(string agentId, CancellationToken cancellationToken)
     {

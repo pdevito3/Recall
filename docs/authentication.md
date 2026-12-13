@@ -530,7 +530,7 @@ The JWT handler also refuses a token with a `cnf` claim, with 401. Such a token 
 A provider token has a provider `sub`, and a user that a login adds has its own ID as its identifier. This has these results:
 
 - Swagger UI still signs in. `GET /api/v1/users/me` answers with the identifier from the claims, and a read of tenant data gets a refusal.
-- A delegated agent gets `UnknownClient`, because its token names no user of the app.
+- A delegated agent finds its user through the external login link whose issuer and subject are the `iss` and the `sub` of the token. The JWT handler takes only tokens of `Auth:Authority`, so only a link to that issuer can match. A link to a provider that an Admin added in the app matches only when that provider is the IdP at `Auth:Authority`. A removed link applies on the next request. A user from before the links, whose identifier is the provider `sub`, still matches by its identifier, and the link wins over it.
 - A machine agent works as before.
 
 ## Auth provider in the AppHost
@@ -595,10 +595,10 @@ The server reads the client ID of the token from `client_id`, then `azp`, then `
 | A first-party client and a `sub` | The user | The `user_permissions` rows of the user | The tenant of the user |
 | A client on a `Tenancy` allow-list | An all-tenants client | Each permission for `ManageAllTenantsClientIds`, none for `ReadAllTenantsClientIds` | All tenants |
 | A client with a machine agent | A machine agent | The grant of the agent | The tenant of the agent |
-| Another client, and the `sub` of a user of the app, with a delegated agent for the client in the tenant of the user | A delegated agent | Each permission that both the user and the grant of the agent have | The tenant of the user |
+| Another client, an `iss` and a `sub` that the external login link of a user of the app has, with a delegated agent for the client in the tenant of the user | A delegated agent | Each permission that both the user and the grant of the agent have | The tenant of the user |
 | Any other token, also a token with no client ID | An unknown client | None | None |
 
-The server applies the rows in this order, and the first match wins. The first-party clients are `recall`, the client of each web or native session, `Auth:ClientId`, which Swagger UI uses, and `Swagger:ClientId` when it is set. A web or native session has the client `recall` and the user ID as its `sub`. A personal access token has its `pat_…` ID as its client. A provider token has a provider `sub`, so it matches no user. See [Provider tokens](#provider-tokens) for what that does to Swagger UI and to a delegated agent.
+The server applies the rows in this order, and the first match wins. The first-party clients are `recall`, the client of each web or native session, `Auth:ClientId`, which Swagger UI uses, and `Swagger:ClientId` when it is set. A web or native session has the client `recall` and the user ID as its `sub`. A personal access token has its `pat_…` ID as its client. A provider token has a provider `sub`, so only an external login link maps it to a user. See [Provider tokens](#provider-tokens) for what that does to Swagger UI and to a delegated agent.
 
 An allow-list and a machine agent are facts about the client that the operator sets, so they match each token of the client, whatever its `sub`. Thus a client credentials token with a service-account `sub` matches them, and a tenant cannot take such a client over with a user record that has the same `sub`.
 
