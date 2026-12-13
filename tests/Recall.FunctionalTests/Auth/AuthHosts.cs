@@ -110,7 +110,10 @@ public static class AuthHosts
 
     public static AuthFlowFactory LostJobTable { get; private set; } = null!;
 
-    /// <summary>A host with no provider behind the proxies of <see cref="ProxiedNetwork"/>, with the default limit of login starts.</summary>
+    /// <summary>
+    /// A host with no provider behind the proxies of <see cref="ProxiedNetwork"/> and the TLS proxy of <see cref="AuthBrowser"/>, with the
+    /// default limit of login starts.
+    /// </summary>
     public static AuthFlowFactory Proxied { get; private set; } = null!;
 
     public const string ProxiedNetwork = "172.16.0.0/12";
@@ -219,7 +222,7 @@ public static class AuthHosts
         {
             Clock = WriterLineClock,
         });
-        Proxied = Start(new AuthFlowFactory(new Dictionary<string, string?> { ["TrustedProxies"] = ProxiedNetwork }) { NoProvider = true });
+        Proxied = Start(new AuthFlowFactory(new Dictionary<string, string?> { ["TrustedProxies"] = $"{ProxiedNetwork};{AuthFlowFactory.TlsProxy}" }) { NoProvider = true });
         FileStoreRestart = Start(new AuthFlowFactory(new Dictionary<string, string?> { ["Auth:StartPermitsPerWindow"] = ManyStarts }) { NoProvider = true });
         HourlyCheck = Start(new Dictionary<string, string?> { ["Auth:OpenSignup"] = "true", ["Auth:StartPermitsPerWindow"] = ManyStarts });
         KeepAlive = new AuthFlowFactory(new Dictionary<string, string?> { ["Auth:StartPermitsPerWindow"] = ManyStarts });
