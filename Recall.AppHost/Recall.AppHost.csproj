@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Recall.Server\Recall.Server.csproj" />
+    <ProjectReference Include="..\Recall.Transcriber\Recall.Transcriber.csproj" />
   </ItemGroup>
 
   <ItemGroup>
