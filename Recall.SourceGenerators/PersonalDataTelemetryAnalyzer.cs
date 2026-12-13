@@ -90,56 +90,94 @@ public sealed class PersonalDataTelemetryAnalyzer : DiagnosticAnalyzer
 
 	private static void Check(OperationAnalysisContext ctx, IOperation? value, string kind, string fix, PrivacyTypes types)
 	{
-		if (value is null || IsCountOrFlag(Unwrap(value).Type))
-			return;
+		if (value is not null && Find(value, types, []) is { } found)
+			Report(ctx, value, kind, found.Read, found.Reason, found.Dto ? DtoFix : fix);
+	}
+
+	/// <summary>
+	/// The personal data that <paramref name="value"/> carries, if any. A local that the value carries counts as each value
+	/// that the method assigns to it, so a copy in a local does not hide the text.
+	/// </summary>
+	private static (string Read, string Reason, bool Dto)? Find(IOperation value, PrivacyTypes types, ImmutableHashSet<ILocalSymbol> seen)
+	{
+		if (IsCountOrFlag(Unwrap(value).Type))
+			return null;
 
 		var whole = ElementType(Unwrap(value).Type);
 		if (AsDto(whole) is { } dto)
-		{
-			Report(ctx, value, kind, dto.Name, DtoReason, DtoFix);
-			return;
-		}
+			return (dto.Name, DtoReason, true);
 
 		if (whole is not null && types.HoldsSensitive(whole))
-		{
-			Report(ctx, value, kind, whole.Name, HolderReason, fix);
-			return;
-		}
+			return (whole.Name, HolderReason, false);
 
-		foreach (var (reference, member) in MembersRead(value))
+		foreach (var read in value.DescendantsAndSelf())
 		{
-			if (!CarriesWhole(reference, value, types))
+			if (read is ILocalReferenceOperation { Local: var local } && !seen.Contains(local) && CarriesWhole(read, value, types))
+			{
+				foreach (var source in SourcesOf(local, read))
+				{
+					if (Find(source, types, seen.Add(local)) is { } found)
+						return found;
+				}
+
+				continue;
+			}
+
+			if (MemberRead(read) is not { } member || !CarriesWhole(read, value, types))
 				continue;
 
 			if (types.IsSensitive(member))
-			{
-				Report(ctx, value, kind, Name(member), SensitiveReason, fix);
-				return;
-			}
+				return (Name(member), SensitiveReason, false);
 
 			if (IsDtoText(member))
+				return (Name(member), DtoReason, true);
+		}
+
+		return null;
+	}
+
+	private static ISymbol? MemberRead(IOperation operation)
+		=> operation switch
+		{
+			IPropertyReferenceOperation or IFieldReferenceOperation => ((IMemberReferenceOperation)operation).Member,
+			IInvocationOperation call => call.TargetMethod,
+			_ => null,
+		};
+
+	private static IEnumerable<IOperation> SourcesOf(ILocalSymbol local, IOperation reference)
+	{
+		var body = reference;
+		while (body.Parent is not null)
+			body = body.Parent;
+
+		foreach (var operation in body.Descendants())
+		{
+			switch (operation)
 			{
-				Report(ctx, value, kind, Name(member), DtoReason, DtoFix);
-				return;
+				case IVariableDeclaratorOperation { Initializer: { } initializer } declarator
+					when SymbolEqualityComparer.Default.Equals(declarator.Symbol, local):
+					yield return initializer.Value;
+					break;
+				case IAssignmentOperation { Target: ILocalReferenceOperation target } assignment
+					when SymbolEqualityComparer.Default.Equals(target.Local, local):
+					yield return assignment.Value;
+					break;
 			}
 		}
 	}
 
-	private static IEnumerable<(IMemberReferenceOperation Reference, ISymbol Member)> MembersRead(IOperation value)
-		=> value.DescendantsAndSelf()
-			.OfType<IMemberReferenceOperation>()
-			.Where(static reference => reference is IPropertyReferenceOperation or IFieldReferenceOperation)
-			.Select(static reference => (reference, reference.Member));
-
 	private static bool CarriesWhole(IOperation reference, IOperation value, PrivacyTypes types)
 	{
 		var current = reference;
+
+		// The value that current stands for: after a ?. it is the receiver of the access, and current is the placeholder of it.
+		var receiver = reference;
 		while (true)
 		{
 			var parent = current.Parent;
 			while (current != value && parent is IConversionOperation)
 			{
-				current = parent;
+				current = receiver = parent;
 				parent = parent.Parent;
 			}
 
@@ -149,16 +187,20 @@ public sealed class PersonalDataTelemetryAnalyzer : DiagnosticAnalyzer
 			switch (parent)
 			{
 				case IMemberReferenceOperation part when part.Instance == current && part is IPropertyReferenceOperation or IFieldReferenceOperation:
-					if (part.Member.Name != "Value" && !IsSensitiveComplexValue(current, types))
+					if (part.Member.Name != "Value" && !IsSensitiveComplexValue(receiver, types))
 						return false;
-					current = part;
+					current = receiver = part;
+					break;
+				case IConditionalAccessOperation access when access.Operation == current:
+					receiver = current;
+					current = access.WhenNotNull.DescendantsAndSelf().OfType<IConditionalAccessInstanceOperation>().First();
 					break;
 				case IBinaryOperation binary when IsTest(binary.OperatorKind):
 				case IIsPatternOperation or IIsTypeOperation:
 				case IConditionalOperation conditional when conditional.Condition == current:
 					return false;
 				case IBinaryOperation or IConditionalOperation:
-					current = parent;
+					current = receiver = parent;
 					break;
 				case IInvocationOperation call when call.Instance == current:
 					return current.Type?.SpecialType == SpecialType.System_String || call.TargetMethod.Name == "ToString";

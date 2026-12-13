@@ -37,7 +37,7 @@ public class ImportEntry : BaseEntity, IJournalOwned
 
     public bool IsRejectedIn(ImportBatch batch) => IsRejected(Agent, Review, batch);
 
-    public string RawAtAccept() => Review.Words ?? Agent.ToDocument();
+    [Sensitive] public string RawAtAccept() => Review.Words ?? Agent.ToDocument();
 
     internal static ImportEntry Add(ImportBatch batch, string clientSessionId, ImportAgentLayer agent)
         => new() { BatchId = batch.Id, Batch = batch, UserId = batch.UserId, ClientSessionId = clientSessionId, Agent = agent };

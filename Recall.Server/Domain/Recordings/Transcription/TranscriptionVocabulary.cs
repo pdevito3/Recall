@@ -17,10 +17,10 @@ public static class TranscriptionVocabulary
     private const string Separator = ", ";
 
     /// <summary>A term of a Correction and the time of the last save of its row.</summary>
-    public sealed record KnownWord(string Term, DateTimeOffset ChangedOn);
+    public sealed record KnownWord([property: Sensitive] string Term, DateTimeOffset ChangedOn);
 
     /// <summary><paramref name="Text"/> is null when no term fits, so the call sends no <c>prompt</c>.</summary>
-    public sealed record Prompt(string? Text, int Terms, int Sent, int Bytes);
+    public sealed record Prompt([property: Sensitive] string? Text, int Terms, int Sent, int Bytes);
 
     /// <summary>
     /// The newest terms go first until the list is full. A term that does not fit is left out, and an older shorter one can

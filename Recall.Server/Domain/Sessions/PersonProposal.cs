@@ -2,7 +2,7 @@ namespace Recall.Server.Domain.Sessions;
 
 using People;
 
-public sealed record PersonProposal(string Label, IReadOnlyList<string> MatchedPersonIds)
+public sealed record PersonProposal([property: Sensitive] string Label, IReadOnlyList<string> MatchedPersonIds)
 {
     public bool Matches(Person person)
         => MatchedPersonIds.Contains(person.Id) || Person.KeyOf(person.Label) == Person.KeyOf(Label);

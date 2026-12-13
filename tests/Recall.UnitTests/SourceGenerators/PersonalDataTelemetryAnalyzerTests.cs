@@ -96,7 +96,71 @@ public class PersonalDataTelemetryAnalyzerTests
     }
 
     [Test]
+    [Arguments("""Activity.Current?.SetTag("recall.text", chunk.Text);""", "tag value 'chunk.Text' reads TranscriptChunk.Text")]
+    [Arguments("""Activity.Current?.SetTag("recall.chunk", chunk);""", "tag value 'chunk' reads TranscriptChunk")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", heard.Text);""", "tag value 'heard.Text' reads HeardAudio.Text")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", saveChunk.Words);""", "tag value 'saveChunk.Words' reads Command.Words")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", slot.Text);""", "tag value 'slot.Text' reads DraftSlot.Text")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", save.Text);""", "tag value 'save.Text' reads DraftSave.Text")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", cleanup.CleanedMarkdown);""", "tag value 'cleanup.CleanedMarkdown' reads CleanupOutput.CleanedMarkdown")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", cleanup.Synopsis);""", "tag value 'cleanup.Synopsis' reads CleanupOutput.Synopsis")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", string.Join(",", cleanup.PersonNames));""", """tag value 'string.Join(",", cleanup.PersonNames)' reads CleanupOutput.PersonNames""")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", string.Join(",", cleanup.TopicSuggestions));""", """tag value 'string.Join(",", cleanup.TopicSuggestions)' reads CleanupOutput.TopicSuggestions""")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", source.Text);""", "tag value 'source.Text' reads SummarySourceText.Text")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", summaryRun.Content);""", "tag value 'summaryRun.Content' reads Command.Content")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", lifeText.Value);""", "tag value 'lifeText.Value' reads LifeDetailText.Value")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", prompt.Text);""", "tag value 'prompt.Text' reads Prompt.Text")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", knownWord.Term);""", "tag value 'knownWord.Term' reads KnownWord.Term")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", agent.Raw);""", "tag value 'agent.Raw' reads ImportAgentLayer.Raw")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", string.Join(",", agent.Topics));""", """tag value 'string.Join(",", agent.Topics)' reads ImportAgentLayer.Topics""")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", review.Words);""", "tag value 'review.Words' reads ImportReview.Words")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", entry.RawAtAccept());""", "tag value 'entry.RawAtAccept()' reads ImportEntry.RawAtAccept")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", mention.Text);""", "tag value 'mention.Text' reads MentionSpan.Text")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", mention.Label);""", "tag value 'mention.Label' reads MentionSpan.Label")]
+    [Arguments("""Activity.Current?.SetTag("recall.text", proposal.Label);""", "tag value 'proposal.Label' reads PersonProposal.Label")]
+    [Arguments("""_logger.Here().Information("Heard {Text}", chunk.Text);""", "log property 'chunk.Text' reads TranscriptChunk.Text")]
+    [Arguments("""_logger.Here().Information("Heard {@Chunk}", chunk);""", "log property 'chunk' reads TranscriptChunk")]
+    [Arguments("""_logger.Here().Information("Saved {Text}", slot.Text);""", "log property 'slot.Text' reads DraftSlot.Text")]
+    [Arguments("""_logger.Here().Information("Cleaned {Text}", cleanup.CleanedMarkdown);""", "log property 'cleanup.CleanedMarkdown' reads CleanupOutput.CleanedMarkdown")]
+    [Arguments("""_logger.Here().Information("Summed {Text}", source.Text);""", "log property 'source.Text' reads SummarySourceText.Text")]
+    [Arguments("""_logger.Here().Information("Added {Text}", lifeText.Value);""", "log property 'lifeText.Value' reads LifeDetailText.Value")]
+    public async Task a_carrier_of_journal_text_gets_fsttel006(string statement, string message)
+    {
+        // Act
+        var diagnostics = await RunInMethod(statement);
+
+        // Assert
+        diagnostics.ShouldHaveSingleItem().GetMessage(CultureInfo.InvariantCulture).ShouldStartWith($"The {message}, which ");
+    }
+
+    [Test]
+    [Arguments("""var text = session.Raw.Text; Activity.Current?.SetTag("recall.text", text);""", "tag value 'text' reads DraftSlot.Text")]
+    [Arguments("""var text = chunk.Text; _logger.Here().Information("Heard {Text}", text);""", "log property 'text' reads TranscriptChunk.Text")]
+    [Arguments("""var text = string.Empty; text = cleanup.Synopsis; Activity.Current?.SetTag("recall.text", text);""", "tag value 'text' reads CleanupOutput.Synopsis")]
+    [Arguments("""var text = string.Empty; text += lifeText.Value; Activity.Current?.SetTag("recall.text", text);""", "tag value 'text' reads LifeDetailText.Value")]
+    [Arguments("""var words = review.Words; var trimmed = words?.Trim(); Activity.Current?.SetTag("recall.text", $"[{trimmed}]");""", "tag value '$\"[{trimmed}]\"' reads ImportReview.Words")]
+    [Arguments("""var email = user.Email; Activity.Current?.SetTag("app.user.email", email!.Value);""", "tag value 'email!.Value' reads User.Email")]
+    [Arguments("""var name = dto.Name; Activity.Current?.SetTag("app.thing.name", name);""", "tag value 'name' reads AddThingDto.Name")]
+    public async Task a_local_that_holds_personal_data_gets_fsttel006(string statement, string message)
+    {
+        // Act
+        var diagnostics = await RunInMethod(statement);
+
+        // Assert
+        diagnostics.ShouldHaveSingleItem().GetMessage(CultureInfo.InvariantCulture).ShouldStartWith($"The {message}, which ");
+    }
+
+    [Test]
     [Arguments("""Activity.Current?.SetTag("app.user_id", user.Id);""")]
+    [Arguments("""var length = chunk.Text.Length; Activity.Current?.SetTag("recall.text_length", length);""")]
+    [Arguments("""var text = chunk.Text; Activity.Current?.SetTag("recall.text_length", text.Length);""")]
+    [Arguments("""var text = chunk.Text; Activity.Current?.SetTag("recall.kind", text.Length == 0 ? "empty" : "words");""")]
+    [Arguments("""var text = chunk.Text; var kind = "words"; Activity.Current?.SetTag("recall.kind", kind);""")]
+    [Arguments("""var id = entry.Id; Activity.Current?.SetTag("app.import_entry_id", id);""")]
+    [Arguments("""var name = "a"; name = name + "b"; Activity.Current?.SetTag("recall.name", name);""")]
+    [Arguments("""Activity.Current?.SetTag("recall.end_sample", chunk.EndSample);""")]
+    [Arguments("""Activity.Current?.SetTag("recall.mention_person_id", mention.PersonId);""")]
+    [Arguments("""Activity.Current?.SetTag("recall.prompt_terms", prompt.Terms);""")]
     [Arguments("""Activity.Current?.SetTag("app.tenant_id", dto.TenantId);""")]
     [Arguments("""Activity.Current?.SetTag("app.user.role", user.Roles.First().Role.Value);""")]
     [Arguments("""Activity.Current?.SetTag("app.thing.role", UserRole.Of(dto.Role).Value);""")]
@@ -137,8 +201,16 @@ public class PersonalDataTelemetryAnalyzerTests
             using System.Diagnostics;
             using System.Linq;
             using Recall.Server.Domain;
+            using Recall.Server.Domain.ImportBatches;
             using Recall.Server.Domain.LifeDetails;
+            using Recall.Server.Domain.ModelProviders.Clients;
+            using Recall.Server.Domain.Recordings.Features;
+            using Recall.Server.Domain.Recordings.Transcription;
             using Recall.Server.Domain.Sessions;
+            using Recall.Server.Domain.Sessions.Cleanup;
+            using Recall.Server.Domain.Sessions.Content;
+            using Recall.Server.Domain.Summaries;
+            using Recall.Server.Domain.Summaries.Features;
             using Recall.Server.Domain.Users;
             using Recall.Server.Resources;
             using Serilog;
@@ -156,7 +228,11 @@ public class PersonalDataTelemetryAnalyzerTests
             {
                 private readonly ILogger _logger = Log.ForContext<Sample>();
 
-                public void Run(AddThingDto dto, User user, List<User> users, LifeDetail detail, RawRevision revision, Session session, Exception exception)
+                public void Run(AddThingDto dto, User user, List<User> users, LifeDetail detail, RawRevision revision, Session session, Exception exception,
+                    TranscriptChunk chunk, HeardAudio heard, SaveTranscriptChunk.Command saveChunk, DraftSlot slot, DraftSave save,
+                    CleanupOutput cleanup, SummarySourceText source, CompleteSummaryRun.Command summaryRun, LifeDetailText lifeText,
+                    TranscriptionVocabulary.Prompt prompt, TranscriptionVocabulary.KnownWord knownWord, ImportAgentLayer agent,
+                    ImportReview review, ImportEntry entry, MentionSpan mention, PersonProposal proposal)
                 {
                     {{statement}}
                 }

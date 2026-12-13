@@ -104,6 +104,7 @@ Write telemetry to answer a question that a person asks during an incident. If n
     - If the work is a different story with a cause between the two, add the context as a link.
 11. Obey the privacy rule. Telemetry carries ids, operation names, counts, and values from a fixed set.
     - Never put personal data or user-entered text in a tag, a log property, or a metric tag. Examples are names, email addresses, and free text.
+    - The build refuses a tag value or a log property that reads a member or a method marked `[Sensitive]`, a type with such a member, or a string of a DTO (FSTTEL006). It follows a local back to each value that the method assigns to it. Mark `[Sensitive]` on each member of any type that carries journal text or personal data, such as a transcript chunk, a draft, a model reply, or an import, and not only on an entity.
     - If a log property comes from the caller, such as a path or a header, clean it with `LogValue.Clean`.
 
 ## Cardinality

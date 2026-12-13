@@ -4,7 +4,7 @@ using Exceptions;
 using Sessions;
 using Sessions.Content;
 
-public sealed record ImportReview(bool Rejected, string? Words, TimeOnly? Time)
+public sealed record ImportReview(bool Rejected, [property: Sensitive] string? Words, TimeOnly? Time)
 {
     public static readonly ImportReview None = new(false, null, null);
 

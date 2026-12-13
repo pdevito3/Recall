@@ -31,11 +31,11 @@ public sealed record ImportAgentLayer
 
     public string? TimeZone { get; private init; }
 
-    public string Raw { get; private init; } = default!;
+    [Sensitive] public string Raw { get; private init; } = default!;
 
     public IReadOnlyList<string> Moods { get; private init; } = [];
 
-    public IReadOnlyList<string> Topics { get; private init; } = [];
+    [Sensitive] public IReadOnlyList<string> Topics { get; private init; } = [];
 
     public static ImportAgentLayer Of(
         string date, int position, string? time, string? timeZone, string raw, IEnumerable<string?>? moods, IEnumerable<string?>? topics)

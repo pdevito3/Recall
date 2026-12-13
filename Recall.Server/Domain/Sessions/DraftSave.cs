@@ -15,7 +15,7 @@ public sealed class DraftSave
         SavedAt = savedAt;
     }
 
-    public string Text { get; }
+    [Sensitive] public string Text { get; }
 
     public int BaseRevision { get; }
 
