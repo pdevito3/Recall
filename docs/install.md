@@ -210,11 +210,11 @@ docker network inspect recall_default -f '{{(index .IPAM.Config 0).Gateway}}'
 
 Run the command again each time that you recreate the network.
 
-Docker can also give the gateway as the peer of a connection that reaches the published port from your LAN, for example through `docker-proxy`. So with a trusted gateway, keep `RECALL_PORT=127.0.0.1:8080`, or a LAN client can write its own `X-Forwarded-For` and get a new wait for each request. With Docker Desktop on macOS, a connection from the Mac to a published port comes from `192.168.65.1`. There, set `TrustedProxies=192.168.65.1`, also with `RECALL_PORT=127.0.0.1:8080`.
+Docker can also give the gateway as the peer of a connection that reaches the published port from your LAN, for example through `docker-proxy`. So with a trusted gateway, keep `RECALL_PORT=127.0.0.1:8080`, or a LAN client can write its own `X-Forwarded-For` and get a new wait for each request. Docker Desktop on macOS works the same way: with `RECALL_PORT=127.0.0.1:8080`, a connection from the Mac comes from the gateway of the compose network, so use the same value. A connection comes from `192.168.65.1` only when the port is published on each interface, and then each host on the LAN can reach the port.
 
 When a request has a forwarded header from a peer that `TrustedProxies` does not hold, the Server ignores the headers, and it logs one warning that gives the address of that peer. Read it with `docker compose logs recall | grep TrustedProxies`. If that address is your proxy, add it to `TrustedProxies`.
 
-With no value, the Server ignores the forwarded headers from each peer. An install that you upgrade from a version with no `TrustedProxies` setting starts this way, unless it uses `compose.tls.yaml`. Behind a proxy, all clients then have the address of the proxy: a flood of login starts from one client blocks each new login, and the wrong passwords of one client make each client wait. The Server also sees http in place of https. So it does not read the `__Host-recall` session cookie, and each web session ends. A new sign-in gets a session cookie with no `Secure` flag, and the callback URL that the Server gives a login provider starts with `http://`, so the provider refuses the login. A session of the native app keeps working.
+With no value, the Server ignores the forwarded headers from each peer. An install that you upgrade from a version with no `TrustedProxies` setting starts this way, unless it uses `compose.tls.yaml`. Behind a proxy, all clients then have the address of the proxy: a flood of login starts from one client blocks each new login, and the wrong passwords of one client make each client wait. The Server also sees http in place of https. So it does not read the `__Host-recall` session cookie, and each web session stops working until you set `TrustedProxies`. A new sign-in gets a session cookie with no `Secure` flag, and the callback URL that the Server gives a login provider starts with `http://`, so the provider refuses the login. A session of the native app keeps working.
 
 ## The health probe
 
@@ -271,7 +271,7 @@ With a folder in place of the volume, stop Recall and copy the folder with `sudo
 ## Upgrade
 
 1. Make a backup. An upgrade can change the database, and an older image refuses to start on the changed database. To go back to an older version, restore the backup.
-2. Behind Tailscale serve or another proxy that is not the Caddy of `compose.tls.yaml`, set `TrustedProxies` in `.env`, as [Logins behind a proxy](#logins-behind-a-proxy) says. Without it, a version with this setting ends each web session, and a provider login fails, until you set it.
+2. Behind Tailscale serve or another proxy that is not the Caddy of `compose.tls.yaml`, set `TrustedProxies` in `.env`, as [Logins behind a proxy](#logins-behind-a-proxy) says. Without it, a version with this setting does not read the web sessions from before the upgrade, and a provider login fails. Both come back when you set it.
 3. Get the new version, and start it:
 
    ```bash
