@@ -26,6 +26,7 @@ public sealed record ModelCall(string Operation, ModelProviderKind Kind, string?
     {
         ModelProviderKind.Anthropic => "anthropic",
         ModelProviderKind.OpenAiCompatible => "openai",
+        ModelProviderKind.Bedrock => "aws.bedrock",
         _ => throw new ArgumentOutOfRangeException(nameof(Kind)),
     };
 

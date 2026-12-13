@@ -6,7 +6,7 @@
 import * as z from 'zod'
 
 export const modelProviderForCreationDtoSchema = z.object({
-  kind: z.enum(['Anthropic', 'OpenAiCompatible']),
+  kind: z.enum(['Anthropic', 'OpenAiCompatible', 'Bedrock']),
   name: z.string().max(100),
   baseUrl: z.string().max(500).nullish().describe('The address that comes before `/models`, for example `http://localhost:11434/v1`. It is required for `OpenAiCompatible`.'),
   apiKey: z.string().max(1000).nullish().describe('It is required for `Anthropic`. A local `OpenAiCompatible` endpoint can work with no key.'),

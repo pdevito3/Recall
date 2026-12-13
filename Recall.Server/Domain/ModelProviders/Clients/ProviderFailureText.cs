@@ -26,6 +26,9 @@ public static class ProviderFailureText
         {
             using var document = JsonDocument.Parse(errorBody);
             var root = document.RootElement;
+            if (kind == ModelProviderKind.Bedrock)
+                return BedrockMessageIn(root);
+
             if (root.ValueKind != JsonValueKind.Object
                 || !root.TryGetProperty("error", out var error)
                 || error.ValueKind != JsonValueKind.Object
@@ -43,6 +46,17 @@ public static class ProviderFailureText
             return null;
         }
     }
+
+    /// <summary>
+    /// AWS writes <c>{"message": ...}</c>, and <c>{"Message": ...}</c> for a refusal of its access check. The caller sends the body
+    /// here only when the answer has the header <c>x-amzn-ErrorType</c>, because the bare shape is common to many services.
+    /// </summary>
+    private static string? BedrockMessageIn(JsonElement root)
+        => root.ValueKind == JsonValueKind.Object
+            && (root.TryGetProperty("message", out var message) || root.TryGetProperty("Message", out message))
+            && message.ValueKind == JsonValueKind.String
+                ? message.GetString()
+                : null;
 
     private static bool IsString(JsonElement element, string name, string value)
         => element.TryGetProperty(name, out var field) && field.ValueKind == JsonValueKind.String && field.GetString() == value;

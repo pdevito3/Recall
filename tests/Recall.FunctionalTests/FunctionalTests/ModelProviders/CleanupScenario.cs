@@ -49,7 +49,12 @@ internal sealed class CleanupScenario : IAsyncDisposable
     public static string NewKey() => $"fake-key-{Guid.NewGuid():N}";
 
     public static string BaseUrlOf(FakeModelProvider fake, ModelProviderKind kind)
-        => kind == ModelProviderKind.Anthropic ? fake.AnthropicBaseUrl : fake.CompatibleBaseUrl;
+        => kind switch
+        {
+            ModelProviderKind.Anthropic => fake.AnthropicBaseUrl,
+            ModelProviderKind.Bedrock => fake.BedrockBaseUrl,
+            _ => fake.CompatibleBaseUrl,
+        };
 
     public static async Task<CleanupScenario> StartAsync(HttpClient client, ModelProviderKind kind = ModelProviderKind.Anthropic, bool pickModel = true)
     {

@@ -57,7 +57,7 @@ public static class GetTranscriptionEngine
             {
                 Engine = nameof(TranscriptionEngineKind.Local),
                 Reason = nameof(TranscriptionEngineReason.NoProviderTakesAudio),
-                Text = "The server makes the text, and the audio stays on the server, because no connected model provider takes audio. Anthropic takes no audio. To send audio out, an Admin connects an OpenAI-compatible provider.",
+                Text = "The server makes the text, and the audio stays on the server, because no connected model provider takes audio. Anthropic and Bedrock take no audio. To send audio out, an Admin connects an OpenAI-compatible provider.",
             };
     }
 }

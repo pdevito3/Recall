@@ -11468,7 +11468,8 @@
           "kind": {
             "enum": [
               "Anthropic",
-              "OpenAiCompatible"
+              "OpenAiCompatible",
+              "Bedrock"
             ],
             "type": "string"
           },
@@ -11546,7 +11547,8 @@
           "kind": {
             "enum": [
               "Anthropic",
-              "OpenAiCompatible"
+              "OpenAiCompatible",
+              "Bedrock"
             ],
             "type": "string"
           },

@@ -35,6 +35,7 @@ public class ProviderKeyTraceTests
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task the_key_reaches_no_log_record_and_no_trace(ModelProviderKind kind)
     {
         // Arrange

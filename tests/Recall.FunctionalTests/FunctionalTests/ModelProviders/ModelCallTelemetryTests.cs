@@ -69,6 +69,7 @@ public sealed class ModelCallTelemetryTests : IDisposable
     [Test]
     [Arguments(ModelProviderKind.Anthropic, "anthropic", 1L, 5L)]
     [Arguments(ModelProviderKind.OpenAiCompatible, "openai", 1L, 1L)]
+    [Arguments(ModelProviderKind.Bedrock, "aws.bedrock", 7L, 5L)]
     public async Task an_answer_gives_one_client_span_with_the_model_and_the_tokens_and_both_metrics(ModelProviderKind kind, string providerName, long inputTokens, long outputTokens)
     {
         // Arrange
@@ -145,6 +146,7 @@ public sealed class ModelCallTelemetryTests : IDisposable
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_failure_gives_its_closed_kind_and_status_and_no_words_of_the_provider(ModelProviderKind kind)
     {
         // Arrange

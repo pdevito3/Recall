@@ -27,9 +27,13 @@ public sealed class ProviderReadGuard(ProviderLimits limits) : DelegatingHandler
             throw new ProviderSilentException();
         }
 
-        var isStream = response.Content.Headers.ContentType?.MediaType == StreamMediaType;
-        var byteLimit = isStream ? limits.StreamBytes : limits.BodyBytes;
-        var body = new GuardedStream(await response.Content.ReadAsStreamAsync(cancellationToken), limits.Idle, byteLimit, isStream ? limits.StreamLineBytes : long.MaxValue, response.IsSuccessStatusCode);
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
+        var isStream = mediaType == StreamMediaType;
+        // The AWS event stream is binary: a frame holds its lengths and a CRC, so no byte is a line end and no rule of UTF-8 holds
+        // across a frame. BedrockClient holds each frame to the limit of a line and reads its text as strict UTF-8.
+        var isEventStream = mediaType == BedrockClient.EventStreamMediaType;
+        var byteLimit = isStream || isEventStream ? limits.StreamBytes : limits.BodyBytes;
+        var body = new GuardedStream(await response.Content.ReadAsStreamAsync(cancellationToken), limits.Idle, byteLimit, isStream ? limits.StreamLineBytes : long.MaxValue, response.IsSuccessStatusCode && !isEventStream);
         var guarded = new StreamContent(body);
         foreach (var header in response.Content.Headers)
             guarded.Headers.TryAddWithoutValidation(header.Key, header.Value);

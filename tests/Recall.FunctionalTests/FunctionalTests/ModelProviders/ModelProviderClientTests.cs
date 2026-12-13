@@ -30,6 +30,7 @@ public class ModelProviderClientTests : TestBase
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task the_model_list_comes_from_the_provider(ModelProviderKind kind)
     {
         // Arrange
@@ -47,6 +48,7 @@ public class ModelProviderClientTests : TestBase
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_wrong_key_gives_the_message_of_the_provider(ModelProviderKind kind)
     {
         // Arrange
@@ -58,13 +60,19 @@ public class ModelProviderClientTests : TestBase
         // Assert
         var failure = FailureOf(reply);
         failure.Kind.ShouldBe(ProviderFailureKind.Refused);
-        failure.StatusCode.ShouldBe(401);
-        failure.DisplayMessage.ShouldContain(kind == ModelProviderKind.Anthropic ? "invalid x-api-key" : "Incorrect API key");
+        failure.StatusCode.ShouldBe(kind == ModelProviderKind.Bedrock ? 403 : 401);
+        failure.DisplayMessage.ShouldContain(kind switch
+        {
+            ModelProviderKind.Anthropic => "invalid x-api-key",
+            ModelProviderKind.Bedrock => "make sure your API Key is valid",
+            _ => "Incorrect API key",
+        });
     }
 
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_completion_sends_the_words_and_gives_the_answer(ModelProviderKind kind)
     {
         // Arrange
@@ -135,6 +143,8 @@ public class ModelProviderClientTests : TestBase
     [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.Truncate)]
     [Arguments(ModelProviderKind.Anthropic, FakeMode.Refusal)]
     [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.Refusal)]
+    [Arguments(ModelProviderKind.Bedrock, FakeMode.Truncate)]
+    [Arguments(ModelProviderKind.Bedrock, FakeMode.Refusal)]
     public async Task an_answer_that_did_not_stop_by_itself_is_no_answer(ModelProviderKind kind, FakeMode mode)
     {
         // Arrange
@@ -155,6 +165,9 @@ public class ModelProviderClientTests : TestBase
     [Arguments(ModelProviderKind.OpenAiCompatible, 503, ProviderFailureKind.Unavailable)]
     [Arguments(ModelProviderKind.Anthropic, 402, ProviderFailureKind.Refused)]
     [Arguments(ModelProviderKind.OpenAiCompatible, 403, ProviderFailureKind.Refused)]
+    [Arguments(ModelProviderKind.Bedrock, 429, ProviderFailureKind.Unavailable)]
+    [Arguments(ModelProviderKind.Bedrock, 503, ProviderFailureKind.Unavailable)]
+    [Arguments(ModelProviderKind.Bedrock, 400, ProviderFailureKind.Refused)]
     public async Task a_status_decides_the_failure_and_the_adapter_does_not_retry(ModelProviderKind kind, int status, ProviderFailureKind expected)
     {
         // Arrange
@@ -172,6 +185,7 @@ public class ModelProviderClientTests : TestBase
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_redirect_does_not_take_the_key_to_another_address(ModelProviderKind kind)
     {
         // Arrange
@@ -187,7 +201,9 @@ public class ModelProviderClientTests : TestBase
     }
 
     [Test]
-    public async Task an_error_in_an_anthropic_stream_gives_a_failure_with_no_words_of_the_request()
+    [Arguments(ModelProviderKind.Anthropic)]
+    [Arguments(ModelProviderKind.Bedrock)]
+    public async Task an_error_in_a_stream_gives_a_failure_with_no_words_of_the_request(ModelProviderKind kind)
     {
         // Arrange
         var key = CleanupScenario.NewKey();
@@ -195,7 +211,7 @@ public class ModelProviderClientTests : TestBase
         await using var fake = await FakeWithAsync(key, new FakeBehavior { Mode = FakeMode.MidStreamError });
 
         // Act
-        var reply = await Client.CompleteAsync(EndpointOf(fake, ModelProviderKind.Anthropic, key), FakeModelProvider.ModelId, Instructions, marker, CancellationToken.None);
+        var reply = await Client.CompleteAsync(EndpointOf(fake, kind, key), FakeModelProvider.ModelId, Instructions, marker, CancellationToken.None);
 
         // Assert
         var failure = FailureOf(reply);
@@ -207,6 +223,7 @@ public class ModelProviderClientTests : TestBase
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task the_failure_of_a_provider_prints_no_words_and_its_shown_message_has_no_key(ModelProviderKind kind)
     {
         // Arrange
@@ -226,6 +243,7 @@ public class ModelProviderClientTests : TestBase
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_stop_of_the_host_is_no_failure_of_the_provider(ModelProviderKind kind)
     {
         // Arrange
@@ -238,5 +256,20 @@ public class ModelProviderClientTests : TestBase
 
         // Assert
         await call.ShouldThrowAsync<OperationCanceledException>();
+    }
+
+    [Test]
+    public async Task a_bedrock_model_id_that_is_an_arn_goes_as_one_segment_of_the_path()
+    {
+        // Arrange: an ARN holds ":" and "/", and a path of more segments reaches no model.
+        var key = CleanupScenario.NewKey();
+        await using var fake = await FakeModelProvider.StartAsync(key);
+        var arn = $"arn:aws:bedrock:us-east-1:123456789012:inference-profile/{FakeModelProvider.SecondModelId}";
+
+        // Act
+        var reply = await Client.CompleteAsync(EndpointOf(fake, ModelProviderKind.Bedrock, key), arn, Instructions, "<raw>\nsome words\n</raw>", CancellationToken.None);
+
+        // Assert
+        reply.ShouldBeOfType<ProviderReply<string>.Answered>().Value.ShouldContain("some words (cleaned)");
     }
 }

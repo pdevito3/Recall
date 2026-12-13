@@ -17,7 +17,7 @@ A connect does not change which provider a Cleanup uses. A provider is active on
 
 A provider can also turn the audio of a Recording into text. The choice is apart from the active provider of a Cleanup, so an Admin can send words to one provider and audio to another.
 
-- Only a kind that takes audio can make text. `OpenAiCompatible` takes audio through `POST {base}/audio/transcriptions`. Anthropic takes no audio, and a choice of it gets 422.
+- Only a kind that takes audio can make text. `OpenAiCompatible` takes audio through `POST {base}/audio/transcriptions`. Anthropic and Bedrock take no audio, and a choice of either gets 422. Bedrock has no route of transcriptions: Converse is a chat, and its speech model Nova Sonic speaks only over a two-way stream that a Bedrock API key cannot open ([API keys reference](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-reference.html), read on 13 December 2026).
 - An Admin chooses a provider and a model with `PUT /api/v1/transcription-engine`. A body with no provider sends no audio out. The newest choice of a tenant holds, and a choice clears the others.
 - Each person who owns a journal reads `GET /api/v1/transcription-engine`, which names the engine and the reason for a person: a provider is chosen, no provider takes audio, or none is chosen. The page `/transcription-engine` shows it.
 - A Recording takes the engine of the tenant at its finish. A cloud job reads the chosen provider again at each claim. With no choice, the Recording goes to the local engine and no audio leaves the server.
@@ -52,6 +52,25 @@ Each part also carries the known words of the owner of the Recording in the `pro
 So the list stops at 224 UTF-8 bytes. A token of a byte-level tokenizer holds at least one byte, so this is never more than 224 tokens, in any language, and a long list cannot fail a call. The terms whose Corrections were saved last (`LastModifiedOn`) go first, because a word that a person added or changed lately is the likeliest to come up. A term that does not fit is left out, and an older shorter one can still go. The terms that go are sorted by their spelling, so the same terms give the same prompt. The client sends no `prompt` to a model whose name holds `transcribe-diarize`, by the reference, and none when the person has no Corrections. When a provider refuses a part that has a `prompt` with a 400 or a 422, the engine sends the part again with none, and the rest of the run goes with none. The span event `recordings.transcribe.prompt_dropped` marks that, with the status in `http.response.status_code`. Any other refusal, such as a 401 for a wrong key or a 413, is no fault of the prompt, so it fails the Recording as before and the part goes once. The span of `BeginTranscription` has `app.recording.known_word_count`, `app.recording.prompt_word_count`, and `app.recording.prompt_bytes`, and never the terms. The local engine takes no hint.
 
 The reference says that the prompt should match the language of the audio. So a list of English terms on audio in another language can pull the text toward English. This is a known limit.
+
+## Amazon Bedrock
+
+The kind `Bedrock` calls `POST {base}/model/{modelId}/converse-stream`. These facts were read on 13 December 2026:
+
+| Fact | Source |
+|---|---|
+| Chat Completions, the OpenAI-compatible API of Bedrock, takes no Claude and no Nova model. Converse takes each chat model of Bedrock, Claude, Nova, Llama, Mistral, Qwen, and the OpenAI models too. So Bedrock is a kind of its own and not an address of `OpenAiCompatible`. | [API compatibility](https://docs.aws.amazon.com/bedrock/latest/userguide/models-api-compatibility.html) |
+| A Bedrock API key goes as `Authorization: Bearer`. A short-term key lasts at most 12 hours, so only a long-term key can be stored. SigV4 with IAM access keys is not supported. A policy that denies `bedrock:CallWithBearerToken` refuses each call. | [API keys](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) |
+| The runtime does not serve `GET /models`. The model list comes from `ListFoundationModels` and `ListInferenceProfiles` of the control plane of the region. | [Get list of models](https://docs.aws.amazon.com/bedrock/latest/userguide/models-get-info.html) |
+| `maxTokens` defaults to the largest value of the model, so the request sends none. | [InferenceConfiguration](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InferenceConfiguration.html) |
+
+- The base URL is the runtime of a region, `https://bedrock-runtime.{region}.amazonaws.com`. The page fills it from the region. The control plane is the same host with `bedrock` in place of `bedrock-runtime`. A host of another form, such as a proxy, serves both under its own base.
+- The model list holds each text model that runs on demand and each system inference profile of a text model. A new Claude model runs only through a profile such as `us.anthropic...`. An embedding model gives no words, so it is left out. The pages of profiles stop at the page limit of the Anthropic list.
+- A model ID can be an ARN, so it goes as one escaped segment of the path.
+- The answer is the AWS event stream (`application/vnd.amazon.eventstream`): binary frames with their lengths, headers, a JSON payload, and CRCs. `ProviderReadGuard` holds it to the limit of a stream, and `BedrockClient` holds each frame to the limit of one line of a stream and reads its text as strict UTF-8. A frame whose lengths do not fit is `BadOutput`. The CRCs go unread, because TLS already guards each byte.
+- Only `end_turn` holds a whole answer: `max_tokens` is a cut answer, and `guardrail_intervened` and `content_filtered` left words out. A text delta counts as a word, and a `reasoningContent` delta counts as a thought. An exception frame after the 200, such as `throttlingException`, is `Unavailable`, and its words are not shown. A stream cut inside a frame is `Unavailable`.
+- An error shows its `message` (or `Message`) only when the answer has the header `x-amzn-ErrorType`, because a body of only a `message` is common to many services.
+- The span has `gen_ai.provider.name` `aws.bedrock`, and the counts come from the `metadata` event.
 
 ## Limits of a call
 
@@ -98,7 +117,7 @@ An audio part follows the same kinds, with the problems of a Recording. `Unavail
 | Signal | Content |
 |---|---|
 | Span name | `{operation} {model}`, for example `chat claude-sonnet-4-5`. The operation is `chat` for a Cleanup or a Summary, `transcription` for an audio part, and `list_models` for the test button |
-| `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model` | The operation, `anthropic` or `openai` (the API that the client speaks, also for a compatible server), and the model |
+| `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model` | The operation, `anthropic`, `openai`, or `aws.bedrock` (the API that the client speaks, also for a compatible server), and the model |
 | `server.address`, `server.port` | The host of the base URL |
 | `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` | The counts of an answer, when the provider sends them. Anthropic sends them on each stream. A compatible server sends them only when it puts `usage` in its answer |
 | `error.type` | The kind of the failure (`Refused`, `Unavailable`, `BadOutput`, `NoWords`), with the `Error` status. No value means an answer. A stop of the run gives `System.OperationCanceledException` and no `Error` status |
@@ -153,6 +172,7 @@ The test button shows the words of a provider only when the body has the error f
 
 - `Anthropic`: `{"type":"error","error":{"type":"...","message":"..."}}`.
 - `OpenAiCompatible`: `{"error":{"message":"...", ...}}` with a `type` or a `code` in `error`. This kind also takes the Anthropic form `{"type":"error",...}`, because some servers of this kind send it.
+- `Bedrock`: `{"message":"..."}` or `{"Message":"..."}`, only with the header `x-amzn-ErrorType`.
 
 The app sends no `anthropic-workspace-id` header. A key of a workspace works, because the key holds its workspace. An Admin cannot choose another workspace for a key.
 
@@ -178,4 +198,4 @@ An Admin cannot learn the body of any other answer, and cannot make the app foll
 
 ## The mismatch with the fakes
 
-`tests/Recall.FakeModelProvider` checks what the two real APIs check, but it is not the real API. Its model list ignores `after_id` and the page size, and its model objects hold fewer fields than the real ones. Its route of transcriptions checks the multipart form, the `file` and `model` fields, a `prompt` sent to a model whose name holds `transcribe-diarize`, or to any model with `RefusePrompt`, the limit of 25,000,000 bytes, a file under 0.1 s, and `response_format`, and it answers with the part number and the seconds that it heard. It keeps the `prompt` of each part in `AudioPrompts`. With `AudioOutputTokens` it speaks 6 tokens a second, bills tokens, and cuts the text of a part that needs more, as `gpt-4o-transcribe` does at 2,000 tokens. It does not hear words. A change to the adapters must also read the current API reference.
+`tests/Recall.FakeModelProvider` checks what the three real APIs check, but it is not the real API. Its model list ignores `after_id` and the page size, and its model objects hold fewer fields than the real ones. Its route of transcriptions checks the multipart form, the `file` and `model` fields, a `prompt` sent to a model whose name holds `transcribe-diarize`, or to any model with `RefusePrompt`, the limit of 25,000,000 bytes, a file under 0.1 s, and `response_format`, and it answers with the part number and the seconds that it heard. It keeps the `prompt` of each part in `AudioPrompts`. With `AudioOutputTokens` it speaks 6 tokens a second, bills tokens, and cuts the text of a part that needs more, as `gpt-4o-transcribe` does at 2,000 tokens. It does not hear words. Its Bedrock routes, under `/bedrock`, serve the control plane and the runtime at one base, write real frames of the event stream with their CRCs, refuse a model that runs only through a profile, and refuse a field that Converse does not know. A change to the adapters must also read the current API reference.

@@ -3,6 +3,7 @@ import type { ModelProviderDtoKindEnumKey } from '@/api/generated/models/types/m
 export const KIND_LABELS: Record<ModelProviderDtoKindEnumKey, string> = {
   Anthropic: 'Anthropic',
   OpenAiCompatible: 'OpenAI-compatible',
+  Bedrock: 'AWS Bedrock',
 }
 
 export const MODEL_PROVIDER_KINDS = Object.keys(KIND_LABELS) as ModelProviderDtoKindEnumKey[]

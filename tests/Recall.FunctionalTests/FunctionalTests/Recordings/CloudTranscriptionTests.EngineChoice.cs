@@ -84,7 +84,7 @@ public partial class CloudTranscriptionTests
         // Assert
         engine.Engine.ShouldBe(nameof(TranscriptionEngineKind.Local));
         engine.Reason.ShouldBe(nameof(TranscriptionEngineReason.NoProviderTakesAudio));
-        engine.Text.ShouldContain("Anthropic takes no audio");
+        engine.Text.ShouldContain("Anthropic and Bedrock take no audio");
         recording.Engine.ShouldBe(nameof(TranscriptionEngineKind.Local));
         // A sweep of a test that runs at the same time can queue one more job of the local engine.
         (await JobsOfAsync("transcribe-recording", recording.Id)).ShouldBeGreaterThan(0);

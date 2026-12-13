@@ -18,6 +18,7 @@ public static class ModelProviderHttp
         services.AddTransient<ProviderReadGuard>();
         services.AddSingleton<OpenAiCompatibleClient>();
         services.AddSingleton<AnthropicModelClient>();
+        services.AddSingleton<BedrockClient>();
         services.AddSingleton<IModelProviderClient, ModelProviderClient>();
 
         AddProviderClient(services, ClientName, provider => provider.GetRequiredService<ProviderReadGuard>());
@@ -46,7 +47,7 @@ public static class ModelProviderHttp
     }
 }
 
-public sealed class ModelProviderClient(AnthropicModelClient anthropic, OpenAiCompatibleClient openAiCompatible, ProviderLimits limits) : IModelProviderClient
+public sealed class ModelProviderClient(AnthropicModelClient anthropic, OpenAiCompatibleClient openAiCompatible, BedrockClient bedrock, ProviderLimits limits) : IModelProviderClient
 {
     public async Task<ProviderReply<IReadOnlyList<ProviderModel>>> ListModelsAsync(ModelEndpoint endpoint, CancellationToken cancellationToken)
     {
@@ -54,6 +55,7 @@ public sealed class ModelProviderClient(AnthropicModelClient anthropic, OpenAiCo
         {
             ModelProviderKind.Anthropic => anthropic.ListModelsAsync(endpoint, cancellationToken),
             ModelProviderKind.OpenAiCompatible => openAiCompatible.ListModelsAsync(endpoint, cancellationToken),
+            ModelProviderKind.Bedrock => bedrock.ListModelsAsync(endpoint, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         });
 
@@ -78,6 +80,7 @@ public sealed class ModelProviderClient(AnthropicModelClient anthropic, OpenAiCo
         {
             ModelProviderKind.Anthropic => anthropic.CompleteAsync(endpoint, model, instructions, text, cancellationToken),
             ModelProviderKind.OpenAiCompatible => openAiCompatible.CompleteAsync(endpoint, model, instructions, text, cancellationToken),
+            ModelProviderKind.Bedrock => bedrock.CompleteAsync(endpoint, model, instructions, text, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };
 }

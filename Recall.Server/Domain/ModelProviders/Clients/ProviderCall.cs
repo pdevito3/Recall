@@ -175,7 +175,7 @@ public static class ProviderCall
             return (ProviderFailureText.AddressRefused(), true);
         if (chain.Any(link => link is ProviderNoWordsException))
             return (ProviderFailureText.NoWords(), true);
-        if (chain.Any(link => link is ProviderAnswerTooLargeException or JsonException or AnthropicInvalidDataException or DecoderFallbackException))
+        if (chain.Any(link => link is ProviderAnswerTooLargeException or JsonException or AnthropicInvalidDataException or DecoderFallbackException or InvalidDataException))
             return (ProviderFailureText.Unusable(), true);
         if (chain.Any(link => link is HttpRequestException { HttpRequestError: HttpRequestError.InvalidResponse }))
             return (ProviderFailureText.Unusable(), true);

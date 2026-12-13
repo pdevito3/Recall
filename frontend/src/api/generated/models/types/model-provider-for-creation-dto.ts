@@ -5,7 +5,8 @@
 
 export const modelProviderForCreationDtoKindEnum = {
     Anthropic: "Anthropic",
-    OpenAiCompatible: "OpenAiCompatible"
+    OpenAiCompatible: "OpenAiCompatible",
+    Bedrock: "Bedrock"
 } as const;
 
 export type ModelProviderForCreationDtoKindEnumKey = (typeof modelProviderForCreationDtoKindEnum)[keyof typeof modelProviderForCreationDtoKindEnum];

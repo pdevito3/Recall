@@ -58,7 +58,7 @@ public enum FakeMode
     /// <summary>A stream of one word each <see cref="FakeBehavior.DelayMs"/>, and then the whole answer. A model that works looks so.</summary>
     SlowWords,
 
-    /// <summary>The Anthropic list of models says <c>has_more</c> on each page.</summary>
+    /// <summary>The Anthropic list of models says <c>has_more</c> on each page, and the Bedrock list of profiles gives a <c>nextToken</c>.</summary>
     ModelsWithNoEnd,
 
     /// <summary>A stream that ends with no stop reason, as a connection that closes on the way does.</summary>
@@ -123,8 +123,9 @@ public sealed class FakeBehavior
 }
 
 /// <summary>
-/// A local server that speaks the wire formats of a model provider: the Anthropic API under <c>/v1</c>, and an OpenAI-compatible
-/// API under <c>/compat/v1</c>. It checks what the real services check, so a client that sends the wrong request fails here.
+/// A local server that speaks the wire formats of a model provider: the Anthropic API under <c>/v1</c>, an OpenAI-compatible
+/// API under <c>/compat/v1</c>, and Amazon Bedrock under <c>/bedrock</c>, which serves both its control plane and its runtime.
+/// It checks what the real services check, so a client that sends the wrong request fails here.
 /// </summary>
 public sealed partial class FakeModelProvider : IAsyncDisposable
 {
@@ -187,6 +188,8 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
 
     public string CompatibleBaseUrl => $"{Address}/compat/v1";
 
+    public string BedrockBaseUrl => $"{Address}/bedrock";
+
     public static async Task<FakeModelProvider> StartAsync(string apiKey, string url = "http://127.0.0.1:0")
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -225,6 +228,9 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
         _app.MapGet("/compat/v1/models", CompatibleModels);
         _app.MapPost("/compat/v1/chat/completions", CompatibleCompletion);
         _app.MapPost("/compat/v1/audio/transcriptions", CompatibleTranscription);
+        _app.MapGet("/bedrock/foundation-models", BedrockFoundationModels);
+        _app.MapGet("/bedrock/inference-profiles", BedrockInferenceProfiles);
+        _app.MapPost("/bedrock/model/{modelId}/converse-stream", BedrockConverseStream);
         _app.MapGet("/stolen", _ =>
         {
             Interlocked.Increment(ref _stolenCalls);
@@ -250,10 +256,11 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
         if (Behavior.Mode is not (FakeMode.RawBody or FakeMode.EndlessBody) || context.Request.Path.StartsWithSegments("/control"))
             return false;
 
-        if (Behavior.RawBodyOnWordsOnly && context.Request.Path.Value!.Contains("/models", StringComparison.Ordinal))
+        var path = context.Request.Path.Value!;
+        if (Behavior.RawBodyOnWordsOnly && (path.Contains("/models", StringComparison.Ordinal) || IsBedrockModelList(path)))
             return false;
 
-        if (context.Request.Path.Value!.EndsWith("/models", StringComparison.Ordinal))
+        if (path.EndsWith("/models", StringComparison.Ordinal) || IsBedrockModelList(path))
             Interlocked.Increment(ref _modelListCalls);
         else
             Interlocked.Increment(ref _completionCalls);
@@ -283,6 +290,9 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
             await context.Response.Body.WriteAsync(block, context.RequestAborted);
         return true;
     }
+
+    private static bool IsBedrockModelList(string path)
+        => path.EndsWith("/foundation-models", StringComparison.Ordinal) || path.EndsWith("/inference-profiles", StringComparison.Ordinal);
 
     private async Task AnthropicModels(HttpContext context)
     {

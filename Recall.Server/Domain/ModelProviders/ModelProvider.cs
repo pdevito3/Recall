@@ -111,7 +111,7 @@ public class ModelProvider : BaseEntity, ITenantable
     private void SetBaseUrl(string? baseUrl)
     {
         var address = ModelProviderAddress.Normalized(baseUrl);
-        ValidationException.Must(Kind != ModelProviderKind.OpenAiCompatible || address is not null, BaseUrlField, "Please provide the base URL of the model provider.");
+        ValidationException.Must(!Kind.NeedsBaseUrl() || address is not null, BaseUrlField, "Please provide the base URL of the model provider.");
         BaseUrl = address;
     }
 
@@ -130,7 +130,7 @@ public class ModelProvider : BaseEntity, ITenantable
     }
 
     private void RequireKey()
-        => ValidationException.Must(Kind != ModelProviderKind.Anthropic || ProtectedApiKey is not null, ApiKeyField, "Please provide the API key of the model provider.");
+        => ValidationException.Must(!Kind.NeedsKey() || ProtectedApiKey is not null, ApiKeyField, "Please provide the API key of the model provider.");
 
     /// <summary>The checks of a key that a person sends, before it goes under the key ring.</summary>
     public static string? ApiKeyOf(string? apiKey)

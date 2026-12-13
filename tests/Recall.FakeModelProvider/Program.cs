@@ -13,7 +13,7 @@ internal static class FakeModelProviderHost
             ?? throw new InvalidOperationException("Set FAKE_PROVIDER_KEY.");
 
         await using var fake = await FakeModelProvider.StartAsync(key, url);
-        await Console.Out.WriteLineAsync($"Fake model provider at {url}. Anthropic base: /, compatible base: /compat/v1. Control: /control");
+        await Console.Out.WriteLineAsync($"Fake model provider at {url}. Anthropic base: /, compatible base: /compat/v1, Bedrock base: /bedrock. Control: /control");
         await fake.WaitForStopAsync();
     }
 }

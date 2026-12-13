@@ -7,7 +7,7 @@ import * as z from 'zod'
 
 export const modelProviderDtoSchema = z.object({
   id: z.string(),
-  kind: z.enum(['Anthropic', 'OpenAiCompatible']),
+  kind: z.enum(['Anthropic', 'OpenAiCompatible', 'Bedrock']),
   name: z.string(),
   baseUrl: z.string().nullish(),
   model: z.string().nullish(),

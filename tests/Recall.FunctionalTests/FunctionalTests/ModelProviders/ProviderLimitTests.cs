@@ -42,7 +42,7 @@ public class ProviderLimitTests
     private static ModelProviderClient ClientWith(ProviderLimits limits)
     {
         var clients = new GuardedClients(limits);
-        return new ModelProviderClient(new AnthropicModelClient(clients, limits), new OpenAiCompatibleClient(clients, limits), limits);
+        return new ModelProviderClient(new AnthropicModelClient(clients, limits), new OpenAiCompatibleClient(clients, limits), new BedrockClient(clients, limits), limits);
     }
 
     private static async Task<(FakeModelProvider Fake, ModelEndpoint Endpoint)> StartAsync(ModelProviderKind kind, FakeMode mode, int delayMs = 0, string? reply = null, string contentType = "application/json")
@@ -64,6 +64,7 @@ public class ProviderLimitTests
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_stream_with_no_progress_ends_at_the_idle_limit_and_a_later_try_can_work(ModelProviderKind kind)
     {
         // Arrange
@@ -83,6 +84,7 @@ public class ProviderLimitTests
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_call_with_no_headers_ends_at_the_idle_limit(ModelProviderKind kind)
     {
         // Arrange
@@ -102,6 +104,7 @@ public class ProviderLimitTests
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_long_stream_that_makes_progress_finishes_past_the_idle_limit(ModelProviderKind kind)
     {
         // Arrange
@@ -121,6 +124,7 @@ public class ProviderLimitTests
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_stream_of_keep_alives_with_no_words_ends_at_the_call_limit(ModelProviderKind kind)
     {
         // Arrange
@@ -138,6 +142,7 @@ public class ProviderLimitTests
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_stream_of_pings_ends_at_the_no_words_limit_in_one_call_and_no_later_try(ModelProviderKind kind)
     {
         // Arrange
@@ -160,6 +165,8 @@ public class ProviderLimitTests
     [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.SlowWords, 1000)]
     [Arguments(ModelProviderKind.Anthropic, FakeMode.Thinking, 500)]
     [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.Thinking, 500)]
+    [Arguments(ModelProviderKind.Bedrock, FakeMode.SlowWords, 1000)]
+    [Arguments(ModelProviderKind.Bedrock, FakeMode.Thinking, 500)]
     public async Task a_stream_of_words_or_thoughts_finishes_past_the_no_words_limit(ModelProviderKind kind, FakeMode mode, int delayMs)
     {
         // Arrange
@@ -254,6 +261,7 @@ public class ProviderLimitTests
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_byte_that_is_not_utf8_in_a_list_of_models_gives_no_empty_list(ModelProviderKind kind)
     {
         // Arrange
@@ -287,12 +295,13 @@ public class ProviderLimitTests
     }
 
     [Test]
-    [Arguments(ModelProviderKind.Anthropic)]
-    [Arguments(ModelProviderKind.OpenAiCompatible)]
-    public async Task a_200_stream_with_no_event_and_a_clean_close_ends_as_bad_output_in_one_call(ModelProviderKind kind)
+    [Arguments(ModelProviderKind.Anthropic, ": just a comment\n\n", "text/event-stream")]
+    [Arguments(ModelProviderKind.OpenAiCompatible, ": just a comment\n\n", "text/event-stream")]
+    [Arguments(ModelProviderKind.Bedrock, "", FakeModelProvider.EventStreamMediaType)]
+    public async Task a_200_stream_with_no_event_and_a_clean_close_ends_as_bad_output_in_one_call(ModelProviderKind kind, string body, string contentType)
     {
         // Arrange
-        var (fake, endpoint) = await StartAsync(kind, FakeMode.RawBody, reply: ": just a comment\n\n", contentType: "text/event-stream");
+        var (fake, endpoint) = await StartAsync(kind, FakeMode.RawBody, reply: body, contentType: contentType);
         await using var _ = fake;
         fake.Behavior.RawBodyOnWordsOnly = true;
 
@@ -359,6 +368,7 @@ public class ProviderLimitTests
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_stream_that_is_cut_on_the_way_can_work_on_a_later_try(ModelProviderKind kind)
     {
         // Arrange
@@ -377,6 +387,8 @@ public class ProviderLimitTests
     [Arguments(ModelProviderKind.OpenAiCompatible, "application/json")]
     [Arguments(ModelProviderKind.Anthropic, "text/event-stream")]
     [Arguments(ModelProviderKind.OpenAiCompatible, "text/event-stream")]
+    [Arguments(ModelProviderKind.Bedrock, "application/json")]
+    [Arguments(ModelProviderKind.Bedrock, FakeModelProvider.EventStreamMediaType)]
     public async Task a_body_with_no_end_ends_at_its_byte_limit_and_will_not_change_on_a_retry(ModelProviderKind kind, string contentType)
     {
         // Arrange
@@ -396,6 +408,7 @@ public class ProviderLimitTests
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_long_answer_of_valid_events_ends_at_the_limit_of_its_words(ModelProviderKind kind)
     {
         // Arrange
@@ -419,6 +432,10 @@ public class ProviderLimitTests
     [Arguments(ModelProviderKind.Anthropic, "data: { this is no json\n\n", "text/event-stream")]
     [Arguments(ModelProviderKind.OpenAiCompatible, "data: { this is no json\n\n", "text/event-stream")]
     [Arguments(ModelProviderKind.Anthropic, "<html>a page in the type of a stream</html>", "text/event-stream")]
+    [Arguments(ModelProviderKind.Bedrock, "{ this is no json", "application/json")]
+    [Arguments(ModelProviderKind.Bedrock, "<html><body>a page of another service</body></html>", "text/html")]
+    [Arguments(ModelProviderKind.Bedrock, "<html>a page in the type of a stream</html>", FakeModelProvider.EventStreamMediaType)]
+    [Arguments(ModelProviderKind.Bedrock, "data: { this is no json\n\n", "text/event-stream")]
     public async Task an_answer_that_will_not_change_on_a_retry_is_bad_output(ModelProviderKind kind, string body, string contentType)
     {
         // Arrange
@@ -439,6 +456,9 @@ public class ProviderLimitTests
     [Arguments(ModelProviderKind.OpenAiCompatible, "<html>a page of another service</html>", "text/html")]
     [Arguments(ModelProviderKind.Anthropic, "{}", "application/json; charset=no-such-charset")]
     [Arguments(ModelProviderKind.OpenAiCompatible, "{}", "application/json; charset=no-such-charset")]
+    [Arguments(ModelProviderKind.Bedrock, "{ this is no json", "application/json")]
+    [Arguments(ModelProviderKind.Bedrock, "<html>a page of another service</html>", "text/html")]
+    [Arguments(ModelProviderKind.Bedrock, "{}", "application/json; charset=no-such-charset")]
     public async Task a_list_of_models_that_does_not_read_is_a_failure_and_no_exception(ModelProviderKind kind, string body, string contentType)
     {
         // Arrange
@@ -487,10 +507,11 @@ public class ProviderLimitTests
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_refused_address_is_refused_and_the_failure_is_a_fixed_text(ModelProviderKind kind)
     {
         // Arrange
-        var endpoint = new ModelEndpoint(kind, kind == ModelProviderKind.Anthropic ? "http://169.254.169.254" : "http://169.254.169.254/v1", "key");
+        var endpoint = new ModelEndpoint(kind, kind == ModelProviderKind.OpenAiCompatible ? "http://169.254.169.254/v1" : "http://169.254.169.254", "key");
 
         // Act
         var reply = await ClientWith(Short).ListModelsAsync(endpoint, CancellationToken.None).WaitAsync(TestLimit);
@@ -499,5 +520,130 @@ public class ProviderLimitTests
         var failure = FailureOf(reply);
         failure.Kind.ShouldBe(ProviderFailureKind.Refused);
         failure.DisplayMessage.ShouldBe(ProviderFailureText.AddressRefused().DisplayMessage);
+    }
+
+    private static byte[] BedrockStreamOf(byte[] words, string stopReason = "end_turn")
+    {
+        var delta = Encoding.UTF8.GetBytes("""{"contentBlockIndex":0,"delta":{"text":"WORDS"}}""").AsSpan();
+        var at = delta.IndexOf("WORDS"u8);
+        byte[] payload = [.. delta[..at], .. words, .. delta[(at + 5)..]];
+        return
+        [
+            .. FakeModelProvider.EventFrame("messageStart", new { role = "assistant" }),
+            .. FakeModelProvider.Frame([(":event-type", "contentBlockDelta"), (":content-type", "application/json"), (":message-type", "event")], payload),
+            .. FakeModelProvider.EventFrame("messageStop", new { stopReason }),
+        ];
+    }
+
+    [Test]
+    public async Task a_bedrock_frame_with_a_byte_that_is_not_utf8_ends_as_bad_output_in_one_call()
+    {
+        // Arrange: the frame is binary, so only its text can hold the bad byte, and its lengths still fit.
+        var (fake, endpoint) = await StartAsync(ModelProviderKind.Bedrock, FakeMode.RawBody, contentType: FakeModelProvider.EventStreamMediaType);
+        await using var _ = fake;
+        fake.Behavior.ReplyBytes = BedrockStreamOf([.. "caf"u8, 0xE9, .. "bon"u8]);
+
+        // Act
+        var reply = await CompleteAsync(ClientWith(Short), endpoint);
+
+        // Assert
+        FailureOf(reply).Kind.ShouldBe(ProviderFailureKind.BadOutput);
+        fake.CompletionCalls.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task a_character_that_crosses_each_read_of_a_bedrock_stream_stays_whole()
+    {
+        // Arrange: the fake writes one byte at a time, so each frame and each character crosses a read.
+        const string words = "caf\u00E9 \u20AC \U0001F600 \uFFFD";
+        var (fake, endpoint) = await StartAsync(ModelProviderKind.Bedrock, FakeMode.RawBody, contentType: FakeModelProvider.EventStreamMediaType);
+        await using var _ = fake;
+        fake.Behavior.ReplyBytes = BedrockStreamOf(Encoding.UTF8.GetBytes(words));
+
+        // Act
+        var reply = await CompleteAsync(ClientWith(Short), endpoint);
+
+        // Assert
+        reply.ShouldBeOfType<ProviderReply<string>.Answered>().Value.ShouldBe(words);
+    }
+
+    [Test]
+    public async Task a_bedrock_frame_over_the_limit_of_one_event_ends_as_bad_output()
+    {
+        // Arrange: the words fit the limit of an answer, and their one frame does not fit the limit of an event.
+        var (fake, endpoint) = await StartAsync(ModelProviderKind.Bedrock, FakeMode.RawBody, contentType: FakeModelProvider.EventStreamMediaType);
+        await using var _ = fake;
+        fake.Behavior.ReplyBytes = BedrockStreamOf(Encoding.UTF8.GetBytes(new string('w', (int)Short.StreamLineBytes + 1)));
+        var limits = Short with { AnswerCharacters = 10 * (int)Short.StreamLineBytes };
+
+        // Act
+        var reply = await CompleteAsync(ClientWith(limits), endpoint);
+
+        // Assert
+        FailureOf(reply).Kind.ShouldBe(ProviderFailureKind.BadOutput);
+    }
+
+    [Test]
+    public async Task a_bedrock_stream_cut_inside_a_frame_can_work_on_a_later_try()
+    {
+        // Arrange
+        var (fake, endpoint) = await StartAsync(ModelProviderKind.Bedrock, FakeMode.RawBody, contentType: FakeModelProvider.EventStreamMediaType);
+        await using var _ = fake;
+        var whole = BedrockStreamOf("WORDS"u8.ToArray());
+        fake.Behavior.ReplyBytes = whole[..^10];
+
+        // Act
+        var reply = await CompleteAsync(ClientWith(Short), endpoint);
+
+        // Assert
+        FailureOf(reply).Kind.ShouldBe(ProviderFailureKind.Unavailable);
+    }
+
+    [Test]
+    public async Task a_bedrock_frame_whose_lengths_do_not_fit_is_bad_output()
+    {
+        // Arrange: a total of 20 bytes with 100 bytes of headers.
+        var (fake, endpoint) = await StartAsync(ModelProviderKind.Bedrock, FakeMode.RawBody, contentType: FakeModelProvider.EventStreamMediaType);
+        await using var _ = fake;
+        fake.Behavior.ReplyBytes = [0, 0, 0, 20, 0, 0, 0, 100, 0, 0, 0, 0, 1, 2, 3, 4, 0, 0, 0, 0];
+
+        // Act
+        var reply = await CompleteAsync(ClientWith(Short), endpoint);
+
+        // Assert
+        FailureOf(reply).Kind.ShouldBe(ProviderFailureKind.BadOutput);
+    }
+
+    [Test]
+    public async Task a_bedrock_error_without_the_aws_error_header_shows_no_words_of_its_body()
+    {
+        // Arrange: the shape of an AWS error is common, so only the header of AWS shows that Bedrock wrote it.
+        var (fake, endpoint) = await StartAsync(ModelProviderKind.Bedrock, FakeMode.RawBody, reply: """{"message":"a page of another service"}""");
+        await using var _ = fake;
+        fake.Behavior.RawStatus = 400;
+
+        // Act
+        var reply = await CompleteAsync(ClientWith(Short), endpoint);
+
+        // Assert
+        var failure = FailureOf(reply);
+        failure.Kind.ShouldBe(ProviderFailureKind.Refused);
+        failure.StatusCode.ShouldBe(400);
+        failure.DisplayMessage.ShouldNotContain("another service");
+    }
+
+    [Test]
+    public async Task a_bedrock_list_that_never_ends_stops_at_the_page_limit()
+    {
+        // Arrange
+        var (fake, endpoint) = await StartAsync(ModelProviderKind.Bedrock, FakeMode.ModelsWithNoEnd);
+        await using var _ = fake;
+
+        // Act
+        var reply = await ClientWith(Short).ListModelsAsync(endpoint, CancellationToken.None).WaitAsync(TestLimit);
+
+        // Assert: one call for the foundation models, and one for each page of profiles.
+        reply.ShouldBeOfType<ProviderReply<IReadOnlyList<ProviderModel>>.Answered>().Value.Count.ShouldBe(1 + Short.ModelPages);
+        fake.ModelListCalls.ShouldBe(1 + Short.ModelPages);
     }
 }

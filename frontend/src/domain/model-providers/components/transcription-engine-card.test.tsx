@@ -13,7 +13,7 @@ import { TranscriptionEngineCard } from './transcription-engine-card'
 const noProviderTakesAudio: TranscriptionEngineDto = {
   engine: 'Local',
   reason: 'NoProviderTakesAudio',
-  text: 'The server makes the text, and the audio stays on the server, because no connected model provider takes audio. Anthropic takes no audio. To send audio out, an Admin connects an OpenAI-compatible provider.',
+  text: 'The server makes the text, and the audio stays on the server, because no connected model provider takes audio. Anthropic and Bedrock take no audio. To send audio out, an Admin connects an OpenAI-compatible provider.',
 }
 
 const noProviderChosen: TranscriptionEngineDto = {

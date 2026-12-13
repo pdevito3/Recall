@@ -55,6 +55,7 @@ public class CleanupJobTests : TestBase
     [Test]
     [Arguments(ModelProviderKind.Anthropic)]
     [Arguments(ModelProviderKind.OpenAiCompatible)]
+    [Arguments(ModelProviderKind.Bedrock)]
     public async Task a_job_stores_the_cleaned_words_as_a_revision_and_raw_stays(ModelProviderKind kind)
     {
         // Arrange

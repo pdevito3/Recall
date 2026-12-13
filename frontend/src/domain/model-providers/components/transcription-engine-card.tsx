@@ -21,6 +21,7 @@ import { useChooseTranscriptionEngine, useTranscriptionEngine } from '../apis/tr
 const TAKES_AUDIO: Record<ModelProviderDtoKindEnumKey, boolean> = {
   Anthropic: false,
   OpenAiCompatible: true,
+  Bedrock: false,
 }
 
 const schema = z.object({
