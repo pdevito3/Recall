@@ -55,7 +55,7 @@ export default async ({ page, context, expect, step, capture, login, speech }) =
     await capture('mic-after-reload')
   })
 
-  // The first transcription on a new stack can wait for the speech model to download, so the wait is long.
+  // The first transcription on a machine can wait for the speech model to download, so the wait is long.
   await step(speech ? 'text: the words of the recording come to a new entry' : 'text: the beep has no words, and the card keeps the audio for Try again', async () => {
     await expect(status).toContainText(/Your words are in|No words came from this audio/, { timeout: 900_000 })
     await capture('mic-result')

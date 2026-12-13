@@ -18,7 +18,7 @@ An isolated run (`--isolated`) gives the stack its own copy of everything that c
 | Data files (`recall.db`, `files/`) | `.data` of the checkout, or `RECALL_DATA_DIR` | A new temp directory, or `RECALL_DATA_DIR`. The data is empty at each start. |
 | Postgres data of an auth provider with its own Postgres | A volume for each checkout path | No volume. The data is empty at each start. |
 
-Thus a worktree run never shares a port or a database with another run. The Docker images, the NuGet and pnpm caches, and the Duende demo identity server stay shared.
+Thus a worktree run never shares a port or a database with another run. The Docker images, the NuGet and pnpm caches, the speech model in `Recall/models` of the local app data folder of the user, and the Duende demo identity server stay shared.
 
 An isolated run starts with an empty database. The server applies the migrations at startup. Make sure that the test data that you need is created by your steps, not by an earlier run. Aspire deletes the database volume when the stack stops.
 
