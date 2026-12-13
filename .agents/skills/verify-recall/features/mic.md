@@ -25,7 +25,7 @@ Preconditions:
 
 - `doctor.sh` exits with 0.
 - To prove the words, add `--fake-mic <speech.wav>`. The file is a WAV of speech, for example from `say -o speech.wav --data-format=LEI16@16000 "<words>"` on macOS.
-- The engine of the stack can make words. A Server engine downloads its speech model at the first transcription, so the first run waits up to 15 minutes. A Cloud engine needs a connected model provider (see [Model providers](./model-providers.md)).
+- The engine of the stack can make words. A Server engine needs `ffmpeg` on the PATH of the AppHost. It downloads its speech model at the first transcription, so the first run waits up to 15 minutes. A Cloud engine needs a connected model provider (see [Model providers](./model-providers.md)).
 
 ## Gotchas
 
