@@ -143,7 +143,7 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
         var row = await dbContext.Set<AuthSession>()
             .AsNoTracking()
             .TagWithOperationCallSite("auth.sessions.find_personal_access_token")
-            .Where(s => s.AccessHash == hash.Hex && s.ClientKind == SessionKind.Pat && s.RevokedAt == null && s.AccessExpiresAt > now)
+            .Where(s => s.AccessHash == hash.Hex && (s.ClientKind == SessionKind.Pat || s.ClientKind == SessionKind.OAuth) && s.RevokedAt == null && s.AccessExpiresAt > now)
             .Select(s => new { s.Id, s.UserId, s.Grant, s.AccessExpiresAt, s.LastUsedAt })
             .FirstOrDefaultAsync(cancellationToken);
         return row is null
@@ -183,12 +183,55 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
         return new NewPersonalAccessToken(RowOf(session), value);
     }
 
+    /// <summary>
+    /// Starts the PAT of an OAuth client (ADR 0030): an access token with the prefix of a PAT and the bearer lifetime, and a refresh
+    /// token of a native session. It records <c>access_token_created</c> in the same save (OA-9). Null when the user is gone.
+    /// </summary>
+    public async Task<TokenPair?> StartConnectedAppAsync(string userId, string clientName, TokenGrant grant, CancellationToken cancellationToken)
+    {
+        // A token request has no caller, so the tenant filter would hide the user.
+        var user = await dbContext.Users
+            .TagWithOperationCallSite("auth.sessions.connected_app_user")
+            .IgnoreQueryFilters([QueryFilterNames.Tenant])
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null)
+            return null;
+
+        var now = timeProvider.GetUtcNow();
+        var refresh = RefreshToken.New();
+        var pair = TokenDerivation.Random(refresh.Family, now + SessionPolicy.BearerLifetime, NewPersonalAccessToken.Prefix);
+        var session = new AuthSession
+        {
+            Id = EntityId.New(PatClaims.IdPrefix),
+            UserId = user.Id,
+            ClientKind = SessionKind.OAuth,
+            LoginMode = SessionKindText.OAuth,
+            AccessHash = TokenHash.Of(pair.AccessToken).Hex,
+            AccessExpiresAt = pair.AccessExpiresAt,
+            RefreshFamilyHash = TokenHash.Of(refresh.Family).Hex,
+            RefreshHash = TokenHash.Of(pair.RefreshToken).Hex,
+            ExpiresAt = now + SessionPolicy.RefreshIdle,
+            CreatedAt = now,
+            Name = clientName,
+            Grant = grant.Encode(),
+        };
+        dbContext.Set<AuthSession>().Add(session);
+        dbContext.RecordAction(new AccessTokenCreated(AuditSubject.Of(user), session.Id, clientName, session.Grant, session.ExpiresAt));
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        _logger.Here().Information("Started connected app {TokenId} for user {UserId}", session.Id, user.Id);
+        return pair;
+    }
+
+    private static string AccessPrefixOf(SessionKind kind) => kind == SessionKind.OAuth ? NewPersonalAccessToken.Prefix : TokenPair.AccessPrefix;
+
     public async Task<IReadOnlyList<PersonalAccessTokenRow>> ListPersonalAccessTokensAsync(User user, CancellationToken cancellationToken)
     {
         var rows = await dbContext.Set<AuthSession>()
             .AsNoTracking()
             .TagWithOperationCallSite("auth.sessions.list_personal_access_tokens")
-            .Where(s => s.UserId == user.Id && s.ClientKind == SessionKind.Pat)
+            .Where(s => s.UserId == user.Id && (s.ClientKind == SessionKind.Pat || s.ClientKind == SessionKind.OAuth))
             .OrderByDescending(s => s.CreatedAt)
             .ThenBy(s => s.Id)
             .ToListAsync(cancellationToken);
@@ -200,7 +243,7 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
         => dbContext.Set<AuthSession>()
             .AsNoTracking()
             .TagWithOperationCallSite("auth.sessions.owner_of_personal_access_token")
-            .Where(s => s.Id == tokenId && s.ClientKind == SessionKind.Pat)
+            .Where(s => s.Id == tokenId && (s.ClientKind == SessionKind.Pat || s.ClientKind == SessionKind.OAuth))
             .Select(s => s.UserId)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -214,12 +257,12 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
     {
         var session = await dbContext.Set<AuthSession>()
             .TagWithOperationCallSite("auth.sessions.revoke_personal_access_token_read")
-            .FirstOrDefaultAsync(s => s.Id == tokenId && s.UserId == user.Id && s.ClientKind == SessionKind.Pat, CancellationToken.None);
+            .FirstOrDefaultAsync(s => s.Id == tokenId && s.UserId == user.Id && (s.ClientKind == SessionKind.Pat || s.ClientKind == SessionKind.OAuth), CancellationToken.None);
         if (session is null)
             return false;
 
         var now = timeProvider.GetUtcNow();
-        if (session.RevokedAt is not null || session.AccessExpiresAt <= now)
+        if (session.RevokedAt is not null || session.ExpiresAt <= now)
             return true;
 
         var entry = dbContext.Entry(session);
@@ -243,7 +286,7 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
         var dueBefore = now - SessionPolicy.PersonalAccessTokenUseMarkEvery;
         var updated = await dbContext.Set<AuthSession>()
             .TagWithOperationCallSite("auth.sessions.note_personal_access_token_use")
-            .Where(s => s.Id == tokenId && s.ClientKind == SessionKind.Pat && (s.LastUsedAt == null || s.LastUsedAt < dueBefore))
+            .Where(s => s.Id == tokenId && (s.ClientKind == SessionKind.Pat || s.ClientKind == SessionKind.OAuth) && (s.LastUsedAt == null || s.LastUsedAt < dueBefore))
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.LastUsedAt, now), cancellationToken);
         return updated == 1;
     }
@@ -259,15 +302,17 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
             session.LastUsedAt,
             session.RevokedAt);
 
-    public async Task<RefreshResult> RefreshAsync(RefreshToken token, RetryKey? retryKey, CancellationToken cancellationToken)
+    /// <summary>Rotates a refresh token of <paramref name="kind"/>: a native session at <c>/auth/token</c>, a connected app at <c>/oauth/token</c> (OA-7).</summary>
+    public async Task<RefreshResult> RefreshAsync(RefreshToken token, RetryKey? retryKey, SessionKind kind, CancellationToken cancellationToken)
     {
         var familyHash = TokenHash.Of(token.Family).Hex;
+        var accessPrefix = AccessPrefixOf(kind);
         for (var run = 0; run < 2; run++)
         {
             var row = await dbContext.Set<AuthSession>()
                 .AsNoTracking()
                 .TagWithOperationCallSite("auth.sessions.refresh_read")
-                .Where(s => s.RefreshFamilyHash == familyHash)
+                .Where(s => s.RefreshFamilyHash == familyHash && s.ClientKind == kind)
                 .Select(s => new { s.Id, s.RefreshHash, s.ExpiresAt, s.RevokedAt, s.AccessExpiresAt })
                 .FirstOrDefaultAsync(cancellationToken);
             if (row is null)
@@ -287,13 +332,13 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
                     return new RefreshResult(null, decision);
 
                 case RefreshDecision.RotateRetry:
-                    return new RefreshResult(TokenDerivation.Derive(token, retryKey!.Value, row.AccessExpiresAt), decision);
+                    return new RefreshResult(TokenDerivation.Derive(token, retryKey!.Value, row.AccessExpiresAt, accessPrefix), decision);
 
                 case RefreshDecision.Rotate:
                     var accessExpiresAt = now + SessionPolicy.BearerLifetime;
                     var pair = retryKey is { } key
-                        ? TokenDerivation.Derive(token, key, accessExpiresAt)
-                        : TokenDerivation.Random(token.Family, accessExpiresAt);
+                        ? TokenDerivation.Derive(token, key, accessExpiresAt, accessPrefix)
+                        : TokenDerivation.Random(token.Family, accessExpiresAt, accessPrefix);
                     var accessHash = TokenHash.Of(pair.AccessToken).Hex;
                     var refreshHash = TokenHash.Of(pair.RefreshToken).Hex;
                     var expiresAt = now + SessionPolicy.RefreshIdle;
@@ -460,7 +505,7 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
     /// <summary>With a guard of a password sign-in, the save throws a <see cref="Exceptions.StaleVersionException"/> when the credential changed after the sign-in.</summary>
     public async Task<string> AddAppCodeAsync(
         string userId, string loginMode, string redirectUri, string challenge, string? clientState, CancellationToken cancellationToken,
-        CredentialGuard? guard = null)
+        CredentialGuard? guard = null, string? clientId = null, TokenGrant? grant = null)
     {
         await TouchCredentialAsync(guard, cancellationToken);
         var code = Secrets.New();
@@ -472,6 +517,8 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
             RedirectUri = redirectUri,
             Challenge = challenge,
             ClientState = clientState,
+            ClientId = clientId,
+            Grant = grant?.Encode(),
             ExpiresAt = timeProvider.GetUtcNow() + SessionPolicy.AppCodeLifetime,
         });
         await dbContext.SaveChangesAsync(cancellationToken);

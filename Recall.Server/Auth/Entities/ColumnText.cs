@@ -7,18 +7,20 @@ public static class SessionKindText
     public const string Web = "web";
     public const string Native = "native";
     public const string Pat = "pat";
+    public const string OAuth = "oauth";
     public const int MaxLength = 10;
 
-    public static IReadOnlyList<string> All { get; } = [Web, Native, Pat];
+    public static IReadOnlyList<string> All { get; } = [Web, Native, Pat, OAuth];
 
     public static ValueConverter<SessionKind, string> Converter { get; } = new(
-        kind => kind == SessionKind.Web ? Web : kind == SessionKind.Pat ? Pat : Native,
-        text => text == Web ? SessionKind.Web : text == Pat ? SessionKind.Pat : SessionKind.Native);
+        kind => kind == SessionKind.Web ? Web : kind == SessionKind.Pat ? Pat : kind == SessionKind.OAuth ? OAuth : Native,
+        text => text == Web ? SessionKind.Web : text == Pat ? SessionKind.Pat : text == OAuth ? SessionKind.OAuth : SessionKind.Native);
 
     public static string Of(SessionKind kind) => kind switch
     {
         SessionKind.Web => Web,
         SessionKind.Pat => Pat,
+        SessionKind.OAuth => OAuth,
         _ => Native,
     };
 }

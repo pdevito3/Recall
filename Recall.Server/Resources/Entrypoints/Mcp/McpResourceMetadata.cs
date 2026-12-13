@@ -1,45 +1,85 @@
 namespace Recall.Server.Resources.Entrypoints.Mcp;
 
 using System.Text.Json;
+using Auth;
+using Jobs;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Net.Http.Headers;
 using ModelContextProtocol;
 using ModelContextProtocol.Authentication;
 
+/// <summary>The origin of the MCP resources and of the authorization server of Recall: <c>Mcp:PublicOrigin</c>, else the origin of the request.</summary>
+public sealed record McpPublicOrigin(string? Configured)
+{
+    public string Of(HttpRequest request) => Configured ?? AuthRoutes.OriginOf(request);
+}
+
 /// <summary>
-/// OAuth 2.0 Protected Resource Metadata (RFC 9728) for the MCP endpoint.
+/// OAuth 2.0 Protected Resource Metadata (RFC 9728) for <c>/mcp</c> and <c>/backwave-mcp</c> (OA-1). Recall is the first authorization
+/// server, and <c>Auth:Authority</c> the second when it is set.
 /// </summary>
 /// <remarks>
 /// The MCP SDK has an authentication scheme that does this, but it writes its own Bearer challenge with no error, and
-/// its document endpoint takes the resource from the request. Thus the JWT bearer handler keeps the challenge, and
-/// this code adds the parameter to it.
+/// its document endpoint takes the resource from the request. Thus each handler keeps its challenge, and this code adds
+/// the parameter to it.
 /// </remarks>
 public static class McpResourceMetadata
 {
     public const string PublicOriginKey = "Mcp:PublicOrigin";
 
-    /// <summary>The path of the document. RFC 9728 section 3.1 puts the well-known segment before the path of the resource.</summary>
-    public const string Path = "/.well-known/oauth-protected-resource" + EntrypointRegistration.McpPath;
+    private const string WellKnown = "/.well-known/oauth-protected-resource";
+
+    /// <summary>The path of the document of <c>/mcp</c>. RFC 9728 section 3.1 puts the well-known segment before the path of the resource.</summary>
+    public const string Path = WellKnown + EntrypointRegistration.McpPath;
+
+    public const string JobPath = WellKnown + JobMcp.Path;
 
     public static IServiceCollection AddMcpResourceMetadata(this IServiceCollection services, IConfiguration configuration)
     {
-        var origin = ParsePublicOrigin(configuration[PublicOriginKey]);
-        var authority = configuration["Auth:Authority"]
-            ?? throw new InvalidOperationException("Auth:Authority configuration is required.");
-
-        services.AddSingleton(Document(origin, authority, ApiScopes.FromConfiguration(configuration).Keys));
-        var metadataUrl = origin + Path;
-        services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
-            options => AddResourceMetadataToChallenge(options, metadataUrl));
+        var configured = configuration[PublicOriginKey];
+        services.TryAddSingleton(new McpPublicOrigin(string.IsNullOrWhiteSpace(configured) ? null : ParsePublicOrigin(configured)));
         return services;
     }
 
+    /// <summary>Adds the parameter to the challenge of the JWT bearer handler. <see cref="AppSessionHandler"/> adds it to its own.</summary>
+    public static IServiceCollection AddResourceMetadataToJwtChallenge(this IServiceCollection services)
+        => services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+        {
+            var challenge = options.Events.OnChallenge;
+            options.Events.OnChallenge = async context =>
+            {
+                await challenge(context);
+                if (context.Handled || ChallengeFor(context.Request, context.Error, context.ErrorDescription, context.ErrorUri) is not { } header)
+                    return;
+
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.Headers[HeaderNames.WWWAuthenticate] = header;
+            };
+        });
+
     public static void MapMcpResourceMetadata(this IEndpointRouteBuilder endpoints)
     {
-        var json = JsonSerializer.Serialize(
-            endpoints.ServiceProvider.GetRequiredService<ProtectedResourceMetadata>(),
-            McpJsonUtilities.DefaultOptions.GetTypeInfo<ProtectedResourceMetadata>());
-        endpoints.MapGet(Path, () => Results.Text(json, "application/json")).AllowAnonymous().ExcludeFromDescription();
+        var configuration = endpoints.ServiceProvider.GetRequiredService<IConfiguration>();
+        var authority = AuthRegistration.JwtIsOn(configuration) ? configuration["Auth:Authority"] : null;
+        List<string>? scopes = authority is null ? null : [.. ApiScopes.FromConfiguration(configuration).Keys];
+        endpoints.MapGet(Path, (HttpRequest request, McpPublicOrigin origin) => DocumentOf(origin.Of(request), EntrypointRegistration.McpPath, authority, scopes))
+            .AllowAnonymous().ExcludeFromDescription();
+        endpoints.MapGet(JobPath, (HttpRequest request, McpPublicOrigin origin) => DocumentOf(origin.Of(request), JobMcp.Path, authority, scopes))
+            .AllowAnonymous().ExcludeFromDescription();
+    }
+
+    private static IResult DocumentOf(string origin, string resourcePath, string? authority, List<string>? scopes)
+    {
+        var document = new ProtectedResourceMetadata
+        {
+            Resource = origin + resourcePath,
+            AuthorizationServers = authority is null ? [origin] : [origin, authority],
+            ScopesSupported = scopes ?? [],
+        };
+        var json = JsonSerializer.Serialize(document, McpJsonUtilities.DefaultOptions.GetTypeInfo<ProtectedResourceMetadata>());
+        return Results.Text(json, "application/json");
     }
 
     public static string ParsePublicOrigin(string? value)
@@ -62,12 +102,18 @@ public static class McpResourceMetadata
         return uri.GetLeftPart(UriPartial.Authority);
     }
 
-    private static ProtectedResourceMetadata Document(string origin, string issuer, IEnumerable<string> scopes) => new()
+    /// <summary>The challenge of a 401 from <c>/mcp</c> or <c>/backwave-mcp</c>, with the URL of its metadata, or null for another path.</summary>
+    public static string? ChallengeFor(HttpRequest request, string? error, string? errorDescription, string? errorUri)
     {
-        Resource = origin + EntrypointRegistration.McpPath,
-        AuthorizationServers = [issuer],
-        ScopesSupported = [.. scopes],
-    };
+        var resourcePath = request.Path.StartsWithSegments(EntrypointRegistration.McpPath) ? EntrypointRegistration.McpPath
+            : JobMcp.Serves(request.Path) ? JobMcp.Path
+            : null;
+        if (resourcePath is null)
+            return null;
+
+        var origin = request.HttpContext.RequestServices.GetRequiredService<McpPublicOrigin>().Of(request);
+        return Challenge(origin + WellKnown + resourcePath, error, errorDescription, errorUri);
+    }
 
     public static string Challenge(string metadataUrl, string? error, string? errorDescription, string? errorUri)
     {
@@ -79,21 +125,5 @@ public static class McpResourceMetadata
         if (!string.IsNullOrEmpty(errorUri))
             challenge += $", error_uri=\"{errorUri}\"";
         return challenge;
-    }
-
-    private static void AddResourceMetadataToChallenge(JwtBearerOptions options, string metadataUrl)
-    {
-        var challenge = options.Events.OnChallenge;
-        options.Events.OnChallenge = async context =>
-        {
-            await challenge(context);
-            if (context.Handled || !context.Request.Path.StartsWithSegments(EntrypointRegistration.McpPath))
-                return;
-
-            context.HandleResponse();
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.Headers[HeaderNames.WWWAuthenticate] =
-                Challenge(metadataUrl, context.Error, context.ErrorDescription, context.ErrorUri);
-        };
     }
 }

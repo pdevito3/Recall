@@ -9,6 +9,7 @@ using Recall.Server.Auth.Entities;
 using Recall.Server.Domain.Users;
 using Recall.Server.Exceptions;
 using Recall.Server.Resources.Entrypoints.Jobs;
+using Recall.Server.Resources.Entrypoints.Mcp;
 using Serilog;
 
 /// <summary>
@@ -87,7 +88,8 @@ public sealed class AppSessionHandler(
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
-        Response.Headers.WWWAuthenticate = "Bearer";
+        // A client of /mcp finds Recall as its authorization server through the metadata (OA-1).
+        Response.Headers.WWWAuthenticate = McpResourceMetadata.ChallengeFor(Request, null, null, null) ?? "Bearer";
         return Task.CompletedTask;
     }
 

@@ -23,8 +23,10 @@ public static class AuthPages
         + "main{box-sizing:border-box;width:100%;max-width:28rem;padding:2rem;overflow-wrap:anywhere}@media (max-width:24rem){main{padding:1rem}}h1{font-size:1.5rem;margin:0 0 1rem}p{margin:0 0 1rem}code{font-size:.875rem}"
         + "ul{list-style:none;margin:1rem 0 0;padding:0}li{margin:.5rem 0}li.note{margin:1rem 0}ul+p{margin-top:1rem}form{margin:1rem 0 0}"
         + "label{display:block;margin:.75rem 0 .25rem}input{box-sizing:border-box;width:100%;min-height:2.75rem;padding:.5rem .75rem;border:1px solid var(--border);border-radius:.5rem;background:var(--background);color:var(--foreground);font:inherit}form button{margin-top:1rem}"
-        + "a{color:var(--primary)}a.button,button{display:block;box-sizing:border-box;width:100%;min-height:2.75rem;padding:.75rem 1rem;border:0;border-radius:.5rem;background:var(--primary);color:var(--primary-foreground);font:inherit;text-align:center;text-decoration:none;cursor:pointer}"
-        + "img.logo{display:block;width:3rem;height:3rem;margin:0 0 1rem}";
+        + "a{color:var(--primary)}a.button,button{display:block;box-sizing:border-box;width:100%;min-height:2.75rem;padding:.75rem 1rem;border:0;border-radius:.5rem;background:var(--primary);color:var(--primary-foreground);font:inherit;text-align:center;text-decoration:none;cursor:pointer}button.secondary{border:1px solid var(--border);background:transparent;color:var(--foreground)}"
+        + "img.logo{display:block;width:3rem;height:3rem;margin:0 0 1rem}"
+        + "label.choice{display:flex;align-items:center;gap:.5rem;margin:.5rem 0}label.choice input{width:auto;min-height:0;margin:0}"
+        + "fieldset{border:0;margin:1rem 0 0;padding:0}legend{font-weight:600;padding:0}";
 
     private static readonly string StyleHash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Style)));
 
@@ -214,10 +216,10 @@ public static class AuthPages
     /// A page that loads <paramref name="url"/> again from this origin, so the browser sends the Strict session cookie that it held back
     /// on the redirect from the provider. The refresh needs no script, and the link is there for a browser that does not follow it.
     /// </summary>
-    public static IResult ContinueHere(string url) => Page(
+    public static IResult ContinueHere(string url, string heading = "Finishing the link", string text = "Recall is finishing the link of your provider.") => Page(
         StatusCodes.Status200OK,
-        "Finishing the link",
-        "<p>Recall is finishing the link of your provider.</p>" + Action("Continue", url),
+        heading,
+        $"<p>{E(text)}</p>" + Action("Continue", url),
         head: $"<meta http-equiv=\"refresh\" content=\"0;url={E(url)}\">");
 
     public static IResult AccessDenied() => Page(
@@ -243,6 +245,44 @@ public static class AuthPages
             + "<p>If you did not start this from the app, close this page.</p>"
             + $"<form method=\"post\" action=\"{AuthRoutes.Confirm}\"><input type=\"hidden\" name=\"code\" value=\"{E(code)}\"><button type=\"submit\">Continue</button></form>",
         BasePolicy);
+
+    public const string UnknownOAuthClientMessage =
+        "Recall does not know this app, or the app asked to return to an address that it may not use. Nothing was shared.";
+
+    public static IResult UnknownOAuthClient() => Page(
+        StatusCodes.Status400BadRequest, "This app cannot sign in", $"<p>{E(UnknownOAuthClientMessage)}</p>");
+
+    public static string ConsentMessage(string client, string person) => $"{client} wants to use Recall as {person}. Pick what it may do.";
+
+    /// <summary>
+    /// The consent of OA-5. The post redirects to the app, so the policy has no form-action, as the confirm page of the native app.
+    /// <paramref name="fields"/> are the values of the request, and only the permissions that the person holds are offered.
+    /// </summary>
+    public static IResult Consent(
+        string client, string person, IReadOnlyList<(string Name, string Value)> fields, IEnumerable<(string Value, string Words)> permissions, bool offersJobTools)
+    {
+        var hidden = string.Concat(fields.Select(f => $"<input type=\"hidden\" name=\"{E(f.Name)}\" value=\"{E(f.Value)}\">"));
+        var boxes = string.Concat(permissions.Select(p =>
+            $"<label class=\"choice\"><input type=\"checkbox\" name=\"permission\" value=\"{E(p.Value)}\">{E(Capitalized(p.Words))}</label>"));
+        var journal = string.Concat(new[] { ("none", "No access"), ("read", "Read"), ("read_write", "Read and change") }.Select((j, i) =>
+            $"<label class=\"choice\"><input type=\"radio\" name=\"journal\" value=\"{j.Item1}\"{(i == 0 ? " checked" : "")}>{j.Item2}</label>"));
+        var jobTools = offersJobTools
+            ? "<fieldset><legend>Jobs</legend><label class=\"choice\"><input type=\"checkbox\" name=\"job_tools\" value=\"on\">Use the job tools</label></fieldset>"
+            : "";
+        return Page(
+            StatusCodes.Status200OK,
+            $"Connect {client} to Recall?",
+            $"<p>{E(ConsentMessage(client, person))}</p>"
+                + "<p>You can end this connection at any time in Settings, under Personal access tokens.</p>"
+                + $"<form method=\"post\" action=\"{AuthRoutes.OAuthAuthorize}\">{hidden}"
+                + (boxes.Length > 0 ? $"<fieldset><legend>Permissions</legend>{boxes}</fieldset>" : "")
+                + $"<fieldset><legend>Your journal</legend>{journal}</fieldset>{jobTools}"
+                + "<button type=\"submit\" name=\"decision\" value=\"allow\">Allow</button>"
+                + "<button class=\"secondary\" type=\"submit\" name=\"decision\" value=\"deny\">Deny</button></form>",
+            BasePolicy);
+    }
+
+    private static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
 
     public static IResult OwnerOnly(string returnPath) => Page(
         StatusCodes.Status403Forbidden,

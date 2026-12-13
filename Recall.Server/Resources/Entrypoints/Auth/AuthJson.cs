@@ -16,6 +16,7 @@ using System.Text.Json.Serialization;
 [JsonSerializable(typeof(AuthEndpoints.LogoutAnswer))]
 [JsonSerializable(typeof(OidcEndpoints.LinkAnswer))]
 [JsonSerializable(typeof(OidcEndpoints.ProviderDownAnswer))]
+[JsonSerializable(typeof(OAuthEndpoints.AuthorizationServerMetadata))]
 internal sealed partial class AuthJson : JsonSerializerContext
 {
     public static AuthJson Http { get; } = new(new JsonSerializerOptions(JsonSerializerDefaults.Web)

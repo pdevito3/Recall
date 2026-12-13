@@ -18,7 +18,7 @@ public class McpResourceMetadataTests : TestBase
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = document.RootElement;
         root.GetProperty("resource").GetString().ShouldBe($"{TestingWebApplicationFactory.McpPublicOrigin}/mcp");
-        Strings(root.GetProperty("authorization_servers")).ShouldBe(["https://localhost"]);
+        Strings(root.GetProperty("authorization_servers")).ShouldBe([TestingWebApplicationFactory.McpPublicOrigin, "https://localhost"]);
         Strings(root.GetProperty("scopes_supported")).ShouldBe(["openid", "profile", "test-api"]);
     }
 

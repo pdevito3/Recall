@@ -304,7 +304,7 @@ public partial class NoProviderBootTests
 
         api.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         api.Headers.WwwAuthenticate.Select(challenge => challenge.Scheme).ShouldBe(["Bearer"]);
-        metadata.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        metadata.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         indexPage.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await indexPage.Content.ReadAsStringAsync()).ShouldContain("recall spa");

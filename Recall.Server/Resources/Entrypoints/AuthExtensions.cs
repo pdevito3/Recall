@@ -73,7 +73,7 @@ public static class AuthExtensions
                 };
             });
 
-        services.AddMcpResourceMetadata(configuration);
+        services.AddMcpResourceMetadata(configuration).AddResourceMetadataToJwtChallenge();
 
         return services;
     }

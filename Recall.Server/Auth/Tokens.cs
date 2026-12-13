@@ -101,14 +101,15 @@ public static class TokenDerivation
     private const string AccessLabel = "recall access token";
     private const string RefreshLabel = "recall refresh token";
 
-    public static TokenPair Derive(RefreshToken presented, RetryKey key, DateTimeOffset accessExpiresAt)
+    /// <summary>The access prefix is <see cref="TokenPair.AccessPrefix"/> for a native session, and the PAT prefix for a connected app.</summary>
+    public static TokenPair Derive(RefreshToken presented, RetryKey key, DateTimeOffset accessExpiresAt, string accessPrefix = TokenPair.AccessPrefix)
         => new(
-            TokenPair.AccessPrefix + Mac(presented.Secret, AccessLabel, key),
+            accessPrefix + Mac(presented.Secret, AccessLabel, key),
             new RefreshToken(presented.Family, Mac(presented.Secret, RefreshLabel, key)).Encode(),
             accessExpiresAt);
 
-    public static TokenPair Random(string family, DateTimeOffset accessExpiresAt)
-        => new(TokenPair.AccessPrefix + Secrets.New(), new RefreshToken(family, Secrets.New()).Encode(), accessExpiresAt);
+    public static TokenPair Random(string family, DateTimeOffset accessExpiresAt, string accessPrefix = TokenPair.AccessPrefix)
+        => new(accessPrefix + Secrets.New(), new RefreshToken(family, Secrets.New()).Encode(), accessExpiresAt);
 
     private static string Mac(string secret, string label, RetryKey key)
     {

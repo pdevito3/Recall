@@ -93,8 +93,7 @@ public static class EntrypointRegistration
             new RequestSizeLimitAttribute(PutImportEntriesEndpoint.MaxBodyBytes),
             new RequestTooLargeDetail(McpTooLargeMessage));
         app.MapJobMcp();
-        if (AuthRegistration.JwtIsOn(app.Configuration))
-            app.MapMcpResourceMetadata();
+        app.MapMcpResourceMetadata();
         app.MapRecallAuth();
     }
 }

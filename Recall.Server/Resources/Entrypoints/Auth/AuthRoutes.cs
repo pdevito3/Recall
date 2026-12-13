@@ -18,6 +18,9 @@ public static class AuthRoutes
     public const string PasswordChoose = "/auth/password/choose";
     public const string PasswordChange = "/auth/password/change";
     public const string PasswordClaimOwner = "/auth/password/claim-owner";
+    public const string OAuthMetadata = "/.well-known/oauth-authorization-server";
+    public const string OAuthAuthorize = "/oauth/authorize";
+    public const string OAuthToken = "/oauth/token";
 
     public static string OriginOf(HttpRequest request) => $"{request.Scheme}://{request.Host}";
 }

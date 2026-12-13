@@ -369,7 +369,7 @@ public sealed class SessionStoreTests : TestBase
         host.Clock.Advance(TimeSpan.FromMinutes(5));
 
         // Act
-        var result = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, CancellationToken.None));
+        var result = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, SessionKind.Native, CancellationToken.None));
 
         // Assert
         result.Decision.ShouldBe(RefreshDecision.Rotate);
@@ -391,10 +391,10 @@ public sealed class SessionStoreTests : TestBase
         // Arrange
         await using var host = new Host();
         var first = await host.WithStoreAsync(store => store.StartNativeAsync(UserId, Mode, CancellationToken.None));
-        var second = (await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, CancellationToken.None))).Pair!;
+        var second = (await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, SessionKind.Native, CancellationToken.None))).Pair!;
 
         // Act
-        var replay = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, CancellationToken.None));
+        var replay = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, SessionKind.Native, CancellationToken.None));
 
         // Assert
         replay.Pair.ShouldBeNull();
@@ -403,7 +403,7 @@ public sealed class SessionStoreTests : TestBase
         row!.RevokedAt.ShouldNotBeNull();
         row.RevokedReason.ShouldBe(RevokeReason.RefreshReplay);
         (await host.WithStoreAsync(store => store.FindByAccessAsync(TokenHash.Of(second.AccessToken), SessionKind.Native, CancellationToken.None))).ShouldBeNull();
-        var currentAfter = await host.WithStoreAsync(store => store.RefreshAsync(Parse(second.RefreshToken), null, CancellationToken.None));
+        var currentAfter = await host.WithStoreAsync(store => store.RefreshAsync(Parse(second.RefreshToken), null, SessionKind.Native, CancellationToken.None));
         currentAfter.Pair.ShouldBeNull();
         currentAfter.Decision.ShouldBe(RefreshDecision.Revoked);
     }
@@ -416,7 +416,7 @@ public sealed class SessionStoreTests : TestBase
         await using var host = new Host(log);
 
         // Act
-        var result = await host.WithStoreAsync(store => store.RefreshAsync(RefreshToken.New(), null, CancellationToken.None));
+        var result = await host.WithStoreAsync(store => store.RefreshAsync(RefreshToken.New(), null, SessionKind.Native, CancellationToken.None));
 
         // Assert
         result.Pair.ShouldBeNull();
@@ -433,12 +433,12 @@ public sealed class SessionStoreTests : TestBase
         var key = Key();
 
         // Act
-        var rotated = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), key, CancellationToken.None));
+        var rotated = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), key, SessionKind.Native, CancellationToken.None));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         log.Commands.Clear();
-        var lostOnce = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), key, CancellationToken.None));
+        var lostOnce = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), key, SessionKind.Native, CancellationToken.None));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var lostTwice = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), key, CancellationToken.None));
+        var lostTwice = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), key, SessionKind.Native, CancellationToken.None));
 
         // Assert
         rotated.Decision.ShouldBe(RefreshDecision.Rotate);
@@ -464,9 +464,9 @@ public sealed class SessionStoreTests : TestBase
         var key = Key();
 
         // Act
-        var heldCopy = held.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), key, CancellationToken.None));
+        var heldCopy = held.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), key, SessionKind.Native, CancellationToken.None));
         await pause.ReachedAsync();
-        var rival = await rivalHost.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), key, CancellationToken.None));
+        var rival = await rivalHost.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), key, SessionKind.Native, CancellationToken.None));
         pause.Release();
         var result = await heldCopy;
 
@@ -488,9 +488,9 @@ public sealed class SessionStoreTests : TestBase
         var first = await rivalHost.WithStoreAsync(store => store.StartNativeAsync(UserId, Mode, CancellationToken.None));
 
         // Act
-        var heldCopy = held.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, CancellationToken.None));
+        var heldCopy = held.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, SessionKind.Native, CancellationToken.None));
         await pause.ReachedAsync();
-        var rival = await rivalHost.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, CancellationToken.None));
+        var rival = await rivalHost.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, SessionKind.Native, CancellationToken.None));
         pause.Release();
         var result = await heldCopy;
 
@@ -509,7 +509,7 @@ public sealed class SessionStoreTests : TestBase
         host.Clock.Advance(SessionPolicy.RefreshIdle);
 
         // Act
-        var result = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, CancellationToken.None));
+        var result = await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, SessionKind.Native, CancellationToken.None));
 
         // Assert
         result.Pair.ShouldBeNull();
@@ -604,7 +604,7 @@ public sealed class SessionStoreTests : TestBase
         // Arrange
         await using var host = new Host();
         var first = await host.WithStoreAsync(store => store.StartNativeAsync(UserId, Mode, CancellationToken.None));
-        var second = (await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, CancellationToken.None))).Pair!;
+        var second = (await host.WithStoreAsync(store => store.RefreshAsync(Parse(first.RefreshToken), null, SessionKind.Native, CancellationToken.None))).Pair!;
 
         // Act
         await host.WithStoreAsync(async store =>

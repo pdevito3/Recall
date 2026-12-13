@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Recall.Server.Auth;
+using Recall.Server.Resources.Entrypoints.Mcp;
 using Serilog.Core;
 
 public static class AuthRegistration
@@ -29,6 +30,7 @@ public static class AuthRegistration
             .AddPolicyScheme(PolicyScheme, null, options => options.ForwardDefaultSelector = http => SelectScheme(http.Request, jwtOn))
             .AddScheme<AuthenticationSchemeOptions, AppSessionHandler>(AppSessionHandler.SchemeName, null);
         services.AddAuthorization();
+        services.AddMcpResourceMetadata(configuration);
 
         services.AddRateLimiter(options =>
         {
@@ -68,5 +70,6 @@ public static class AuthRegistration
         endpoints.MapAuthEndpoints();
         endpoints.MapOidcEndpoints();
         endpoints.MapPasswordEndpoints();
+        endpoints.MapOAuthEndpoints();
     }
 }

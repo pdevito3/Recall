@@ -210,14 +210,19 @@ public static class AuthEndpoints
         if (form is null)
             return TokenError("invalid_request");
 
-        var pair = AuthForm.OneValue(form, "grant_type") switch
+        var outcome = AuthForm.OneValue(form, "grant_type") switch
         {
             "authorization_code" => await ExchangeCodeAsync(form, store, tenants, cancellationToken),
-            "refresh_token" => await RefreshAsync(form, store, cancellationToken),
+            "refresh_token" => await RefreshAsync(form, store, SessionKind.Native, cancellationToken),
             _ => new TokenOutcome(null, "invalid_request"),
         };
-        if (pair.Pair is not { } tokens)
-            return TokenError(pair.Error!);
+        return TokenResult(outcome, timeProvider);
+    }
+
+    internal static IResult TokenResult(TokenOutcome outcome, TimeProvider timeProvider)
+    {
+        if (outcome.Pair is not { } tokens)
+            return TokenError(outcome.Error!);
 
         var remaining = (tokens.AccessExpiresAt - timeProvider.GetUtcNow()).TotalSeconds;
         return Results.Json(new TokenAnswer(tokens.AccessToken, tokens.RefreshToken, "Bearer", (int)Math.Ceiling(Math.Max(0, remaining))), AuthJson.Http.TokenAnswer);
@@ -231,7 +236,9 @@ public static class AuthEndpoints
             return new TokenOutcome(null, "invalid_request");
 
         var found = await store.ConsumeAppCodeAsync(TokenHash.Of(code), cancellationToken);
+        // A code of an OAuth consent redeems only at /oauth/token (OA-6).
         if (found is null
+            || found.ClientId is not null
             || !string.Equals(found.RedirectUri, redirectUri, StringComparison.Ordinal)
             || !Pkce.Matches(verifier, found.Challenge)
             || await tenants.FindLiveUserAsync(found.UserId, cancellationToken) is null)
@@ -240,7 +247,7 @@ public static class AuthEndpoints
         return new TokenOutcome(await store.StartNativeAsync(found.UserId, found.LoginMode, cancellationToken), null);
     }
 
-    private static async Task<TokenOutcome> RefreshAsync(IFormCollection form, SessionStore store, CancellationToken cancellationToken)
+    internal static async Task<TokenOutcome> RefreshAsync(IFormCollection form, SessionStore store, SessionKind kind, CancellationToken cancellationToken)
     {
         if (form["retry_key"].Count > 1 || !RetryKey.TryParse(AuthForm.OneValue(form, "retry_key"), out var retryKey))
             return new TokenOutcome(null, "invalid_request");
@@ -249,7 +256,7 @@ public static class AuthEndpoints
         if (!RefreshToken.TryParse(refreshText, out var token))
             return new TokenOutcome(null, "invalid_grant");
 
-        var result = await store.RefreshAsync(token, retryKey, cancellationToken);
+        var result = await store.RefreshAsync(token, retryKey, kind, cancellationToken);
         if (result.Pair is null)
         {
             var refusal = RefreshRefusalOf(result.Decision);
@@ -355,8 +362,8 @@ public static class AuthEndpoints
         return Results.Json(new MeAnswer(current.Identifier, current.Name, sessionId, kind, loginName), AuthJson.Http.MeAnswer);
     }
 
-    private static IResult TokenError(string error)
+    internal static IResult TokenError(string error)
         => Results.Json(new TokenErrorAnswer(error), AuthJson.Http.TokenErrorAnswer, statusCode: StatusCodes.Status400BadRequest);
 
-    private sealed record TokenOutcome(TokenPair? Pair, string? Error);
+    internal sealed record TokenOutcome(TokenPair? Pair, string? Error);
 }

@@ -11,6 +11,9 @@ public enum SessionKind
     Web,
     Native,
     Pat,
+
+    /// <summary>A personal access token that an MCP client got through OAuth, with a refresh token (ADR 0030).</summary>
+    OAuth,
 }
 
 public enum RevokeReason
@@ -59,14 +62,14 @@ public sealed class AuthSessionConfiguration : IEntityTypeConfiguration<AuthSess
     {
         builder.ToTable("auth_sessions", table =>
         {
-            table.HasCheckConstraint("ck_auth_sessions_client_kind", "client_kind IN ('web', 'native', 'pat')");
+            table.HasCheckConstraint("ck_auth_sessions_client_kind", "client_kind IN ('web', 'native', 'pat', 'oauth')");
             table.HasCheckConstraint(
                 "ck_auth_sessions_refresh_state",
                 "(client_kind IN ('web', 'pat') AND refresh_family_hash IS NULL AND refresh_hash IS NULL) "
-                + "OR (client_kind = 'native' AND refresh_family_hash IS NOT NULL AND refresh_hash IS NOT NULL)");
-            table.HasCheckConstraint("ck_auth_sessions_name", "(client_kind = 'pat') = (name IS NOT NULL)");
-            table.HasCheckConstraint("ck_auth_sessions_grant", "(client_kind = 'pat') = (\"grant\" IS NOT NULL)");
-            table.HasCheckConstraint("ck_auth_sessions_last_used_at", "client_kind = 'pat' OR last_used_at IS NULL");
+                + "OR (client_kind IN ('native', 'oauth') AND refresh_family_hash IS NOT NULL AND refresh_hash IS NOT NULL)");
+            table.HasCheckConstraint("ck_auth_sessions_name", "(client_kind IN ('pat', 'oauth')) = (name IS NOT NULL)");
+            table.HasCheckConstraint("ck_auth_sessions_grant", "(client_kind IN ('pat', 'oauth')) = (\"grant\" IS NOT NULL)");
+            table.HasCheckConstraint("ck_auth_sessions_last_used_at", "client_kind IN ('pat', 'oauth') OR last_used_at IS NULL");
         });
 
         builder.HasKey(e => e.Id);

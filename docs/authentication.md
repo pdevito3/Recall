@@ -519,7 +519,7 @@ The umask covers the whole process. A backup job that reads through a group lose
 
 ## Provider tokens
 
-`Auth:Authority` and `Auth:Audience` turn on the JWT path, for Swagger UI, MCP, and agents. With no `Auth:Authority`, the Server registers no JWT handler and no MCP metadata. The AppHost sets both for a stack with a provider.
+`Auth:Authority` and `Auth:Audience` turn on the JWT path, for Swagger UI, MCP, and agents. With no `Auth:Authority`, the Server registers no JWT handler, and the MCP metadata names only Recall (see [OAuth for MCP clients](#oauth-for-mcp-clients)). The AppHost sets both for a stack with a provider.
 
 The default scheme chooses by the credential. A `Bearer` value with the prefix `rcl_` goes to the session handler. Another value goes to the JWT handler. With no such header, a session cookie goes to the session handler. Other Authorization schemes, such as Basic from a proxy, do not hide the cookie.
 
@@ -637,19 +637,50 @@ Agents need a provider that can give a client other than the first-party client 
 - Keycloak: give the client an `oidc-audience-mapper` that includes the client `aspire-app`, as the seed in `realm-export.json` does for `aspire-app`. For a machine client, set `serviceAccountsEnabled`.
 - Cognito: agents do not work. The server checks the audience in `client_id`, so it accepts only the first-party client.
 
-### How an MCP client finds the provider
+### How an MCP client finds the authorization server
 
-The server publishes OAuth protected resource metadata (RFC 9728) for `/mcp`. Thus an MCP client that follows the MCP authorization spec finds the provider with no settings from the operator:
+The server publishes OAuth protected resource metadata (RFC 9728) for `/mcp` and `/backwave-mcp`, with a provider and with none. Thus an MCP client that follows the MCP authorization spec finds where to sign in with no settings from the operator:
 
-1. The client sends a request to `/mcp` with no token. The server answers `401`. The first challenge in `WWW-Authenticate` is `Bearer resource_metadata="{Mcp:PublicOrigin}/.well-known/oauth-protected-resource/mcp"`. If the token is not valid, the same challenge also has `error` and `error_description`.
-2. The client gets that URL with no token. The JSON document has `resource`, which is `{Mcp:PublicOrigin}/mcp`, `authorization_servers`, and `scopes_supported`.
-3. The client reads the discovery document of the provider, gets a token, and calls `/mcp` with the token.
+1. The client sends a request to `/mcp` with no token. The server answers `401`. The first challenge in `WWW-Authenticate` is `Bearer resource_metadata="{origin}/.well-known/oauth-protected-resource/mcp"`, and `/backwave-mcp` names its own document. If a provider token is not valid, the same challenge also has `error` and `error_description`.
+2. The client gets that URL with no token. The JSON document has `resource`, which is `{origin}/mcp`, `authorization_servers`, and `scopes_supported`.
+3. The client signs in at the first authorization server, Recall, as [OAuth for MCP clients](#oauth-for-mcp-clients) says, and calls `/mcp` with the token.
 
-`Mcp:PublicOrigin` is the origin at which MCP clients call the server, for example `https://api.example.com`. It must be an https URL with no path, query, fragment, or user info. Plain http is allowed only for a loopback host such as `localhost`. The server stops at startup if the value is missing or not valid. The AppHost sets it to the `https` endpoint of the server. In a deployment, set it to the public URL of the server.
+`{origin}` is `Mcp:PublicOrigin` when it is set, else the origin of the request, the same rule as [Origins](#origins). Set `Mcp:PublicOrigin` when a proxy changes the scheme or the host that clients see. It must be an https URL with no path, query, fragment, or user info. Plain http is allowed only for a loopback host such as `localhost`. A value that is not valid stops the startup. The AppHost sets it to the `https` endpoint of the server.
 
-`authorization_servers` has `Auth:Authority`, the same value that the JWT bearer handler uses. `scopes_supported` has the scopes that Swagger UI asks for: `Auth:Scopes` if it is set, else `openid`, `profile`, and `Auth:Audience` when `Auth:UseAudienceAsScope` is `true`.
+`authorization_servers` has Recall first, and `Auth:Authority` second when it is set. `scopes_supported` is empty with no `Auth:Authority`. With one, it has the scopes that Swagger UI asks for: `Auth:Scopes` if it is set, else `openid`, `profile`, and `Auth:Audience` when `Auth:UseAudienceAsScope` is `true`. Recall ignores `scope`.
 
-Other paths of the server do not get `resource_metadata`. The server does not support dynamic client registration, so a tenant must register each agent first (see [Register an agent](#register-an-agent)).
+Other paths of the server do not get `resource_metadata`. A delegated agent of the provider gets its token from the provider in another way, and a tenant registers it first (see [Register an agent](#register-an-agent)).
+
+## OAuth for MCP clients
+
+An MCP client that cannot send a custom header, such as Claude Desktop or a claude.ai connector, signs in to Recall with the authorization code flow and PKCE (`S256`). It gets a [personal access token](#personal-access-tokens) with a refresh token. The rules are in [the spec](specs/oauth-for-mcp-clients.md), and [ADR 0030](adr/0030-mcp-clients-sign-in-with-oauth-to-recall.md) gives the reasons.
+
+| Path | Method | Content |
+|---|---|---|
+| `/.well-known/oauth-authorization-server` | GET | The metadata (RFC 8414): the issuer, `/oauth/authorize`, `/oauth/token`, `S256`, and the auth method `none` |
+| `/oauth/authorize` | GET | The consent page. With no web session, the request loads again from Recall, then goes to `/auth/login`, which returns to it. |
+| `/oauth/authorize` | POST | The consent form. It needs the web session cookie and an `Origin` of this server. `Allow` redirects with `code`, `state`, and `iss`, and `Deny` with `error=access_denied`. |
+| `/oauth/token` | POST | `grant_type=authorization_code` with `code`, `code_verifier`, `redirect_uri`, and `client_id`, or `grant_type=refresh_token` with `refresh_token` and an optional `retry_key` |
+
+Recall knows these public clients, and no other:
+
+| Client ID | Redirect |
+|---|---|
+| `claude-code` | An http loopback address on any port: `127.0.0.1`, `[::1]`, or `localhost` |
+| `claude-desktop` | The same |
+| `claude-ai` | Exactly `https://claude.ai/api/mcp/auth_callback`, for claude.ai, Desktop, and mobile |
+
+For Claude Code:
+
+```bash
+claude mcp add-json --scope user recall '{"type":"http","url":"https://recall.example.com/mcp","oauth":{"clientId":"claude-code","callbackPort":2233}}'
+```
+
+For a claude.ai connector, type `claude-ai` as the OAuth client ID in the dialog of the connector, with no secret. claude.ai must reach the server over public https. Recall has no dynamic client registration and no client ID metadata documents yet.
+
+The consent page offers each permission that the person holds, the journal access, and the job tools to the Owner only, with the rules of a token create. The code works one time for 2 minutes, only at `/oauth/token`, and a native code does not work there. The access token is `rcl_pat_…` and lives 900 seconds. The refresh token rotates and follows the rules of a [native refresh](#refresh), and an old one ends the sign-in. `/auth/token` refreshes only a native session.
+
+The sign-in is a row of `auth_sessions` with the kind `oauth`, named after its client, so it is in the token list of its person. A revoke, `revoke-others`, and a delete of the user end it, and its start records `access_token_created`. `/auth/me` shows it as `client_kind: "pat"`.
 
 ## Personal access tokens
 

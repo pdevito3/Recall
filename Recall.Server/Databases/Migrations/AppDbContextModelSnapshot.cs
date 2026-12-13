@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213023324_UpdateEfCore11Snapshot";
+    public override string LastMigrationId => "20261213201529_AddOAuthConnectedApps";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -37,6 +37,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT")
                     .HasColumnName("challenge");
 
+                b.Property<string>("ClientId")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("client_id");
+
                 b.Property<string>("ClientState")
                     .HasMaxLength(512)
                     .HasColumnType("TEXT")
@@ -46,6 +51,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT")
                     .HasColumnName("expires_at");
+
+                b.Property<string>("Grant")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("grant");
 
                 b.Property<string>("LoginMode")
                     .IsRequired()
@@ -75,7 +85,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_auth_app_codes_user_id");
 
-                b.ToTable("auth_app_codes");
+                b.ToTable("auth_app_codes", t =>
+                    {
+                        t.HasCheckConstraint("ck_auth_app_codes_client", "(client_id IS NULL) = (\"grant\" IS NULL)");
+                    });
             });
 
         modelBuilder.Entity("Recall.Server.Auth.Entities.AuthSession", b =>
@@ -187,15 +200,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("auth_sessions", t =>
                     {
-                        t.HasCheckConstraint("ck_auth_sessions_client_kind", "client_kind IN ('web', 'native', 'pat')");
+                        t.HasCheckConstraint("ck_auth_sessions_client_kind", "client_kind IN ('web', 'native', 'pat', 'oauth')");
 
-                        t.HasCheckConstraint("ck_auth_sessions_grant", "(client_kind = 'pat') = (\"grant\" IS NOT NULL)");
+                        t.HasCheckConstraint("ck_auth_sessions_grant", "(client_kind IN ('pat', 'oauth')) = (\"grant\" IS NOT NULL)");
 
-                        t.HasCheckConstraint("ck_auth_sessions_last_used_at", "client_kind = 'pat' OR last_used_at IS NULL");
+                        t.HasCheckConstraint("ck_auth_sessions_last_used_at", "client_kind IN ('pat', 'oauth') OR last_used_at IS NULL");
 
-                        t.HasCheckConstraint("ck_auth_sessions_name", "(client_kind = 'pat') = (name IS NOT NULL)");
+                        t.HasCheckConstraint("ck_auth_sessions_name", "(client_kind IN ('pat', 'oauth')) = (name IS NOT NULL)");
 
-                        t.HasCheckConstraint("ck_auth_sessions_refresh_state", "(client_kind IN ('web', 'pat') AND refresh_family_hash IS NULL AND refresh_hash IS NULL) OR (client_kind = 'native' AND refresh_family_hash IS NOT NULL AND refresh_hash IS NOT NULL)");
+                        t.HasCheckConstraint("ck_auth_sessions_refresh_state", "(client_kind IN ('web', 'pat') AND refresh_family_hash IS NULL AND refresh_hash IS NULL) OR (client_kind IN ('native', 'oauth') AND refresh_family_hash IS NOT NULL AND refresh_hash IS NOT NULL)");
                     });
             });
 
