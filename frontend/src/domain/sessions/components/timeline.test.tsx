@@ -33,6 +33,7 @@ const entry = (change: Partial<SessionSummaryDto>): SessionSummaryDto => ({
   clientSessionId: 'c1',
   startedAt: `${fiveDaysAgo.toString()}T23:30:00Z`,
   journalingDay: fiveDaysAgo.toString(),
+  timeZone: zone,
   preview: 'Walked to the lake after work and met Sam for coffee.',
   cleanupStatus: 'NotRun',
   cleanupFailure: 'None',
@@ -114,6 +115,17 @@ test('each day of the Journal links to the Summary of its own day', async () => 
   await expect
     .element(screen.getByRole('link', { name: `Summary of ${headingOf(sixDaysAgo)}` }))
     .toHaveAttribute('href', `/summaries?period=Day&date=${sixDaysAgo.toString()}`)
+})
+
+test('@SES-3 an entry from another zone shows its start at the clock of that zone and names it', async () => {
+  // Arrange
+  const fromChicago = entry({ timeZone: 'America/Chicago', preview: 'Dinner on the trip.' })
+
+  // Act
+  const { screen } = await renderJournal({ items: [fromChicago] })
+
+  // Assert
+  await expect.element(screen.getByText(/^6:30\sPM CDT$/)).toBeVisible()
 })
 
 test('a fast load shows the entries with no flash of the loading words', async () => {

@@ -11,6 +11,7 @@ export const sessionSummaryDtoSchema = z.object({
   clientSessionId: z.string(),
   startedAt: z.iso.datetime(),
   journalingDay: z.iso.date(),
+  timeZone: z.string().describe('The IANA zone of the Journaling day. Show the start time in it, so that the clock agrees with the day. A stored zone that this host does not know gives UTC.'),
   preview: z.string(),
   synopsis: z.string().nullish(),
   cleanupStatus: z.enum(['NotRun', 'Running', 'Clean', 'Stale', 'Failed']),

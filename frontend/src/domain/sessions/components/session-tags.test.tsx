@@ -18,6 +18,7 @@ const session: SessionDto = {
   clientSessionId: 'c1',
   startedAt: '2026-11-07T10:00:00Z',
   journalingDay: '2026-11-07',
+  timeZone: 'UTC',
   rawText: '',
   rawDraftRevision: 1,
   rawLatestRevision: 1,

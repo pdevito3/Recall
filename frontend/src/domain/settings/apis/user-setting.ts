@@ -10,7 +10,7 @@ import { RowSaver, type RowSaverState } from '@/domain/sessions/autosave/row-sav
 import { keysUnder, removeKey, takeKeysOfTabsThatLeft, writeKeyOfThisTab, type KeyOfATab } from '@/domain/sessions/autosave/tab-keys'
 import { pageUserOf } from '@/lib/page-user'
 import { retryUnlessRefused } from '@/lib/problem-details'
-import { deviceTimeZone, parseTimeZone, type TimeZone } from '@/lib/zoned-time'
+import { deviceTimeZone, parseTimeZoneOrUtc, type TimeZone } from '@/lib/zoned-time'
 
 import { SettingKeys } from './setting.keys'
 
@@ -35,13 +35,7 @@ function zoneSentWithANewEntry(setting: UserSettingDto | undefined): SessionForC
 
 export const zoneOfNewEntries = (setting: UserSettingDto | undefined): string => zoneSentWithANewEntry(setting) ?? setting?.timeZone ?? 'UTC'
 
-export function journalZoneOf(setting: UserSettingDto | undefined): TimeZone {
-  try {
-    return parseTimeZone(zoneOfNewEntries(setting))
-  } catch {
-    return 'UTC' as TimeZone
-  }
-}
+export const journalZoneOf = (setting: UserSettingDto | undefined): TimeZone => parseTimeZoneOrUtc(zoneOfNewEntries(setting))
 
 export function useJournalZone(): TimeZone {
   return journalZoneOf(useUserSetting().data)

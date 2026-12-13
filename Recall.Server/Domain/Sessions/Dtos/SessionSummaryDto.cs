@@ -7,6 +7,10 @@ public sealed record SessionSummaryDto
     public string ClientSessionId { get; init; } = default!;
     public DateTimeOffset StartedAt { get; init; }
     public DateOnly JournalingDay { get; init; }
+
+    /// <summary>The IANA zone of the Journaling day. Show the start time in it, so that the clock agrees with the day. A stored zone that this host does not know gives UTC.</summary>
+    public string TimeZone { get; init; } = default!;
+
     public string Preview { get; init; } = default!;
     public string? Synopsis { get; init; }
     [EnumNames<CleanupStatus>]

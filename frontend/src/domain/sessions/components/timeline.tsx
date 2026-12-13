@@ -10,12 +10,12 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { Link } from '@/components/ui/link'
 import { useLifeDetails } from '@/domain/life-details/apis/life-details'
 import { usePeopleDirectory } from '@/domain/people/apis/people'
-import { formatInstant, todayAt, type TimeZone } from '@/lib/zoned-time'
+import { todayAt, type TimeZone } from '@/lib/zoned-time'
 
 import { useSessionTimeline } from '../apis/get-session-timeline'
 import { activityNone } from '../tags'
 import { shownPreviewOf } from '../preview'
-import { dayHeading, groupByDay, type DayGroup } from '../timeline-days'
+import { dayHeading, groupByDay, startTimeOf, type DayGroup } from '../timeline-days'
 
 const loadAheadPx = 1200
 
@@ -159,7 +159,7 @@ function sameDaySection(a: DaySectionProps, b: DaySectionProps) {
 }
 
 function TimelineRow({ row, zone, labels }: { row: SessionSummaryDto; zone: TimeZone; labels: Map<string, string> }) {
-  const time = formatInstant(new Date(row.startedAt), zone, { hour: 'numeric', minute: '2-digit' })
+  const time = startTimeOf(row, zone, { hour: 'numeric', minute: '2-digit' })
   const people = row.personIds.flatMap((id) => labels.get(id) ?? [])
   const tags = new Set([
     ...(row.activity && row.activity !== activityNone ? [row.activity] : []),

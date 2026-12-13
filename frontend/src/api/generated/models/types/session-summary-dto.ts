@@ -47,6 +47,11 @@ export type SessionSummaryDto = {
      * @type string
     */
     journalingDay: string;
+    /**
+     * @description The IANA zone of the Journaling day. Show the start time in it, so that the clock agrees with the day. A stored zone that this host does not know gives UTC.
+     * @type string
+    */
+    timeZone: string;
     preview: string;
     synopsis?: string | null;
     cleanupStatus: SessionSummaryDtoCleanupStatusEnumKey;

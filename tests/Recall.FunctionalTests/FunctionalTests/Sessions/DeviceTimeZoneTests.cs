@@ -141,7 +141,7 @@ public class DeviceTimeZoneTests : TestBase
 
     [Test]
     [Property("Rule", "SES-3")]
-    public async Task a_session_takes_the_zone_of_its_device_and_keeps_its_day_after_the_trip()
+    public async Task a_session_takes_the_zone_of_its_device_and_keeps_its_day_and_zone_after_the_trip()
     {
         // Arrange
         await SignInAsync();
@@ -158,8 +158,11 @@ public class DeviceTimeZoneTests : TestBase
         // Assert
         session.JournalingDay.ShouldBe(new DateOnly(2026, 6, 1));
         read!.JournalingDay.ShouldBe(new DateOnly(2026, 6, 1));
+        read.TimeZone.ShouldBe("America/Chicago");
         page!.Items.ShouldHaveSingleItem().JournalingDay.ShouldBe(new DateOnly(2026, 6, 1));
+        page.Items.ShouldHaveSingleItem().TimeZone.ShouldBe("America/Chicago");
         feed.Sessions.ShouldHaveSingleItem().JournalingDay.ShouldBe(new DateOnly(2026, 6, 1));
+        feed.Sessions.ShouldHaveSingleItem().TimeZone.ShouldBe("America/Chicago");
     }
 
     [Test]

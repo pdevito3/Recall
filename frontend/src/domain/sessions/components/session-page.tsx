@@ -6,9 +6,10 @@ import { useBreadcrumbName } from '@/components/breadcrumb-name'
 import { PageHeading } from '@/components/page-heading'
 import { RecordingsCard } from '@/domain/capture/components/recordings-card'
 import { useJournalZone } from '@/domain/settings/apis/user-setting'
-import { formatInstant, type TimeZone } from '@/lib/zoned-time'
+import type { TimeZone } from '@/lib/zoned-time'
 
 import type { DraftChannel } from '../apis/session.keys'
+import { startTimeOf } from '../timeline-days'
 import { CleanupCard } from './cleanup-card'
 import { DeleteSession } from './delete-session'
 import { DraftEditor } from './draft-editor'
@@ -18,7 +19,7 @@ const tabClass =
   'flex min-h-9 items-center rounded-md px-3 text-sm outline-none data-[focus-visible]:ring-[3px] data-[focus-visible]:ring-ring/50 data-[selected]:bg-background data-[selected]:shadow-sm max-md:min-h-11'
 
 function headingFor(session: SessionDto, zone: TimeZone) {
-  return formatInstant(new Date(session.startedAt), zone, {
+  return startTimeOf(session, zone, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',

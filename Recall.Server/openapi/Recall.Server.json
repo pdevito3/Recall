@@ -12388,6 +12388,7 @@
           "clientSessionId",
           "startedAt",
           "journalingDay",
+          "timeZone",
           "rawText",
           "rawDraftRevision",
           "rawLatestRevision",
@@ -12429,6 +12430,10 @@
             "type": "string",
             "description": "The date of DateTimeOffset SessionDto.StartedAt in the zone that the create stored. A later change of the settings does not move it.",
             "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The IANA zone of the Journaling day. Show the start time in it, so that the clock agrees with the day. A stored zone that this host does not know gives UTC."
           },
           "rawText": {
             "type": "string"
@@ -12709,6 +12714,7 @@
           "clientSessionId",
           "startedAt",
           "journalingDay",
+          "timeZone",
           "preview",
           "cleanupStatus",
           "cleanupFailure",
@@ -12734,6 +12740,10 @@
           "journalingDay": {
             "type": "string",
             "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The IANA zone of the Journaling day. Show the start time in it, so that the clock agrees with the day. A stored zone that this host does not know gives UTC."
           },
           "preview": {
             "type": "string"
@@ -13014,6 +13024,7 @@
           "clientSessionId",
           "startedAt",
           "journalingDay",
+          "timeZone",
           "rawText",
           "rawDraftRevision",
           "rawLatestRevision",
@@ -13048,6 +13059,10 @@
             "type": "string",
             "description": "The date of DateTimeOffset SyncSessionDto.StartedAt in the zone that the create stored. A later change of the settings does not move it.",
             "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The IANA zone of the Journaling day. Show the start time in it, so that the clock agrees with the day. A stored zone that this host does not know gives UTC."
           },
           "rawText": {
             "type": "string"

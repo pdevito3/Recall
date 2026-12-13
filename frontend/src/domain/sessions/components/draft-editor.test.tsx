@@ -21,6 +21,7 @@ const cleanedEntry: SessionDto = {
   clientSessionId: '00000000-0000-4000-8000-000000000001',
   startedAt: '2026-11-06T15:30:00+00:00',
   journalingDay: '2026-11-06',
+  timeZone: 'UTC',
   rawText: paragraph('Walked to the lake.'),
   rawDraftRevision: 1,
   rawLatestRevision: 1,

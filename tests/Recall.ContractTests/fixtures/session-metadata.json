@@ -4,6 +4,7 @@
   "clientSessionId": "client-session-1",
   "startedAt": "2026-06-01T08:00:00+00:00",
   "journalingDay": "2026-06-01",
+  "timeZone": "Europe/Tallinn",
   "rawText": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Lunch with \"},{\"type\":\"mention\",\"attrs\":{\"personId\":\"per_00000000000000000000000000000001\",\"label\":\"Sam\"}}]}]}",
   "rawDraftRevision": 1,
   "rawLatestRevision": 2,

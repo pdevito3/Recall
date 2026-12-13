@@ -4,6 +4,7 @@ using Content;
 using Dtos;
 using People;
 using Riok.Mapperly.Abstractions;
+using TimeZones;
 
 [Mapper]
 public static partial class SessionMapper
@@ -16,6 +17,7 @@ public static partial class SessionMapper
     public static SyncSessionDto ToSyncSessionDto(this Session session, ProposalPeople people)
         => session.ToDtoWithoutDerivedValues() with
         {
+            TimeZone = TimeZoneId.OrUtc(session.TimeZone).Value,
             Topics = TopicsOf(session.UserTopics, session.AiTopics),
             CleanupFailure = session.CleanupFailure.ToString(),
             Suggestions = SuggestionsOf(session),
@@ -64,6 +66,7 @@ public static partial class SessionMapper
     private static partial SessionDto ToSessionDto(this SyncSessionDto dto, string? importBatchId);
 
     [MapProperty(nameof(Session.MentionedPersonIds), nameof(SyncSessionDto.PersonIds))]
+    [MapperIgnoreTarget(nameof(SyncSessionDto.TimeZone))]
     [MapperIgnoreTarget(nameof(SyncSessionDto.Topics))]
     [MapperIgnoreTarget(nameof(SyncSessionDto.CleanupFailure))]
     [MapperIgnoreTarget(nameof(SyncSessionDto.Suggestions))]
