@@ -19,12 +19,13 @@ public static class NetworkMountCheck
 {
     private static readonly ILogger Logger = Log.ForContext(typeof(NetworkMountCheck));
 
-    private static readonly HashSet<string> RefusedTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> RefusedTypes =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "9p", "afs", "afpfs", "beegfs", "ceph", "cifs", "coda", "davfs", "fakeowner", "fuse", "gfs2", "glusterfs", "gpfs", "lustre",
         "macfuse", "ncpfs", "nfs", "nfs3", "nfs4", "ocfs2", "orangefs", "osxfuse", "prl_fs", "pvfs2", "shfs", "smb3", "smbfs",
         "vboxsf", "virtiofs", "vmhgfs", "webdav",
-    };
+    ];
 
     public static string? Refusal(string dataFilePath, IEnumerable<MountEntry> mounts)
         => RefusedMountOf(dataFilePath, mounts) is { } mount

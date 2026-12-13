@@ -81,7 +81,7 @@ public partial class SupportBundleTests
         using var response = await browser.SendAsync(request);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var data = (await response.Content.ReadAsStringAsync()).Split('\n').Single(line => line.StartsWith("data: ", StringComparison.Ordinal))["data: ".Length..];
-        return JsonDocument.Parse(data).RootElement.GetProperty("result").Clone();
+        return JsonElement.Parse(data).GetProperty("result").Clone();
     }
 
     /// <summary>The schema of each tool gives its arguments, so a new tool gets the marker in each of its text arguments.</summary>
@@ -129,9 +129,9 @@ public partial class SupportBundleTests
         entries.Keys.ShouldContain(name => name.StartsWith("logs/recall-", StringComparison.Ordinal));
         entries.Keys.ShouldContain(name => name.StartsWith("telemetry/traces-", StringComparison.Ordinal));
         entries.Keys.ShouldContain(name => name.StartsWith("telemetry/metrics-", StringComparison.Ordinal));
-        var version = JsonDocument.Parse(entries["version.json"]).RootElement.GetProperty("Version").GetString().ShouldNotBeNull();
+        var version = JsonElement.Parse(entries["version.json"]).GetProperty("Version").GetString().ShouldNotBeNull();
         version.ShouldBe(ServiceVersionOf(Host));
-        var settings = JsonDocument.Parse(entries["settings.json"]).RootElement;
+        var settings = JsonElement.Parse(entries["settings.json"]);
         settings.GetProperty("Auth:Providers:0:ClientSecret").GetString().ShouldBe(RedactedSettings.Hidden);
         settings.GetProperty("Auth:Providers:0:ClientId").GetString().ShouldBe(StubOidcProvider.ClientId);
         foreach (var (name, content) in entries)
@@ -193,7 +193,7 @@ public partial class SupportBundleTests
         var ownerId = await UserIdOfAsync(OwnerSubject);
         var marker = $"PRIVATEWORDS{Guid.NewGuid():N}";
         using var read = await owner.GetAsync($"/{ApiRoutes.Users.GetRecord(ownerId)}", csrf: true);
-        var version = JsonDocument.Parse(await read.Content.ReadAsStringAsync()).RootElement.GetProperty("version").GetUInt32();
+        var version = JsonElement.Parse(await read.Content.ReadAsStringAsync()).GetProperty("version").GetUInt32();
 
         // Act
         using var filter = await owner.GetAsync($"/{ApiRoutes.Users.GetList}?filters=firstName @=* \"{marker}\"", csrf: true);

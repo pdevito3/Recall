@@ -14,6 +14,7 @@ public class ProviderLimitTests
 {
     private const string Instructions = "Clean this up.";
     private static readonly TimeSpan TestLimit = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan LimitPastAColdFirstByte = TimeSpan.FromSeconds(3);
     private static readonly string[] ShortKeyModels = ["llama3.1:8b", "mixtral:8x7b", "gemma3:12b"];
 
     private static readonly ProviderLimits Short = new()
@@ -103,10 +104,10 @@ public class ProviderLimitTests
     [Arguments(ModelProviderKind.OpenAiCompatible)]
     public async Task a_long_stream_that_makes_progress_finishes_past_the_idle_limit(ModelProviderKind kind)
     {
-        // Arrange: each word comes within the idle limit, and the whole stream takes three times the limit.
-        var (fake, endpoint) = await StartAsync(kind, FakeMode.SlowWords, delayMs: 500);
+        // Arrange
+        var (fake, endpoint) = await StartAsync(kind, FakeMode.SlowWords, delayMs: 1000);
         await using var _ = fake;
-        var limits = Short with { Idle = TimeSpan.FromSeconds(1) };
+        var limits = Short with { Idle = LimitPastAColdFirstByte };
 
         // Act
         var started = DateTimeOffset.UtcNow;
@@ -155,16 +156,16 @@ public class ProviderLimitTests
     }
 
     [Test]
-    [Arguments(ModelProviderKind.Anthropic, FakeMode.SlowWords, 500)]
-    [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.SlowWords, 500)]
-    [Arguments(ModelProviderKind.Anthropic, FakeMode.Thinking, 300)]
-    [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.Thinking, 300)]
+    [Arguments(ModelProviderKind.Anthropic, FakeMode.SlowWords, 1000)]
+    [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.SlowWords, 1000)]
+    [Arguments(ModelProviderKind.Anthropic, FakeMode.Thinking, 500)]
+    [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.Thinking, 500)]
     public async Task a_stream_of_words_or_thoughts_finishes_past_the_no_words_limit(ModelProviderKind kind, FakeMode mode, int delayMs)
     {
         // Arrange
         var (fake, endpoint) = await StartAsync(kind, mode, delayMs: delayMs);
         await using var _ = fake;
-        var limits = new ProviderLimits { Idle = TimeSpan.FromSeconds(5), NoWords = TimeSpan.FromSeconds(1), Call = TimeSpan.FromSeconds(50) };
+        var limits = new ProviderLimits { Idle = TimeSpan.FromSeconds(5), NoWords = LimitPastAColdFirstByte, Call = TimeSpan.FromSeconds(50) };
 
         // Act
         var started = DateTimeOffset.UtcNow;

@@ -1,7 +1,7 @@
 {
   "version": 2,
   "dependencies": {
-    "net10.0": {
+    "net11.0": {
       "org.k2fsa.sherpa.onnx": {
         "type": "Direct",
         "requested": "[2.0.1, )",
@@ -65,7 +65,7 @@
         "contentHash": "F0g6rQ8blDpm1xrnXUOuS6u7MC1F4+yqa3ViAZ7hWSMPxnq0u929djEQDJlbNW1yj1eUv6PHWBZ3a9Ak6Z6LZQ=="
       }
     },
-    "net10.0/linux-arm64": {
+    "net11.0/linux-arm64": {
       "org.k2fsa.sherpa.onnx.runtime.android-arm64": {
         "type": "Transitive",
         "resolved": "2.0.1",
@@ -112,7 +112,7 @@
         "contentHash": "F0g6rQ8blDpm1xrnXUOuS6u7MC1F4+yqa3ViAZ7hWSMPxnq0u929djEQDJlbNW1yj1eUv6PHWBZ3a9Ak6Z6LZQ=="
       }
     },
-    "net10.0/linux-x64": {
+    "net11.0/linux-x64": {
       "org.k2fsa.sherpa.onnx.runtime.android-arm64": {
         "type": "Transitive",
         "resolved": "2.0.1",
@@ -159,7 +159,7 @@
         "contentHash": "F0g6rQ8blDpm1xrnXUOuS6u7MC1F4+yqa3ViAZ7hWSMPxnq0u929djEQDJlbNW1yj1eUv6PHWBZ3a9Ak6Z6LZQ=="
       }
     },
-    "net10.0/osx-arm64": {
+    "net11.0/osx-arm64": {
       "org.k2fsa.sherpa.onnx.runtime.android-arm64": {
         "type": "Transitive",
         "resolved": "2.0.1",
@@ -206,7 +206,7 @@
         "contentHash": "F0g6rQ8blDpm1xrnXUOuS6u7MC1F4+yqa3ViAZ7hWSMPxnq0u929djEQDJlbNW1yj1eUv6PHWBZ3a9Ak6Z6LZQ=="
       }
     },
-    "net10.0/osx-x64": {
+    "net11.0/osx-x64": {
       "org.k2fsa.sherpa.onnx.runtime.android-arm64": {
         "type": "Transitive",
         "resolved": "2.0.1",

@@ -24,7 +24,8 @@ public class FileStoreRegistrationTests
         await using var app = BuildWithRoot(root);
 
         // Act
-        var failure = Should.Throw<OptionsValidationException>(() => app.Services.GetRequiredService<IStartupValidator>().Validate());
+        var failure = await Should.ThrowAsync<OptionsValidationException>(async () =>
+            await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None));
 
         // Assert
         failure.Message.ShouldContain("FileStore__Root");

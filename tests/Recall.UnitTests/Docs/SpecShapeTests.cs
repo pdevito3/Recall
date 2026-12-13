@@ -316,7 +316,7 @@ public partial class SpecShapeTests
             {
                 var name = type.Name.Split('`')[0];
                 if (!members.TryGetValue(name, out var set))
-                    members[name] = set = new HashSet<string>(StringComparer.Ordinal);
+                    members[name] = set = [with(StringComparer.Ordinal)];
                 set.UnionWith(type.GetMembers(all).Select(m => m.Name.Split('`')[0]));
             }
 

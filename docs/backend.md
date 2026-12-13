@@ -1,6 +1,6 @@
 # Backend
 
-`Recall.Server` is the backend API. It uses .NET 10, CQRS with MediatR, and EF Core on SQLite. The rules for each pattern are in `docs/backend/`.
+`Recall.Server` is the backend API. It uses .NET 11, CQRS with MediatR, and EF Core on SQLite. The rules for each pattern are in `docs/backend/`.
 
 ## Domain structure
 
@@ -245,7 +245,7 @@ The server applies migrations at startup. Before them, `SqliteFile.PrepareAsync`
 
 The SQLite engine comes from `BackWave.Sqlite`, which pulls SQLite 3.53.4 through the `SQLite` package. SQLite through 3.51.2 can corrupt a WAL database when two connections write or checkpoint at the same instant ([WAL, section 11](https://sqlite.org/wal.html)). The bug is fixed in 3.51.3. `SqliteEngineTests` fails on an older engine. If a package update pulls an older engine, pin a fixed engine in `Directory.Packages.props`.
 
-`ModelSnapshotTests` fails when the committed model snapshot is not the snapshot that the next migration writes. This includes a model change with no DDL, such as a new navigation, which `dotnet ef migrations has-pending-model-changes` does not find. The test ignores the `using` lines and the `ProductVersion` annotation. To correct the failure, add a migration in the change that changed the model. For a change with no DDL, the `Up` and `Down` of the migration are empty. An update of EF Core that changes the generated code also fails the test. Correct it the same way.
+`ModelSnapshotTests` fails when the committed model snapshot is not the snapshot that the next migration writes. This includes a model change with no DDL, such as a new navigation, which `dotnet ef migrations has-pending-model-changes` does not find. The test substitutes the last migration ID for the probe ID and ignores the `ProductVersion` annotation. To correct the failure, add a migration in the change that changed the model. For a change with no DDL, the `Up` and `Down` of the migration are empty. An update of EF Core that changes the generated code also fails the test. Correct it the same way.
 
 ## File store
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const fakeModel = /Fake Model One|fake-model-1/
 
-const fakeBinary = fileURLToPath(new URL('../../../../tests/Recall.FakeModelProvider/bin/Debug/net10.0/Recall.FakeModelProvider.dll', import.meta.url))
+const fakeBinary = fileURLToPath(new URL('../../../../tests/Recall.FakeModelProvider/bin/Debug/net11.0/Recall.FakeModelProvider.dll', import.meta.url))
 
 const freePort = () =>
   new Promise((resolve, reject) => {

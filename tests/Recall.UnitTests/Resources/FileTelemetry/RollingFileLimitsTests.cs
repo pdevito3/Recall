@@ -46,10 +46,9 @@ public class RollingFileLimitsTests
                 for (var number = 0; number < linesSent; number++)
                     logger.Information("A line");
             });
-            var first = await Task.WhenAny(calls, Task.Delay(TimeSpan.FromSeconds(30)));
+            await calls.WaitAsync(TimeSpan.FromSeconds(30));
 
             // Assert
-            first.ShouldBe(calls, "A logging call waited for the disk.");
             console.ToString().ShouldContain(FileSinkFailureNotice.Text);
             diskIsBack.Set();
             await logger.DisposeAsync();

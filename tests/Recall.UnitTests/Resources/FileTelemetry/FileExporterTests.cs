@@ -18,7 +18,7 @@ public class FileExporterTests
     [
         .. Directory.GetFiles(folder)
             .SelectMany(File.ReadLines)
-            .Select(line => JsonDocument.Parse(line).RootElement),
+            .Select(line => JsonElement.Parse(line)),
     ];
 
     [Test]
@@ -235,7 +235,7 @@ public class FileExporterTests
             // Assert
             exporter.Failures.ShouldBe(1);
             LinesIn(folder).ShouldHaveSingleItem().GetProperty("name").GetString().ShouldBe("next");
-            var warning = JsonDocument.Parse(console.ToString().Trim()).RootElement;
+            var warning = JsonElement.Parse(console.ToString().Trim());
             warning.GetProperty("@l").GetString().ShouldBe("Warning");
             warning.GetProperty("Cause").GetString().ShouldBe("broken ToString");
         }

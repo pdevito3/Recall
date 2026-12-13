@@ -14,8 +14,8 @@ internal sealed partial class ContractFixtures(string directory)
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    private readonly Dictionary<string, string> _stableIds = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _stableSequences = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _stableIds = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, string> _stableSequences = [with(StringComparer.Ordinal)];
 
     public static bool Saving => Environment.GetEnvironmentVariable("RECALL_SAVE_FIXTURES") == "1";
 

@@ -96,7 +96,6 @@ public partial class CloudTranscriptionTests
         await using var scenario = await ChosenAsync();
         scenario.Fake.Behavior.Mode = FakeMode.Hold;
         scenario.Fake.Behavior.DelayMs = 120_000;
-        scenario.Fake.Behavior.AudioFaultCalls = 1;
         var limits = idleLimit
             ? new ProviderLimits { AudioIdle = TimeSpan.FromSeconds(1) }
             : new ProviderLimits { AudioCall = TimeSpan.FromSeconds(1) };
@@ -106,6 +105,7 @@ public partial class CloudTranscriptionTests
         // Act
         await Should.ThrowAsync<JobSafeTextException>(() => RunCloudAsync(firstTry, scenario, recording));
         var waiting = await scenario.Client.GetRecordingAsync(recording.Id);
+        scenario.Fake.Behavior.Mode = FakeMode.Normal;
         await RunCloudAsync(JobWith(CloudEngine()), scenario, recording);
 
         // Assert

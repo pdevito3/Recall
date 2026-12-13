@@ -43,7 +43,7 @@ public sealed class SqliteWriterLine : DbCommandInterceptor
     internal static async Task<Turn> WaitForTurnAsync(DatabaseFacade database, CancellationToken cancellationToken)
     {
         var options = new SqliteConnectionStringBuilder(database.GetConnectionString());
-        var line = LinesByFile.GetOrAdd(FileOf(options), _ => new Line());
+        var line = LinesByFile.GetOrAdd(FileOf(options.DataSource), _ => new Line());
         var limit = TimeSpan.FromSeconds(options.DefaultTimeout);
         var asked = Stopwatch.GetTimestamp();
         var wait = line.Gate.WaitAsync(limit, cancellationToken);
@@ -82,12 +82,12 @@ public sealed class SqliteWriterLine : DbCommandInterceptor
     }
 
     internal static int WritersInLineWithTurnHolder(string connectionString)
-        => LinesByFile.TryGetValue(FileOf(new SqliteConnectionStringBuilder(connectionString)), out var line)
+        => LinesByFile.TryGetValue(FileOf(new SqliteConnectionStringBuilder(connectionString).DataSource), out var line)
             ? Volatile.Read(ref line.Writers)
             : 0;
 
     // One file can have many connection strings, such as a relative path, a path with ./, or other options.
-    private static string FileOf(SqliteConnectionStringBuilder options) => Path.GetFullPath(options.DataSource);
+    private static string FileOf(string dataSource) => Path.GetFullPath(dataSource);
 
     private static async Task<bool> WaitInLineAsync(Line line, TimeSpan limit, Task<bool> wait)
     {

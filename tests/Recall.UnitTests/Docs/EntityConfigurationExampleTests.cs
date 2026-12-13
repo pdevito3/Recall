@@ -3,6 +3,7 @@ namespace Recall.UnitTests.Docs;
 using Recall.Server.Databases;
 using Recall.Server.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
@@ -58,7 +59,7 @@ public class EntityConfigurationExampleTests
         // Arrange
         using var context = new RevisionContext();
         var index = context.Model.FindEntityType(typeof(Revision))!.GetIndexes().ShouldHaveSingleItem();
-        var column = index.Properties.ShouldHaveSingleItem().GetColumnName();
+        var column = index.Properties.ShouldHaveSingleItem().ShouldBeAssignableTo<IReadOnlyProperty>().GetColumnName();
         var failure = new DbUpdateException("An error occurred while saving the entity changes.",
             new SqliteException($"SQLite Error 19: 'UNIQUE constraint failed: {index.DeclaringEntityType.GetTableName()}.{column}'.", 19, 2067));
 

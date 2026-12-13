@@ -18,7 +18,7 @@ public sealed class RootLock
 
     private readonly string _area;
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, RootState> _roots = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, RootState> _roots = [with(StringComparer.Ordinal)];
 
     private RootLock(string area) => _area = area;
 

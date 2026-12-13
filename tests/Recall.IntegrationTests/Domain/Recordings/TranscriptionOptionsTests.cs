@@ -26,7 +26,8 @@ public class TranscriptionOptionsTests
         await using var app = BuildWith(minutes);
 
         // Act
-        var failure = Should.Throw<OptionsValidationException>(() => app.Services.GetRequiredService<IStartupValidator>().Validate());
+        var failure = await Should.ThrowAsync<OptionsValidationException>(async () =>
+            await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None));
 
         // Assert
         failure.Message.ShouldContain("ModelRetryMinutes");
@@ -39,6 +40,6 @@ public class TranscriptionOptionsTests
         await using var app = BuildWith("1");
 
         // Act and assert
-        Should.NotThrow(() => app.Services.GetRequiredService<IStartupValidator>().Validate());
+        await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
     }
 }

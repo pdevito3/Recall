@@ -114,14 +114,14 @@ internal static partial class MarkdownWords
         {
             if (JoinsItsNeighbours(rune))
             {
-                word.Append(rune.ToString());
+                word.Append(rune);
                 continue;
             }
 
             Add(word, counts, change);
             if (!Rune.IsWhiteSpace(rune) && !IsMarkOfTheForm(rune))
             {
-                word.Append(rune.ToString());
+                word.Append(rune);
                 Add(word, counts, change);
             }
         }

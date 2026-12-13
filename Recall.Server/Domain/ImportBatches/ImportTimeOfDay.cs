@@ -16,6 +16,7 @@ public static class ImportTimeOfDay
             return null;
 
         return TimeOnly.TryParseExact(value, Format, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            && Text(time) == value
             ? time
             : throw new ValidationException(field, "Give the time as HH:mm on a 24-hour clock, for example 21:30.");
     }

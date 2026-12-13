@@ -146,8 +146,11 @@ internal sealed record Spec(Names Names, IReadOnlyList<Field> Fields, Entrypoint
 
     public string ParentGraphStep => Parent is { } p ? $".Add{p.Entity}(out _)" : "";
 
-    private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
-        { "Id", "TenantId", "Version", "LastModifiedOn", "IsDeleted", "DomainEvents", "IdPrefix", "Create", "Update", "Delete", "AllowedActions" };
+    private static readonly HashSet<string> Reserved =
+    [
+        with(StringComparer.Ordinal),
+        "Id", "TenantId", "Version", "LastModifiedOn", "IsDeleted", "DomainEvents", "IdPrefix", "Create", "Update", "Delete", "AllowedActions"
+    ];
 
     private const string Usage = """
         Usage: dotnet run scripts/new-feature.cs -- <Entity> --fields "<Name:kind>, ..." [options]
@@ -232,12 +235,13 @@ internal sealed record Spec(Names Names, IReadOnlyList<Field> Fields, Entrypoint
     }
 
     // The variables of the code that the script writes, in the scopes where the variable of the parent goes
-    private static readonly HashSet<string> LocalNames = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> LocalNames =
+    [
+        with(StringComparer.Ordinal),
         "act", "add", "added", "admin", "caller", "ct", "delete", "dto", "graph", "listed", "loaded", "member", "parentId", "pause",
         "refusal", "request", "rival", "row", "seed", "services", "tenant", "tenantExists", "tenantId", "testingServiceScope",
         "underTest", "update", "user",
-    };
+    ];
 
     private static List<Field> ParseFields(string text)
     {
@@ -326,8 +330,9 @@ internal sealed record Spec(Names Names, IReadOnlyList<Field> Fields, Entrypoint
 
 internal static class Naming
 {
-    private static readonly HashSet<string> Keywords = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> Keywords =
+    [
+        with(StringComparer.Ordinal),
         "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const",
         "continue", "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern",
         "false", "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface",
@@ -335,7 +340,7 @@ internal static class Naming
         "private", "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc",
         "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked",
         "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
-    };
+    ];
 
     public static string Camel(string pascal) => char.ToLowerInvariant(pascal[0]) + pascal[1..];
 
@@ -721,7 +726,7 @@ internal sealed partial class Repo(string root, string app)
             throw new FeatureException($"The script could not find Down in {migration}. Add the permission line by hand.");
         var downStart = text.IndexOf($"{{{newline}", down, StringComparison.Ordinal) + 1 + newline.Length;
 
-        text = text.Insert(downStart, $"            migrationBuilder.DeletePermission(\"{n.PermissionName}\");{newline}{newline}");
+        text = text.Insert(downStart, $"        migrationBuilder.DeletePermission(\"{n.PermissionName}\");{newline}{newline}");
         File.WriteAllText(migration, text);
 
         return Directory.GetFiles(folder, $"*_{n.Migration}*.cs")
