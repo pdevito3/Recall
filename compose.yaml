@@ -21,6 +21,7 @@ services:
       - Auth__Providers__0__AllowHttp
       - Auth__OpenSignup
       - AllowedHosts
+      - TrustedProxies
       - Transcription__Threads
       - Transcription__ModelRetryMinutes
     volumes:

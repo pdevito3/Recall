@@ -228,16 +228,43 @@ public static class HostExtensions
     }
 
     /// <summary>
-    /// The proxy headers that the Server reads: only the scheme. Behind a proxy each client has the address of the proxy,
-    /// and a client can write X-Forwarded-For, so the limits of login starts and password tries read the address of the
-    /// connection (ADR 0024).
+    /// Takes the client address and the scheme from a peer that <see cref="TrustedProxies"/> holds, and only the hop that the proxy
+    /// wrote. With no trusted proxy, the forwarded headers middleware does not run, because with empty lists it trusts each peer.
     /// </summary>
-    public static ForwardedHeadersOptions ForwardedHeaderOptions()
+    public static WebApplication UseTrustedForwardedHeaders(this WebApplication app, TrustedProxies proxies)
     {
-        var options = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto };
-        options.KnownIPNetworks.Clear();
+        var warned = 0;
+        app.Use((context, next) =>
+        {
+            if (context.Connection.RemoteIpAddress is { } peer
+                && !proxies.Hold(peer)
+                && (context.Request.Headers.ContainsKey(ForwardedHeadersDefaults.XForwardedForHeaderName)
+                    || context.Request.Headers.ContainsKey(ForwardedHeadersDefaults.XForwardedProtoHeaderName))
+                && Interlocked.Exchange(ref warned, 1) == 0)
+            {
+                var address = peer.IsIPv4MappedToIPv6 ? peer.MapToIPv4() : peer;
+                Log.ForContext<TrustedProxies>().Here().Warning(
+                    "The Server ignored the X-Forwarded-For and X-Forwarded-Proto headers from {Peer}, because TrustedProxies does not hold it. If {Peer} is your reverse proxy, add it to TrustedProxies. The Server gives this warning once each time it starts",
+                    address.ToString());
+            }
+
+            return next(context);
+        });
+
+        if (proxies.Networks.Count == 0)
+            return app;
+
+        var options = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+            ForwardLimit = 1,
+        };
         options.KnownProxies.Clear();
-        return options;
+        options.KnownIPNetworks.Clear();
+        foreach (var network in proxies.Networks)
+            options.KnownIPNetworks.Add(network);
+        app.UseForwardedHeaders(options);
+        return app;
     }
 
     /// <summary>

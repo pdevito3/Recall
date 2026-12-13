@@ -1,37 +1,22 @@
 namespace Recall.UnitTests.Resources.Extensions;
 
 using System.Reflection;
-using Microsoft.AspNetCore.HttpOverrides;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Recall.ArchitectureFixtures;
 using Recall.Server.Resources.Extensions;
 using Shouldly;
 
-public class ForwardedHeaderOptionsTests
+public class ForwardedForReadTests
 {
     [Test]
-    public void the_server_reads_no_client_address_from_a_proxy_header()
-    {
-        // Arrange
-        var options = HostExtensions.ForwardedHeaderOptions();
-
-        // Act
-        var readsForwardedFor = options.ForwardedHeaders.HasFlag(ForwardedHeaders.XForwardedFor);
-
-        // Assert
-        readsForwardedFor.ShouldBeFalse("A client can write X-Forwarded-For, so it could pick the address that the "
-            + "limits of login starts and password tries count (ADR 0024). Read only XForwardedProto in "
-            + "HostExtensions.ForwardedHeaderOptions.");
-    }
-
-    [Test]
-    public void no_server_code_reads_the_forwarded_for_header()
+    public void no_server_code_but_the_host_wiring_names_the_forwarded_for_header()
     {
         // Act & Assert
-        ForwardedForReads(typeof(HostExtensions).Assembly).ShouldBeEmpty(
+        ForwardedForReads(typeof(HostExtensions).Assembly).ShouldBe(["Recall.Server.Resources.Extensions.HostExtensions"],
             "A client can write X-Forwarded-For, so a limit or a log that reads it counts the address that the client "
-            + "picks (ADR 0024). Read http.Connection.RemoteIpAddress, and for a bucket use ConnectionAddress.BucketOf.");
+            + "picks (ADR 0024). Read http.Connection.RemoteIpAddress, which the forwarded headers middleware of "
+            + "HostExtensions sets only from a proxy in TrustedProxies, and for a bucket use ConnectionAddress.BucketOf.");
     }
 
     [Test]

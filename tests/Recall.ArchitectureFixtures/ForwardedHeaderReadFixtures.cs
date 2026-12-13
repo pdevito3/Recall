@@ -1,4 +1,4 @@
-// Each type in this file is a fixture for ForwardedHeaderOptionsTests. A type named "Clean..." breaks no rule. Each
+// Each type in this file is a fixture for ForwardedForReadTests. A type named "Clean..." breaks no rule. Each
 // other type reads the client address from a proxy header in one way. Do not fix the violations.
 
 namespace Recall.ArchitectureFixtures.Resources.Entrypoints.ForwardedHeaderReads;
