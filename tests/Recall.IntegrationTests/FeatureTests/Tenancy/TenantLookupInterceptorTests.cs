@@ -35,6 +35,9 @@ public class TenantLookupInterceptorTests : TestBase
         public Task<LiveUser?> FindLiveUserAsync(string userIdentifier, CancellationToken cancellationToken = default)
             => Task.FromResult<LiveUser?>(new LiveUser("usr_1", tenantId));
 
+        public Task<LiveUser?> FindLinkedUserAsync(string issuer, string subject, CancellationToken cancellationToken = default)
+            => Task.FromResult<LiveUser?>(null);
+
         public Task InvalidateCacheAsync(string userIdentifier, CancellationToken cancellationToken = default)
         {
             Invalidations.Add(userIdentifier);

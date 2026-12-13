@@ -1,6 +1,11 @@
 namespace Recall.FunctionalTests.Auth;
 
 using System.Net;
+using Recall.Server.Auth;
+using Recall.Server.Auth.Entities;
+using Recall.Server.Domain.Agents;
+using Recall.Server.Domain.Agents.Models;
+using Recall.Server.Domain.Users;
 using Shouldly;
 
 public class JwtPathTests
@@ -91,6 +96,47 @@ public class JwtPathTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task a_delegated_agent_acts_for_the_person_whose_link_has_the_issuer_and_the_subject_of_the_token()
+    {
+        // Arrange
+        // LastTenantTests counts the tenants of Open, so the tenant of this test goes on another host.
+        var host = AuthHosts.FirstPartyClient;
+        var (admin, _) = await PatPeople.AddTenantAsync(host);
+        var clientId = $"agent-{Guid.NewGuid():N}";
+        var otherSubject = $"other-{Guid.NewGuid():N}";
+        await host.WithDatabaseAsync(async db =>
+        {
+            db.Agents.Add(Agent.Create(new AgentForCreation
+            {
+                TenantId = admin.TenantId, Name = "Clinic assistant", ClientId = clientId, Mode = AgentMode.Delegated().Value,
+                Permissions = [Permission.ManageTenant().Value],
+            }, Caller.AllTenantsManager.Instance));
+            // A plain member whose link at another issuer has the sub of the admin too, so a lookup that ignored the issuer could act for her.
+            var other = User.CreateFromLogin(NewPerson.FromClaims(new Profile("Grace", "Hopper", "Grace Hopper", null, otherSubject[..20])), admin.TenantId, []);
+            db.Users.Add(other);
+            var now = TimeProvider.System.GetUtcNow();
+            db.Set<ExternalLogin>().Add(new ExternalLogin { Issuer = AuthFlowFactory.OtherIssuer, Subject = admin.Subject, UserId = other.Id, CreatedAt = now, LastLoginAt = now });
+            db.Set<ExternalLogin>().Add(new ExternalLogin { Issuer = AuthFlowFactory.OtherIssuer, Subject = otherSubject, UserId = other.Id, CreatedAt = now, LastLoginAt = now });
+            return await db.SaveChangesAsync();
+        });
+
+        // Act
+        var linkedTools = await ToolsOfAsync(host, admin.Subject, clientId);
+        var otherIssuerTools = await ToolsOfAsync(host, otherSubject, clientId);
+
+        // Assert
+        linkedTools.ShouldContain("update_tenant");
+        otherIssuerTools.ShouldBeEmpty();
+    }
+
+    private static async Task<List<string>> ToolsOfAsync(AuthFlowFactory host, string subject, string clientId)
+    {
+        using var client = PatPeople.ClientWith(host, host.Provider.SignJwt(new Dictionary<string, object> { ["sub"] = subject, ["azp"] = clientId }));
+        await using var mcp = await PatPeople.McpAsync(client);
+        return (await mcp.ListToolsAsync()).Select(tool => tool.Name).ToList();
     }
 
     [Test]

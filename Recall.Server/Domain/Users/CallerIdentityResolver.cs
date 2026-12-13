@@ -38,13 +38,14 @@ public interface ICallerIdentityResolver
 /// the <c>sub</c>.</item>
 /// <item>A client with a live machine agent in a live tenant is a <see cref="CallerIdentity.MachineAgent"/>, whatever
 /// the <c>sub</c>.</item>
-/// <item>A token whose <c>sub</c> names a live app user in tenant T is a
-/// <see cref="CallerIdentity.DelegatedAgent"/> when T has a live delegated agent for its client.</item>
+/// <item>A token whose <c>iss</c> and <c>sub</c> match the external login link of a live app user in tenant T, or whose
+/// <c>sub</c> is the identifier of such a user, is a <see cref="CallerIdentity.DelegatedAgent"/> when T has a live
+/// delegated agent for its client. The link wins.</item>
 /// <item>Any other token is an <see cref="CallerIdentity.UnknownClient"/>.</item>
 /// </list>
 /// The operator's bindings (the allow-lists and the machine agents) come before the <c>sub</c>, because a tenant admin
-/// writes the identifiers of users. A user record with the service-account <c>sub</c> of a client cannot take the
-/// client from its binding.
+/// adds the users, and a link can name a provider <c>sub</c>. A user or a link with the service-account <c>sub</c> of a
+/// client cannot take the client from its binding.
 /// </summary>
 public sealed class CallerIdentityResolver(
     ICurrentUserService currentUserService,
@@ -67,6 +68,7 @@ public sealed class CallerIdentityResolver(
             systemTenantAccess.IsGranted,
             systemTenantAccess.JournalOwner,
             currentUserService.IsAuthenticated,
+            currentUserService.GetClaimValue("iss"),
             currentUserService.UserIdentifier,
             currentUserService.ClientId,
             PatClaims.Read(currentUserService.User));
@@ -114,12 +116,20 @@ public sealed class CallerIdentityResolver(
             return new CallerIdentity.MachineAgent(machineAgent.AgentId, clientId, machineAgent.TenantId);
 
         if (token.Subject is { } delegatingUser
-            && await tenantIdProvider.FindLiveUserAsync(delegatingUser, cancellationToken) is { } liveUser
+            && await DelegatingUserAsync(token.Issuer, delegatingUser, cancellationToken) is { } liveUser
             && await agentDirectory.FindDelegatedAgentAsync(liveUser.TenantId, clientId, cancellationToken) is { } agentId)
             return new CallerIdentity.DelegatedAgent(agentId, clientId, delegatingUser, liveUser);
 
         return new CallerIdentity.UnknownClient(clientId);
     }
 
-    private sealed record Token(bool IsSystem, Databases.JournalOwner? JournalOwner, bool IsAuthenticated, string? Subject, string? ClientId, PatClaims? Pat);
+    // A provider token names its person with the provider sub, which a login links to the user. A user from before the
+    // links has the provider sub as its identifier. The fallback is safe only because the identifier of each newer user is
+    // its own usr_ ID, and AuthExtensions.NamesAnAppSession refuses a provider token whose sub has that prefix. Without that
+    // check, a provider token could pose as any user.
+    private async Task<LiveUser?> DelegatingUserAsync(string? issuer, string subject, CancellationToken cancellationToken)
+        => (issuer is null ? null : await tenantIdProvider.FindLinkedUserAsync(issuer, subject, cancellationToken))
+            ?? await tenantIdProvider.FindLiveUserAsync(subject, cancellationToken);
+
+    private sealed record Token(bool IsSystem, Databases.JournalOwner? JournalOwner, bool IsAuthenticated, string? Issuer, string? Subject, string? ClientId, PatClaims? Pat);
 }
