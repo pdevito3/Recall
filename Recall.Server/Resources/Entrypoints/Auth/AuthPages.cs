@@ -247,7 +247,7 @@ public static class AuthPages
         BasePolicy);
 
     public const string UnknownOAuthClientMessage =
-        "Recall does not know this app, or the app asked to return to an address that it may not use. Nothing was shared.";
+        "No Admin of this Recall added this app, or the app asked to return to an address that it may not use. Nothing was shared. An Admin adds apps in Settings, under Connected apps.";
 
     public static IResult UnknownOAuthClient() => Page(
         StatusCodes.Status400BadRequest, "This app cannot sign in", $"<p>{E(UnknownOAuthClientMessage)}</p>");

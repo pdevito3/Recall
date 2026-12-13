@@ -653,7 +653,7 @@ Other paths of the server do not get `resource_metadata`. A delegated agent of t
 
 ## OAuth for MCP clients
 
-An MCP client that cannot send a custom header, such as Claude Desktop or a claude.ai connector, signs in to Recall with the authorization code flow and PKCE (`S256`). It gets a [personal access token](#personal-access-tokens) with a refresh token. The rules are in [the spec](specs/oauth-for-mcp-clients.md), and [ADR 0030](adr/0030-mcp-clients-sign-in-with-oauth-to-recall.md) gives the reasons.
+An MCP client that an Admin added, such as Claude, Codex, or VS Code, signs in to Recall with the authorization code flow and PKCE (`S256`). It gets a [personal access token](#personal-access-tokens) with a refresh token. The rules are in [the spec](specs/oauth-for-mcp-clients.md), and [ADR 0030](adr/0030-mcp-clients-sign-in-with-oauth-to-recall.md) gives the reasons.
 
 | Path | Method | Content |
 |---|---|---|
@@ -662,25 +662,25 @@ An MCP client that cannot send a custom header, such as Claude Desktop or a clau
 | `/oauth/authorize` | POST | The consent form. It needs the web session cookie and an `Origin` of this server. `Allow` redirects with `code`, `state`, and `iss`, and `Deny` with `error=access_denied`. |
 | `/oauth/token` | POST | `grant_type=authorization_code` with `code`, `code_verifier`, `redirect_uri`, and `client_id`, or `grant_type=refresh_token` with `refresh_token` and an optional `retry_key` |
 
-Recall knows these public clients, and no other:
+### Connected apps
 
-| Client ID | Redirect |
-|---|---|
-| `claude-code` | An http loopback address on any port: `127.0.0.1`, `[::1]`, or `localhost` |
-| `claude-desktop` | The same |
-| `claude-ai` | Exactly `https://claude.ai/api/mcp/auth_callback`, for claude.ai, Desktop, and mobile |
+An app signs in only with a client ID that an Admin added in Settings, under **Connected apps**. A person with `manage_user_access` manages the list, as the login providers. Each app has a fixed client ID, a name that the consent page and the token list show, and up to 10 redirect URIs. A redirect must equal a URI of the app, or be an http loopback URI of the app (`127.0.0.1`, `[::1]`, or `localhost`) with the same host and path on any port (RFC 8252 section 7.3). Each other URI must be https. Any other client ID, or a redirect that its app does not allow, gets an error page and no redirect.
 
-For Claude Code:
+The page offers these presets, which an Admin adds with one click. The page also shows the MCP URL and these steps. The [spec](specs/oauth-for-mcp-clients.md#presets) cites the docs of each.
 
-```bash
-claude mcp add-json --scope user recall '{"type":"http","url":"https://recall.example.com/mcp","oauth":{"clientId":"claude-code","callbackPort":2233}}'
-```
+| Preset | Client ID | Redirect URIs | The person connects it with |
+|---|---|---|---|
+| Claude | `claude` | `http://localhost/callback`, `http://127.0.0.1/callback`, `https://claude.ai/api/mcp/auth_callback` | Claude Code: `claude mcp add --transport http --client-id claude recall https://recall.example.com/mcp`. claude.ai, Desktop, and mobile: Customize > Connectors > Add custom connector, the MCP URL, and `claude` as the OAuth client ID under Use your own OAuth client, with no secret |
+| OpenAI Codex | `codex` | `http://127.0.0.1/callback` | `codex mcp add recall --url https://recall.example.com/mcp --oauth-client-id codex`. The IDE extension reads the same `~/.codex/config.toml` |
+| GitHub Copilot (VS Code) | `vscode` | `http://127.0.0.1/`, `https://vscode.dev/redirect`, `https://insiders.vscode.dev/redirect` | `"oauth": { "clientId": "vscode" }` on the server in `mcp.json`, or `vscode` in the prompt that VS Code shows |
 
-For a claude.ai connector, type `claude-ai` as the OAuth client ID in the dialog of the connector, with no secret. claude.ai must reach the server over public https. Recall has no dynamic client registration and no client ID metadata documents yet.
+The hosted Claude apps reach Recall from the servers of Anthropic, so they work only with a Recall on public https. Claude Code, Codex, and VS Code run the browser and the redirect on the computer of the person, so a Recall on a home network works.
+
+An Admin can add any other app with its client ID and redirect URIs. A change of an app keeps each of its sign-ins. A delete of an app ends each of its sign-ins, in each tenant, and removes its unused codes. Recall has no dynamic client registration and no client ID metadata documents.
 
 The consent page offers each permission that the person holds, the journal access, and the job tools to the Owner only, with the rules of a token create. The code works one time for 2 minutes, only at `/oauth/token`, and a native code does not work there. The access token is `rcl_pat_…` and lives 900 seconds. The refresh token rotates and follows the rules of a [native refresh](#refresh), and an old one ends the sign-in. `/auth/token` refreshes only a native session.
 
-The sign-in is a row of `auth_sessions` with the kind `oauth`, named after its client, so it is in the token list of its person. A revoke, `revoke-others`, and a delete of the user end it, and its start records `access_token_created`. `/auth/me` shows it as `client_kind: "pat"`.
+The sign-in is a row of `auth_sessions` with the kind `oauth` and the client ID of its app, named after the app, so it is in the token list of its person. A revoke, `revoke-others`, a delete of the user, and a delete of the app end it, and its start records `access_token_created`. `/auth/me` shows it as `client_kind: "pat"`.
 
 ## Personal access tokens
 

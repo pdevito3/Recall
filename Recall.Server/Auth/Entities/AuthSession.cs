@@ -51,6 +51,10 @@ public sealed record AuthSession
     public RevokeReason? RevokedReason { get; init; }
     public string? Name { get; init; }
     public string? Grant { get; init; }
+
+    /// <summary>The connected app of an <see cref="SessionKind.OAuth"/> row, so a delete of the app ends the row (OA-9).</summary>
+    public string? ClientId { get; init; }
+
     public DateTimeOffset? LastUsedAt { get; init; }
 
     public override string ToString() => $"[session {Id}]";
@@ -69,6 +73,7 @@ public sealed class AuthSessionConfiguration : IEntityTypeConfiguration<AuthSess
                 + "OR (client_kind IN ('native', 'oauth') AND refresh_family_hash IS NOT NULL AND refresh_hash IS NOT NULL)");
             table.HasCheckConstraint("ck_auth_sessions_name", "(client_kind IN ('pat', 'oauth')) = (name IS NOT NULL)");
             table.HasCheckConstraint("ck_auth_sessions_grant", "(client_kind IN ('pat', 'oauth')) = (\"grant\" IS NOT NULL)");
+            table.HasCheckConstraint("ck_auth_sessions_client_id", "(client_kind = 'oauth') = (client_id IS NOT NULL)");
             table.HasCheckConstraint("ck_auth_sessions_last_used_at", "client_kind IN ('pat', 'oauth') OR last_used_at IS NULL");
         });
 
@@ -86,6 +91,7 @@ public sealed class AuthSessionConfiguration : IEntityTypeConfiguration<AuthSess
         builder.Property(e => e.RevokedReason).HasConversion(RevokeReasonText.Converter).HasMaxLength(RevokeReasonText.MaxLength);
         builder.Property(e => e.Name).HasMaxLength(AuthSession.NameMaxLength);
         builder.Property(e => e.Grant).HasMaxLength(AuthSession.GrantMaxLength);
+        builder.Property(e => e.ClientId).HasMaxLength(AppCode.ClientIdMaxLength).UseCollation(EntityId.Collation);
 
         builder.HasOne<User>()
             .WithMany()

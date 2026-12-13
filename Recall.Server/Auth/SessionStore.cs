@@ -187,7 +187,7 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
     /// Starts the PAT of an OAuth client (ADR 0030): an access token with the prefix of a PAT and the bearer lifetime, and a refresh
     /// token of a native session. It records <c>access_token_created</c> in the same save (OA-9). Null when the user is gone.
     /// </summary>
-    public async Task<TokenPair?> StartConnectedAppAsync(string userId, string clientName, TokenGrant grant, CancellationToken cancellationToken)
+    public async Task<TokenPair?> StartConnectedAppAsync(string userId, string clientId, string clientName, TokenGrant grant, CancellationToken cancellationToken)
     {
         // A token request has no caller, so the tenant filter would hide the user.
         var user = await dbContext.Users
@@ -215,6 +215,7 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
             CreatedAt = now,
             Name = clientName,
             Grant = grant.Encode(),
+            ClientId = clientId,
         };
         dbContext.Set<AuthSession>().Add(session);
         dbContext.RecordAction(new AccessTokenCreated(AuditSubject.Of(user), session.Id, clientName, session.Grant, session.ExpiresAt));
@@ -452,6 +453,30 @@ public sealed class SessionStore(AppDbContext dbContext, TimeProvider timeProvid
             .TagWithOperationCallSite("auth.sessions.end_sign_ins_app_codes")
             .Where(c => c.UserId == userId)
             .ToListAsync(cancellationToken));
+    }
+
+    /// <summary>
+    /// Marks each sign-in of a connected app as ended, and removes each unused code of the app, in the next save of
+    /// <paramref name="dbContext"/>, so they end in the save of the delete of the app, in each tenant (OA-9). Gives the count of ended sign-ins.
+    /// </summary>
+    public static async Task<int> EndConnectedAppInSaveAsync(AppDbContext dbContext, string clientId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var sessions = await dbContext.Set<AuthSession>()
+            .TagWithOperationCallSite("auth.sessions.end_connected_app")
+            .Where(s => s.ClientKind == SessionKind.OAuth && s.ClientId == clientId && s.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+        foreach (var session in sessions)
+        {
+            var entry = dbContext.Entry(session);
+            entry.Property(s => s.RevokedAt).CurrentValue = now;
+            entry.Property(s => s.RevokedReason).CurrentValue = RevokeReason.TokenRevoked;
+        }
+
+        dbContext.Set<AppCode>().RemoveRange(await dbContext.Set<AppCode>()
+            .TagWithOperationCallSite("auth.sessions.end_connected_app_codes")
+            .Where(c => c.ClientId == clientId)
+            .ToListAsync(cancellationToken));
+        return sessions.Count;
     }
 
     /// <summary>

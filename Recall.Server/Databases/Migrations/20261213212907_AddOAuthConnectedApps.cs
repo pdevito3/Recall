@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Recall.Server.Databases.Migrations;
 
 /// <inheritdoc />
-public partial class _20261213201529_AddOAuthConnectedApps : Migration
+public partial class _20261213212907_AddOAuthConnectedApps : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -32,6 +32,14 @@ public partial class _20261213201529_AddOAuthConnectedApps : Migration
 
         migrationBuilder.AddColumn<string>(
             name: "client_id",
+            table: "auth_sessions",
+            type: "TEXT",
+            maxLength: 100,
+            nullable: true,
+            collation: "BINARY");
+
+        migrationBuilder.AddColumn<string>(
+            name: "client_id",
             table: "auth_app_codes",
             type: "TEXT",
             maxLength: 100,
@@ -43,6 +51,26 @@ public partial class _20261213201529_AddOAuthConnectedApps : Migration
             type: "TEXT",
             maxLength: 1000,
             nullable: true);
+
+        migrationBuilder.CreateTable(
+            name: "auth_connected_apps",
+            columns: table => new
+            {
+                client_id = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false, collation: "BINARY"),
+                name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                redirect_uris = table.Column<string>(type: "TEXT", maxLength: 5130, nullable: false),
+                created_at = table.Column<string>(type: "TEXT", nullable: false),
+                version = table.Column<uint>(type: "INTEGER", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_auth_connected_apps", x => x.client_id);
+            });
+
+        migrationBuilder.AddCheckConstraint(
+            name: "ck_auth_sessions_client_id",
+            table: "auth_sessions",
+            sql: "(client_kind = 'oauth') = (client_id IS NOT NULL)");
 
         migrationBuilder.AddCheckConstraint(
             name: "ck_auth_sessions_client_kind",
@@ -73,11 +101,29 @@ public partial class _20261213201529_AddOAuthConnectedApps : Migration
             name: "ck_auth_app_codes_client",
             table: "auth_app_codes",
             sql: "(client_id IS NULL) = (\"grant\" IS NULL)");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_auth_connected_apps_client_id",
+            table: "auth_connected_apps",
+            column: "client_id",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_auth_connected_apps_created_at",
+            table: "auth_connected_apps",
+            column: "created_at");
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.DropTable(
+            name: "auth_connected_apps");
+
+        migrationBuilder.DropCheckConstraint(
+            name: "ck_auth_sessions_client_id",
+            table: "auth_sessions");
+
         migrationBuilder.DropCheckConstraint(
             name: "ck_auth_sessions_client_kind",
             table: "auth_sessions");
@@ -101,6 +147,10 @@ public partial class _20261213201529_AddOAuthConnectedApps : Migration
         migrationBuilder.DropCheckConstraint(
             name: "ck_auth_app_codes_client",
             table: "auth_app_codes");
+
+        migrationBuilder.DropColumn(
+            name: "client_id",
+            table: "auth_sessions");
 
         migrationBuilder.DropColumn(
             name: "client_id",

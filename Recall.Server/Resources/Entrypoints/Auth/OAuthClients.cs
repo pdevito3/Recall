@@ -1,64 +1,31 @@
 namespace Recall.Server.Resources.Entrypoints.Auth;
 
-using System.Globalization;
-using System.Text.RegularExpressions;
 using Recall.Server.Auth;
 using Recall.Server.Auth.Entities;
+using Recall.Server.Domain.ConnectedApps;
 using Recall.Server.Resources.Entrypoints.Jobs;
 
-/// <summary>A public OAuth client that Recall knows. A null <paramref name="Callback"/> takes a loopback redirect on any port.</summary>
-public sealed record OAuthClient(string Id, string DisplayName, string? Callback)
-{
-    public bool Allows(string redirectUri) => Callback is null ? OAuthClients.IsLoopback(redirectUri) : redirectUri == Callback;
-}
-
-/// <summary>The clients of OA-2. A client with no entry here gets no sign-in.</summary>
-public static partial class OAuthClients
-{
-    /// <summary>The callback of the hosted Claude apps: claude.ai, Desktop, and mobile.</summary>
-    public const string ClaudeAiCallback = "https://claude.ai/api/mcp/auth_callback";
-
-    public static IReadOnlyList<OAuthClient> All { get; } =
-    [
-        new("claude-code", "Claude Code", null),
-        new("claude-desktop", "Claude Desktop", null),
-        new("claude-ai", "Claude", ClaudeAiCallback),
-    ];
-
-    public static OAuthClient? Find(string? id) => All.FirstOrDefault(client => client.Id == id);
-
-    // RFC 8252 section 7.3, with localhost too, because Claude Code sends it.
-    public static bool IsLoopback(string redirectUri)
-    {
-        var match = LoopbackPattern().Match(redirectUri);
-        return match.Success && int.Parse(match.Groups["port"].ValueSpan, CultureInfo.InvariantCulture) <= ushort.MaxValue;
-    }
-
-    [GeneratedRegex(@"\Ahttp://(?:127\.0\.0\.1|\[::1\]|localhost):(?<port>[1-9][0-9]{0,4})(?:/[A-Za-z0-9._~/-]*)?\z", RegexOptions.CultureInvariant)]
-    private static partial Regex LoopbackPattern();
-}
-
 /// <summary>An authorization request that passed each check of OA-2 and OA-3.</summary>
-public sealed record ConsentRequest(OAuthClient Client, string RedirectUri, string Challenge, string State)
+public sealed record ConsentRequest(ConnectedApp Client, string RedirectUri, string Challenge, string State)
 {
-    public override string ToString() => $"[authorize request of {Client.Id}]";
+    public override string ToString() => $"[authorize request of {Client.ClientId}]";
 
     /// <summary>The query of the request, so the login page can return to it and the consent form can post it.</summary>
     public IReadOnlyList<(string Name, string Value)> Fields =>
     [
-        ("response_type", "code"), ("client_id", Client.Id), ("redirect_uri", RedirectUri),
+        ("response_type", "code"), ("client_id", Client.ClientId), ("redirect_uri", RedirectUri),
         ("code_challenge", Challenge), ("code_challenge_method", "S256"), ("state", State),
     ];
 
     public string RedirectWith(params (string Name, string Value)[] values) => OAuthRedirect.With(RedirectUri, values);
 
     /// <summary>
-    /// Reads the values of OA-2 and OA-3 with <paramref name="value"/>, which gives null for a missing or a repeated name. A redirect is
-    /// safe only after its client allows it, so a bad client or redirect gives <see cref="AuthorizeParse.NoClient"/>.
+    /// Reads the values of OA-2 and OA-3 with <paramref name="value"/>, which gives null for a missing or a repeated name.
+    /// <paramref name="client"/> is the connected app of the <c>client_id</c>, or null when no Admin added one. A redirect is safe only
+    /// after its client allows it, so a bad client or redirect gives <see cref="AuthorizeParse.NoClient"/>.
     /// </summary>
-    public static AuthorizeParse Parse(Func<string, string?> value, string origin)
+    public static AuthorizeParse Parse(Func<string, string?> value, ConnectedApp? client, string origin)
     {
-        var client = OAuthClients.Find(value("client_id"));
         if (client is null || value("redirect_uri") is not { Length: <= LoginAttempt.NativeRedirectMaxLength } redirect || !client.Allows(redirect))
             return new AuthorizeParse.NoClient();
 

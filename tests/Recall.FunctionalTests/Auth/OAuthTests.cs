@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Recall.Server.Auth;
 using Recall.Server.Auth.Entities;
+using Recall.Server.Domain.ConnectedApps;
 using Recall.Server.Domain.Users;
 using Recall.Server.Resources.Entrypoints.Auth;
 using Shouldly;
@@ -19,6 +20,32 @@ public class OAuthTests
     private const string Loopback = "http://127.0.0.1:2233/callback";
 
     private static AuthFlowFactory Host => AuthHosts.Open;
+
+    private static readonly string[] Loopbacks = ["http://127.0.0.1/callback", "http://[::1]/callback", "http://localhost/callback"];
+    private static readonly string[] HostedCallback = ["https://claude.ai/api/mcp/auth_callback"];
+
+    /// <summary>The apps that these tests sign in with, as an Admin adds them (OA-2). A client ID with no row gets no sign-in.</summary>
+    [Before(Class)]
+    public static async Task AddAppsAsync()
+    {
+        foreach (var host in new[] { AuthHosts.Open, AuthHosts.Password })
+        {
+            await host.WithDatabaseAsync(async db =>
+            {
+                foreach (var (id, name, uris) in new[]
+                {
+                    ("claude-code", "Claude Code", Loopbacks),
+                    ("claude-desktop", "Claude Desktop", Loopbacks),
+                    ("claude-ai", "Claude", HostedCallback),
+                })
+                {
+                    if (!await db.ConnectedApps.AnyAsync(a => a.ClientId == id))
+                        db.ConnectedApps.Add(ConnectedApp.Add(id, new ConnectedAppForm(name, uris), TimeProvider.System.GetUtcNow()));
+                }
+                return await db.SaveChangesAsync();
+            });
+        }
+    }
 
     private sealed record App(string ClientId, string Redirect, string Verifier, string State)
     {
@@ -50,6 +77,18 @@ public class OAuthTests
         return browser.SendAsync(request);
     }
 
+    private const string Apps = "/api/v1/connected-apps";
+
+    private static async Task<HttpResponseMessage> ApiAsync(AuthBrowser browser, HttpMethod method, string url, object? body = null)
+    {
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Add("X-CSRF", "1");
+        request.Headers.Add(PageUserCheck.Header, await browser.UserOfSessionAsync());
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
+        return await browser.SendAsync(request);
+    }
+
     private static Dictionary<string, string> QueryOf(Uri location)
         => QueryHelpers.ParseQuery(location.Query).ToDictionary(pair => pair.Key, pair => pair.Value.ToString());
 
@@ -67,11 +106,14 @@ public class OAuthTests
     }
 
     /// <summary>A signed-in admin who allows the app, and the code that the app gets.</summary>
-    private static async Task<(AuthBrowser Browser, PatPerson Admin, string Code)> AllowAsync(App app, string journal = "none", params string[] permissions)
+    private static async Task<(AuthBrowser Browser, PatPerson Admin, string Code)> AllowAsync(
+        App app, string journal = "none", string? admitClient = null, params string[] permissions)
     {
         var (admin, _) = await PatPeople.AddTenantAsync(Host);
         var browser = new AuthBrowser(Host);
         await browser.LoginWebAsync(admin.Subject);
+        if (admitClient is not null)
+            (await ApiAsync(browser, HttpMethod.Post, Apps, new { clientId = admitClient, name = "My agent", redirectUris = Loopbacks })).EnsureSuccessStatusCode();
         var allowed = await PostConsentAsync(browser, app, "allow", journal, permissions: permissions);
         allowed.StatusCode.ShouldBe(HttpStatusCode.Redirect);
         var query = QueryOf(allowed.Headers.Location!);
@@ -320,7 +362,7 @@ public class OAuthTests
         // Arrange
         var manageApp = App.New();
         var plainApp = App.New();
-        var (browser, _, manageCode) = await AllowAsync(manageApp, "read", Permission.ManageTenant().Value);
+        var (browser, _, manageCode) = await AllowAsync(manageApp, "read", null, Permission.ManageTenant().Value);
         var plainCode = QueryOf((await PostConsentAsync(browser, plainApp, "allow")).Headers.Location!)["code"];
 
         // Act
@@ -373,5 +415,82 @@ public class OAuthTests
         using var client = PatPeople.ClientWith(Host, accessToken);
         await using var mcp = await PatPeople.McpAsync(client);
         return (await mcp.ListToolsAsync()).Select(tool => tool.Name).ToList();
+    }
+
+    [Test]
+    [Property("Rule", "OA-10")]
+    [Property("Rule", "OA-2")]
+    public async Task an_admin_adds_an_app_and_only_then_it_gets_the_consent_page_and_a_member_without_the_permission_cannot()
+    {
+        // Arrange
+        var host = Host;
+        var (admin, _) = await PatPeople.AddTenantAsync(host);
+        var member = await PatPeople.AddPersonAsync(host, admin.TenantId, [], Permission.ReadUsers());
+        using var adminBrowser = new AuthBrowser(host);
+        await adminBrowser.LoginWebAsync(admin.Subject);
+        using var memberBrowser = new AuthBrowser(host);
+        await memberBrowser.LoginWebAsync(member.Subject);
+        var clientId = "app-" + Guid.NewGuid().ToString("N")[..12];
+        var app = App.New(clientId, "http://127.0.0.1:41234/cb");
+        var body = new { clientId, name = "My agent", redirectUris = new[] { "http://127.0.0.1/cb", "https://agent.example/cb" } };
+
+        // Act
+        var before = await adminBrowser.GetAsync(app.AuthorizeUrl());
+        var byMember = await ApiAsync(memberBrowser, HttpMethod.Post, Apps, body);
+        var added = await ApiAsync(adminBrowser, HttpMethod.Post, Apps, body);
+        var again = await ApiAsync(adminBrowser, HttpMethod.Post, Apps, body);
+        var after = await adminBrowser.GetAsync(app.AuthorizeUrl());
+        var otherPath = await adminBrowser.GetAsync(App.New(clientId, "http://127.0.0.1:41234/other").AuthorizeUrl());
+        var list = await (await ApiAsync(adminBrowser, HttpMethod.Get, Apps)).Content.ReadFromJsonAsync<JsonElement>();
+        var memberList = await ApiAsync(memberBrowser, HttpMethod.Get, Apps);
+        var actions = await host.WithDatabaseAsync(db => db.AuditEntries.IgnoreQueryFilters().CountAsync(e => e.Action == "connected_app_added" && e.Data.Contains(clientId)));
+
+        // Assert
+        before.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        byMember.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        added.StatusCode.ShouldBe(HttpStatusCode.OK, await added.Content.ReadAsStringAsync());
+        again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        after.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await after.Content.ReadAsStringAsync()).ShouldContain(AuthPages.ConsentMessage("My agent", "Ada Lovelace"));
+        otherPath.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        list.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("clientId").GetString()).ShouldContain(clientId);
+        list.GetProperty("presets").EnumerateArray().Select(p => p.GetProperty("clientId").GetString()).ShouldBe(["claude", "codex", "vscode"]);
+        list.GetProperty("mcpUrl").GetString().ShouldEndWith("/mcp");
+        memberList.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        actions.ShouldBe(1);
+    }
+
+    [Test]
+    [Property("Rule", "OA-9")]
+    [Property("Rule", "OA-10")]
+    public async Task a_change_of_an_app_keeps_its_sign_ins_and_a_delete_ends_them_and_its_codes()
+    {
+        // Arrange
+        var clientId = "app-" + Guid.NewGuid().ToString("N")[..12];
+        var app = App.New(clientId);
+        var (browser, _, code) = await AllowAsync(app, admitClient: clientId);
+        var tokens = await AuthBrowser.TokensOf(await RedeemAsync(browser, app, code));
+        var unused = QueryOf((await PostConsentAsync(browser, app, "allow")).Headers.Location!)["code"];
+        var version = (await (await ApiAsync(browser, HttpMethod.Get, Apps)).Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("items").EnumerateArray().Single(i => i.GetProperty("clientId").GetString() == clientId).GetProperty("version").GetUInt32();
+
+        // Act
+        var changed = await ApiAsync(browser, HttpMethod.Put, $"{Apps}/{clientId}", new { name = "Renamed", redirectUris = new[] { Loopback }, version });
+        var afterChange = await browser.GetAsync("/auth/me", authorization: $"Bearer {tokens.AccessToken}");
+        var deleted = await ApiAsync(browser, HttpMethod.Delete, $"{Apps}/{clientId}");
+        var afterDelete = await browser.GetAsync("/auth/me", authorization: $"Bearer {tokens.AccessToken}");
+        var refresh = await browser.PostFormAsync(Token, [("grant_type", "refresh_token"), ("refresh_token", tokens.RefreshToken)]);
+        var redeem = await RedeemAsync(browser, app, unused);
+        var authorize = await browser.GetAsync(app.AuthorizeUrl());
+
+        // Assert
+        changed.StatusCode.ShouldBe(HttpStatusCode.OK, await changed.Content.ReadAsStringAsync());
+        afterChange.StatusCode.ShouldBe(HttpStatusCode.OK);
+        deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        afterDelete.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await AuthBrowser.ErrorOf(refresh)).ShouldBe("invalid_grant");
+        (await AuthBrowser.ErrorOf(redeem)).ShouldBe("invalid_grant");
+        authorize.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        browser.Dispose();
     }
 }

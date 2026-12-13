@@ -12,8 +12,8 @@ using Recall.Server.Databases;
 namespace Recall.Server.Databases.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261213201529_AddOAuthConnectedApps")]
-partial class _20261213201529_AddOAuthConnectedApps
+[Migration("20261213212907_AddOAuthConnectedApps")]
+partial class _20261213212907_AddOAuthConnectedApps
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -109,6 +109,12 @@ partial class _20261213201529_AddOAuthConnectedApps
                     .HasColumnName("access_hash")
                     .UseCollation("BINARY");
 
+                b.Property<string>("ClientId")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("client_id")
+                    .UseCollation("BINARY");
+
                 b.Property<string>("ClientKind")
                     .IsRequired()
                     .HasMaxLength(10)
@@ -198,6 +204,8 @@ partial class _20261213201529_AddOAuthConnectedApps
 
                 b.ToTable("auth_sessions", t =>
                     {
+                        t.HasCheckConstraint("ck_auth_sessions_client_id", "(client_kind = 'oauth') = (client_id IS NOT NULL)");
+
                         t.HasCheckConstraint("ck_auth_sessions_client_kind", "client_kind IN ('web', 'native', 'pat', 'oauth')");
 
                         t.HasCheckConstraint("ck_auth_sessions_grant", "(client_kind IN ('pat', 'oauth')) = (\"grant\" IS NOT NULL)");
@@ -633,6 +641,49 @@ partial class _20261213201529_AddOAuthConnectedApps
                     {
                         t.HasCheckConstraint("ck_audit_entries_action_names_an_action", "(kind = 'Action') = (action IS NOT NULL)");
                     });
+            });
+
+        modelBuilder.Entity("Recall.Server.Domain.ConnectedApps.ConnectedApp", b =>
+            {
+                b.Property<string>("ClientId")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("client_id")
+                    .UseCollation("BINARY");
+
+                b.Property<string>("CreatedAt")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("name");
+
+                b.Property<string>("RedirectUris")
+                    .IsRequired()
+                    .HasMaxLength(5130)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("redirect_uris");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("version");
+
+                b.HasKey("ClientId")
+                    .HasName("pk_auth_connected_apps");
+
+                b.HasIndex("ClientId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_auth_connected_apps_client_id");
+
+                b.HasIndex("CreatedAt")
+                    .HasDatabaseName("ix_auth_connected_apps_created_at");
+
+                b.ToTable("auth_connected_apps");
             });
 
         modelBuilder.Entity("Recall.Server.Domain.Corrections.Correction", b =>

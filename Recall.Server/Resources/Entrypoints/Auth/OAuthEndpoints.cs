@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using MediatR;
 using Recall.Server.Auth;
 using Recall.Server.Auth.Entities;
+using Recall.Server.Domain.ConnectedApps.Features;
 using Recall.Server.Domain.PersonalAccessTokens.Features;
 using Recall.Server.Domain.Users;
 using Recall.Server.Domain.Users.Features;
@@ -45,11 +46,13 @@ public static class OAuthEndpoints
     }
 
     private static async Task<IResult> AuthorizeAsync(
-        HttpContext http, SessionStore store, McpPublicOrigin origin, IPermissionGuard permissionGuard, IOwnerGuard ownerGuard, ISender sender,
-        CancellationToken cancellationToken)
+        HttpContext http, SessionStore store, McpPublicOrigin origin, IPermissionGuard permissionGuard, IOwnerGuard ownerGuard,
+        ISender sender, CancellationToken cancellationToken)
     {
         var query = http.Request.Query;
-        switch (ConsentRequest.Parse(name => query.TryGetValue(name, out var values) && values.Count == 1 ? values[0] : null, origin.Of(http.Request)))
+        string? Value(string name) => query.TryGetValue(name, out var values) && values.Count == 1 ? values[0] : null;
+        var client = await sender.Send(new FindConnectedApp.Query(Value("client_id")), cancellationToken);
+        switch (ConsentRequest.Parse(Value, client, origin.Of(http.Request)))
         {
             case AuthorizeParse.Refused refused:
                 return new AuthRedirect(refused.Location);
@@ -67,14 +70,14 @@ public static class OAuthEndpoints
                 var person = await sender.Send(new GetCurrentUser.Query(), cancellationToken);
                 var isOwner = await ownerGuard.CallerIfOwnerAsync(cancellationToken) is not null;
                 var permissions = Permission.GetAll().Where(member.Permissions.Contains).Select(p => (p.Value, p.Words));
-                return AuthPages.Consent(request.Client.DisplayName, person.Name ?? person.Identifier, request.Fields, permissions, isOwner);
+                return AuthPages.Consent(request.Client.Name, person.Name ?? person.Identifier, request.Fields, permissions, isOwner);
             default:
                 return AuthPages.UnknownOAuthClient();
         }
     }
 
     private static async Task<IResult> ConsentAsync(
-        HttpContext http, SessionStore store, McpPublicOrigin origin, IPermissionGuard permissionGuard, IOwnerGuard ownerGuard,
+        HttpContext http, SessionStore store, McpPublicOrigin origin, IPermissionGuard permissionGuard, IOwnerGuard ownerGuard, ISender sender,
         CancellationToken cancellationToken)
     {
         // The Strict cookie keeps out a post from another site. The Origin check also keeps out another app on this site (OA-4).
@@ -86,7 +89,8 @@ public static class OAuthEndpoints
             return AuthPages.BadRequest();
 
         var issuer = origin.Of(http.Request);
-        switch (ConsentRequest.Parse(name => AuthForm.OneValue(form, name), issuer))
+        var client = await sender.Send(new FindConnectedApp.Query(AuthForm.OneValue(form, "client_id")), cancellationToken);
+        switch (ConsentRequest.Parse(name => AuthForm.OneValue(form, name), client, issuer))
         {
             case AuthorizeParse.Refused refused:
                 return new AuthRedirect(refused.Location);
@@ -100,14 +104,15 @@ public static class OAuthEndpoints
                     member, ownerGuard, [.. form["permission"].OfType<string>()], journal is "read" or "read_write", journal == "read_write",
                     AuthForm.OneValue(form, "job_tools") == "on", cancellationToken);
                 var code = await store.AddAppCodeAsync(
-                    member.UserId, SessionKindText.OAuth, request.RedirectUri, request.Challenge, request.State, cancellationToken, clientId: request.Client.Id, grant: grant);
+                    member.UserId, SessionKindText.OAuth, request.RedirectUri, request.Challenge, request.State, cancellationToken, clientId: request.Client.ClientId, grant: grant);
                 return new AuthRedirect(request.RedirectWith(("code", code), ("state", request.State), ("iss", issuer)));
             default:
                 return AuthPages.UnknownOAuthClient();
         }
     }
 
-    private static async Task<IResult> TokenAsync(HttpContext http, SessionStore store, ITenantIdProvider tenants, TimeProvider timeProvider, CancellationToken cancellationToken)
+    private static async Task<IResult> TokenAsync(
+        HttpContext http, SessionStore store, ISender sender, ITenantIdProvider tenants, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var form = await AuthForm.ReadAsync(http.Request, cancellationToken);
         if (form is null)
@@ -115,7 +120,7 @@ public static class OAuthEndpoints
 
         var outcome = AuthForm.OneValue(form, "grant_type") switch
         {
-            "authorization_code" => await ExchangeCodeAsync(form, store, tenants, cancellationToken),
+            "authorization_code" => await ExchangeCodeAsync(form, store, sender, tenants, cancellationToken),
             "refresh_token" => await AuthEndpoints.RefreshAsync(form, store, SessionKind.OAuth, cancellationToken),
             _ => new AuthEndpoints.TokenOutcome(null, "unsupported_grant_type"),
         };
@@ -123,7 +128,7 @@ public static class OAuthEndpoints
     }
 
     private static async Task<AuthEndpoints.TokenOutcome> ExchangeCodeAsync(
-        IFormCollection form, SessionStore store, ITenantIdProvider tenants, CancellationToken cancellationToken)
+        IFormCollection form, SessionStore store, ISender sender, ITenantIdProvider tenants, CancellationToken cancellationToken)
     {
         if (AuthForm.OneValue(form, "code") is not { } code
             || AuthForm.OneValue(form, "code_verifier") is not { } verifier
@@ -135,13 +140,13 @@ public static class OAuthEndpoints
         var found = await store.ConsumeAppCodeAsync(TokenHash.Of(code), cancellationToken);
         if (found is not { ClientId: { } codeClient, Grant: { } grant }
             || codeClient != clientId
-            || OAuthClients.Find(clientId) is not { } client
+            || await sender.Send(new FindConnectedApp.Query(clientId), cancellationToken) is not { } client
             || !string.Equals(found.RedirectUri, redirectUri, StringComparison.Ordinal)
             || !Pkce.Matches(verifier, found.Challenge)
             || await tenants.FindLiveUserAsync(found.UserId, cancellationToken) is null)
             return new AuthEndpoints.TokenOutcome(null, "invalid_grant");
 
-        var pair = await store.StartConnectedAppAsync(found.UserId, client.DisplayName, TokenGrant.Decode(grant), cancellationToken);
+        var pair = await store.StartConnectedAppAsync(found.UserId, client.ClientId, client.Name, TokenGrant.Decode(grant), cancellationToken);
         return new AuthEndpoints.TokenOutcome(pair, pair is null ? "invalid_grant" : null);
     }
 

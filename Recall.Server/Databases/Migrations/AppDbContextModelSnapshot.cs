@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213201529_AddOAuthConnectedApps";
+    public override string LastMigrationId => "20261213212907_AddOAuthConnectedApps";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -111,6 +111,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("access_hash")
                     .UseCollation("BINARY");
 
+                b.Property<string>("ClientId")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("client_id")
+                    .UseCollation("BINARY");
+
                 b.Property<string>("ClientKind")
                     .IsRequired()
                     .HasMaxLength(10)
@@ -200,6 +206,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("auth_sessions", t =>
                     {
+                        t.HasCheckConstraint("ck_auth_sessions_client_id", "(client_kind = 'oauth') = (client_id IS NOT NULL)");
+
                         t.HasCheckConstraint("ck_auth_sessions_client_kind", "client_kind IN ('web', 'native', 'pat', 'oauth')");
 
                         t.HasCheckConstraint("ck_auth_sessions_grant", "(client_kind IN ('pat', 'oauth')) = (\"grant\" IS NOT NULL)");
@@ -635,6 +643,49 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_audit_entries_action_names_an_action", "(kind = 'Action') = (action IS NOT NULL)");
                     });
+            });
+
+        modelBuilder.Entity("Recall.Server.Domain.ConnectedApps.ConnectedApp", b =>
+            {
+                b.Property<string>("ClientId")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("client_id")
+                    .UseCollation("BINARY");
+
+                b.Property<string>("CreatedAt")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("name");
+
+                b.Property<string>("RedirectUris")
+                    .IsRequired()
+                    .HasMaxLength(5130)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("redirect_uris");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("version");
+
+                b.HasKey("ClientId")
+                    .HasName("pk_auth_connected_apps");
+
+                b.HasIndex("ClientId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_auth_connected_apps_client_id");
+
+                b.HasIndex("CreatedAt")
+                    .HasDatabaseName("ix_auth_connected_apps_created_at");
+
+                b.ToTable("auth_connected_apps");
             });
 
         modelBuilder.Entity("Recall.Server.Domain.Corrections.Correction", b =>

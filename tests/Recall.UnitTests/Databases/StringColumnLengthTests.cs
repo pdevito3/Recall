@@ -5,6 +5,7 @@ using Recall.Server.Auth.Entities;
 using Recall.Server.Databases;
 using Recall.Server.Domain.Agents;
 using Recall.Server.Domain.AuditEntries;
+using Recall.Server.Domain.ConnectedApps;
 using Recall.Server.Domain.Corrections;
 using Recall.Server.Domain.ImportBatches;
 using Recall.Server.Domain.LifeDetails;
@@ -94,6 +95,7 @@ public class StringColumnLengthTests
         ["auth_sessions.name"] = new("name", Text, v => PersonalAccessTokenName.Of(v)),
         ["auth_oidc_providers.display_name"] = new("displayName", Text, v => LoginProvider.Add(new LoginProviderForm(v, "https://idp.test", "client", false, null), "mine", "protected", DateTimeOffset.UnixEpoch)),
         ["auth_oidc_providers.client_id"] = new("clientId", Text, v => LoginProvider.Add(new LoginProviderForm("Mine", "https://idp.test", v, false, null), "mine", "protected", DateTimeOffset.UnixEpoch)),
+        ["auth_connected_apps.name"] = new("name", Text, v => ConnectedApp.Add("mine", new ConnectedAppForm(v, ["https://app.test/callback"]), DateTimeOffset.UnixEpoch)),
         ["auth_oidc_providers.issuer"] = new("issuer", IssuerOfLength, v => LoginProvider.IssuerOf(v, allowHttp: false)),
         ["import_batches.name"] = new("name", Text, v => ImportBatch.Open("ten_1", "usr_1", v, "UTC", DateTimeOffset.UnixEpoch)),
         ["import_entries.client_session_id"] = new("clientSessionId", Text, v => Session.CheckClientSessionId(v)),
@@ -181,6 +183,10 @@ public class StringColumnLengthTests
         "auth_password_credentials.password_hash",
         "auth_sessions.access_hash",
         "auth_sessions.grant",
+        // A client ID that ConnectedApp checked, copied by the store.
+        "auth_sessions.client_id",
+        // The redirect URIs that ConnectedApp checked one by one, joined with a newline.
+        "auth_connected_apps.redirect_uris",
         "auth_sessions.login_mode",
         "auth_sessions.refresh_family_hash",
         "auth_sessions.refresh_hash",
