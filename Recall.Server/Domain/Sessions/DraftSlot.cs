@@ -1,6 +1,6 @@
 namespace Recall.Server.Domain.Sessions;
 
-public sealed record DraftSlot(string Text, int DraftRevision, int LatestRevision, DateTimeOffset? SavedAt)
+public sealed record DraftSlot([property: Sensitive] string Text, int DraftRevision, int LatestRevision, DateTimeOffset? SavedAt)
 {
     public const int NoRevision = 0;
     public const int FirstRevision = 1;

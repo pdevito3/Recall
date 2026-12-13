@@ -5,7 +5,7 @@ using System.Text;
 using LifeDetails;
 
 /// <summary>One source of a Summary: the words of a Session, or the words of a source Summary.</summary>
-public sealed record SummarySourceText(DateOnly Day, string Text);
+public sealed record SummarySourceText(DateOnly Day, [property: Sensitive] string Text);
 
 /// <summary>
 /// The request of a Summary to a model provider. The words of each source go in the text, and none in the instructions. The

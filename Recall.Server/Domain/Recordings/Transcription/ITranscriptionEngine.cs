@@ -33,7 +33,7 @@ public sealed record AudioProvider(ModelEndpoint Endpoint, string Model)
 /// say when each word was spoken leaves it null. <see cref="ParagraphBreaks"/> checks the spans, so a wrong span costs a
 /// precise paragraph break, never a word.
 /// </summary>
-public sealed record TranscriptChunk(long EndSample, long TotalSamples, string Text, IReadOnlyList<WordTime>? WordTimes = null);
+public sealed record TranscriptChunk(long EndSample, long TotalSamples, [property: Sensitive] string Text, IReadOnlyList<WordTime>? WordTimes = null);
 
 /// <summary>When one word was spoken, in samples of the 16 kHz work audio from its start, not from the chunk.</summary>
 public readonly record struct WordTime(long Start, long End);

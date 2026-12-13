@@ -21,13 +21,13 @@ public sealed partial class CleanupOutput
         LifeDetails = lifeDetails;
     }
 
-    public string CleanedMarkdown { get; }
+    [Sensitive] public string CleanedMarkdown { get; }
 
-    public string Synopsis { get; }
+    [Sensitive] public string Synopsis { get; }
 
-    public IReadOnlyList<string> TopicSuggestions { get; }
+    [Sensitive] public IReadOnlyList<string> TopicSuggestions { get; }
 
-    public IReadOnlyList<string> PersonNames { get; }
+    [Sensitive] public IReadOnlyList<string> PersonNames { get; }
 
     public IReadOnlyList<string> MoodSuggestions { get; }
 

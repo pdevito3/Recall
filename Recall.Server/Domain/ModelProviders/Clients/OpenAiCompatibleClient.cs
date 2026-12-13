@@ -220,4 +220,4 @@ public sealed partial class OpenAiCompatibleClient(IHttpClientFactory httpClient
 }
 
 /// <summary>The words of one part of audio. <paramref name="Cut"/> means that the model stopped at its output limit, so words are missing.</summary>
-public sealed record HeardAudio(string Text, bool Cut);
+public sealed record HeardAudio([property: Sensitive] string Text, bool Cut);

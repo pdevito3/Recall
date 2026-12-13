@@ -9,7 +9,7 @@ using Serilog;
 /// <summary>Stores the words of a run. A run that is no longer current stores nothing.</summary>
 public static class CompleteSummaryRun
 {
-    public sealed record Command(string SummaryId, string RunId, string Content, SourceState Sources) : IRequest<bool>, IRunsAgainWhenRaced;
+    public sealed record Command(string SummaryId, string RunId, [property: Sensitive] string Content, SourceState Sources) : IRequest<bool>, IRunsAgainWhenRaced;
 
     public sealed class Handler(AppDbContext dbContext, TimeProvider timeProvider) : IRequestHandler<Command, bool>
     {

@@ -9,7 +9,7 @@ public sealed record LifeDetailText
 
     private LifeDetailText(string value) => Value = value;
 
-    public string Value { get; }
+    [Sensitive] public string Value { get; }
 
     public static LifeDetailText Of(string? words, string field)
         => ProblemOf(words) is { } problem ? throw new ValidationException(field, problem) : new LifeDetailText(words!.Trim());

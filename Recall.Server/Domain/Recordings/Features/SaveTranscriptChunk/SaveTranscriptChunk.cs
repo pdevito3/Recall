@@ -16,7 +16,7 @@ public static class SaveTranscriptChunk
     /// start where the saved text ends is refused too, so text joins with no repeat and no gap whatever the cuts of the run.
     /// <paramref name="WordTimes"/> are sample numbers as the engine gave them, null from the cloud engine, and never stored.
     /// </summary>
-    public sealed record Command(string Id, TranscriptionEngineKind Engine, long FromSample, long EndSample, long TotalSamples, string Words,
+    public sealed record Command(string Id, TranscriptionEngineKind Engine, long FromSample, long EndSample, long TotalSamples, [property: Sensitive] string Words,
         IReadOnlyList<WordTime>? WordTimes = null) : IRequest<bool>, IRunsAgainWhenRaced;
 
     public sealed class Handler(AppDbContext dbContext, TimeProvider timeProvider) : IRequestHandler<Command, bool>

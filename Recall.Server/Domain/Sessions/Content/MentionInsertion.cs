@@ -11,7 +11,7 @@ namespace Recall.Server.Domain.Sessions.Content;
 /// span is expected to cover. The expected text is verified at insert time so a span over since-changed
 /// prose is skipped rather than mis-tagged.
 /// </summary>
-public sealed record MentionSpan(int Start, string Text, string PersonId, string Label);
+public sealed record MentionSpan(int Start, [property: Sensitive] string Text, string PersonId, [property: Sensitive] string Label);
 
 /// <summary>
 /// The pure ProseMirror transform that inserts approved People tags into a Content document without a
