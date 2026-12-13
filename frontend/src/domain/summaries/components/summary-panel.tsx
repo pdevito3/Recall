@@ -49,7 +49,7 @@ const FAILURE_TEXT: Record<SummaryDto['failure'], ReactNode> = {
   ProviderUnavailable: 'The model provider did not answer. Try again later.',
   BadModelOutput: <UnusableAnswerText />,
   Interrupted: 'The run stopped before it got a result. Try again.',
-  SourceFailed: 'A shorter period in this one has no Summary, because its run failed. Try again, or open that period to see why.',
+  SourceFailed: 'The run of a shorter period in this one failed. Try again, or open that period to see why.',
 }
 
 function shownStatusOf({ status, sourceCount }: SummaryDto): ShownStatus {
@@ -88,7 +88,8 @@ function SummaryBody({ summary, isGenerating, onGenerate }: SummaryBodyProps) {
         </p>
         {facts.length > 0 && <p className="text-sm text-muted-foreground">{facts.join(' · ')}</p>}
       </div>
-      {summary.status === 'Failed' && (
+      {/* A failed run over the words of an earlier run is Stale, with its failure (SUM-1). */}
+      {(summary.status === 'Failed' || summary.failure !== 'None') && (
         <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive wrap-anywhere">
           <p>{FAILURE_TEXT[summary.failure]}</p>
           <Button variant="outline" isPending={isGenerating} onPress={onGenerate}>
@@ -96,7 +97,7 @@ function SummaryBody({ summary, isGenerating, onGenerate }: SummaryBodyProps) {
           </Button>
         </div>
       )}
-      {summary.status === 'Stale' && (
+      {summary.status === 'Stale' && summary.failure === 'None' && (
         <Button variant="outline" className="self-start" isPending={isGenerating} onPress={onGenerate}>
           Regenerate
         </Button>

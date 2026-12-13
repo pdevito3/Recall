@@ -49,8 +49,8 @@ public class Summary : BaseEntity, ITenantable, IJournalOwned
     public SummaryFailure Failure { get; private set; }
 
     /// <summary>
-    /// The words of the last run that ended <see cref="SummaryRunState.Ready"/>. A later run keeps them until it ends, and a run
-    /// that fails clears them, so no row keeps words that a person cannot see.
+    /// The words of the last run that ended <see cref="SummaryRunState.Ready"/>. A later run keeps them, also when it fails, so a
+    /// person who opens a stale Summary with no model provider does not lose it. A failed run over words shows as stale (SUM-1).
     /// </summary>
     [Sensitive] public string? Content { get; private set; }
 
@@ -83,8 +83,8 @@ public class Summary : BaseEntity, ITenantable, IJournalOwned
     {
         _ when !sources.HasSources => SummaryStatus.Missing,
         SummaryRunState.Generating => SummaryStatus.Generating,
-        SummaryRunState.Failed => SummaryStatus.Failed,
-        SummaryRunState.Ready when SourceFingerprint == sources.Fingerprint => SummaryStatus.Ready,
+        SummaryRunState.Failed when Content is null => SummaryStatus.Failed,
+        _ when SourceFingerprint == sources.Fingerprint => SummaryStatus.Ready,
         _ => SummaryStatus.Stale,
     };
 
@@ -133,10 +133,6 @@ public class Summary : BaseEntity, ITenantable, IJournalOwned
         RunState = SummaryRunState.Failed;
         Failure = failure;
         RunJobId = null;
-        Content = null;
-        SourceCount = 0;
-        SourceFingerprint = null;
-        GeneratedAt = null;
         return true;
     }
 

@@ -13,7 +13,7 @@ public static partial class SummaryMapper
         {
             Id = status == SummaryStatus.Missing ? null : summary!.Id,
             Status = status.ToString(),
-            Failure = (status == SummaryStatus.Failed ? summary!.Failure : SummaryFailure.None).ToString(),
+            Failure = (status is SummaryStatus.Failed or SummaryStatus.Stale ? summary!.Failure : SummaryFailure.None).ToString(),
             Content = status is SummaryStatus.Ready or SummaryStatus.Stale ? summary!.Content ?? string.Empty : string.Empty,
             GeneratedAt = status is SummaryStatus.Ready or SummaryStatus.Stale ? summary!.GeneratedAt : null,
         };

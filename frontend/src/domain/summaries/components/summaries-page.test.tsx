@@ -186,6 +186,20 @@ test('a stale Summary keeps its words, says that it is out of date, and Regenera
   await expect.element(screen.getByText('Old words.')).not.toBeInTheDocument()
 })
 
+test('@SUM-1 a failed run over a stale Summary shows its words as out of date, with the failure and Retry', async () => {
+  // Arrange
+  const { screen } = await openPage('/summaries?period=Week&date=2026-06-03', [open(weekPath, week({ status: 'Stale', failure: 'NoModelProvider', content: 'Old words.' }))])
+
+  // Assert
+  await expect.element(screen.getByText('Old words.')).toBeVisible()
+  await expect.element(screen.getByText(/^Reads 3 Sessions · Written /)).toBeVisible()
+  await expect.element(screen.getByText('Out of date. Something in this period changed after the Summary was written.')).toBeVisible()
+  await expect.element(screen.getByRole('alert').getByText('An Admin must connect a model provider, pick a model, and make it active first.')).toBeVisible()
+  await expect.element(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
+  await expect.element(screen.getByRole('button', { name: 'Regenerate' })).not.toBeInTheDocument()
+  await expect.element(screen.getByText('This Summary was not written.')).not.toBeInTheDocument()
+})
+
 test('Next week opens the week after, and a tab opens the period of the same date', async () => {
   // Arrange
   const nextWeekPath = '/api/v1/summaries/Week/2026-06-10'

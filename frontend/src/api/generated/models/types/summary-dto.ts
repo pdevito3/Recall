@@ -58,12 +58,12 @@ export type SummaryDto = {
     */
     periodLastDate: string;
     /**
-     * @description `Missing` and `Stale` come from the sources now. `Failed` is a run that gave no Summary.
+     * @description `Missing` and `Stale` come from the sources now. `Failed` is a run that gave no Summary. A failed run over\nthe words of an earlier run is `Stale`, with its string SummaryDto.Failure.
      * @type string
     */
     status: SummaryDtoStatusEnumKey;
     /**
-     * @description Why the last run failed. It is a closed code, and the words of a model provider never come here.
+     * @description Why the last run failed, when the status is `Failed` or `Stale`. It is a closed code, and the words of a model\nprovider never come here.
      * @type string
     */
     failure: SummaryDtoFailureEnumKey;
