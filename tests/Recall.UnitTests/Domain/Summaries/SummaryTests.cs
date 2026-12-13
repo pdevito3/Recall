@@ -89,7 +89,8 @@ public class SummaryTests
     }
 
     [Test]
-    public void a_failed_run_keeps_no_words_of_the_last_ready_run()
+    [Property("Rule", "SUM-1")]
+    public void a_failed_run_over_a_stale_summary_keeps_its_words_and_shows_stale_with_the_failure()
     {
         // Arrange
         var summary = NewSummary();
@@ -97,13 +98,16 @@ public class SummaryTests
 
         // Act
         var runId = summary.BeginRun(Guid.NewGuid());
-        summary.Fail(runId, SummaryFailure.ProviderUnavailable);
+        summary.Fail(runId, SummaryFailure.NoModelProvider);
+        var dto = summary.ToSummaryDto(Day, Changed);
 
         // Assert
-        summary.StatusFor(Changed).ShouldBe(SummaryStatus.Failed);
-        summary.Content.ShouldBeNull();
-        summary.GeneratedAt.ShouldBeNull();
+        dto.Status.ShouldBe(nameof(SummaryStatus.Stale));
+        dto.Failure.ShouldBe(nameof(SummaryFailure.NoModelProvider));
+        dto.Content.ShouldBe("They wrote.");
+        dto.GeneratedAt.ShouldBe(Now);
         summary.RunJobId.ShouldBeNull();
+        summary.ToSummaryDto(Day, Sources).Status.ShouldBe(nameof(SummaryStatus.Ready));
     }
 
     [Test]
