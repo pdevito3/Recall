@@ -48,7 +48,8 @@ None. A Summary is part of the journal of its User, so SES-14 and SES-15 of [ses
 
 | Rule | Status | Message |
 |---|---|---|
-| SUM-1 | Stale with a failure | Out of date. Something in this period changed after the Summary was written. Then the text of the failure, such as "An Admin must connect a model provider, pick a model, and make it active first.", with Retry. |
+| SUM-1 | Stale with a failure | Out of date. Something in this period changed after the Summary was written. |
+| SUM-1 | Stale with the failure `NoModelProvider`, in the alert with Retry | An Admin must connect a model provider, pick a model, and make it active first. |
 
 ## 7. Time zones
 
