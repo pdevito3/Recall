@@ -595,7 +595,7 @@ The server reads the client ID of the token from `client_id`, then `azp`, then `
 | A first-party client and a `sub` | The user | The `user_permissions` rows of the user | The tenant of the user |
 | A client on a `Tenancy` allow-list | An all-tenants client | Each permission for `ManageAllTenantsClientIds`, none for `ReadAllTenantsClientIds` | All tenants |
 | A client with a machine agent | A machine agent | The grant of the agent | The tenant of the agent |
-| Another client, an `iss` and a `sub` that the external login link of a user of the app has, with a delegated agent for the client in the tenant of the user | A delegated agent | Each permission that both the user and the grant of the agent have | The tenant of the user |
+| Another client, an `iss` and a `sub` that the external login link of a user of the app has, or a `sub` that is the identifier of a user from before the links, with a delegated agent for the client in the tenant of the user. The link wins. | A delegated agent | Each permission that both the user and the grant of the agent have | The tenant of the user |
 | Any other token, also a token with no client ID | An unknown client | None | None |
 
 The server applies the rows in this order, and the first match wins. The first-party clients are `recall`, the client of each web or native session, `Auth:ClientId`, which Swagger UI uses, and `Swagger:ClientId` when it is set. A web or native session has the client `recall` and the user ID as its `sub`. A personal access token has its `pat_…` ID as its client. A provider token has a provider `sub`, so only an external login link maps it to a user. See [Provider tokens](#provider-tokens) for what that does to Swagger UI and to a delegated agent.
@@ -633,7 +633,7 @@ Each audit entry of a save records the `sub` of the token, its client ID, and th
 
 Agents need a provider that can give a client other than the first-party client a token with the API audience.
 
-- ZeroFactor: the seed has the delegated client `clinic-assistant` and the machine client `fleet-sync`. Both get the `aspire-app` audience. Send a token request to `{zerofactor}/realms/recall/protocol/openid-connect/token`. For `clinic-assistant`, use `grant_type=password` with `username=admin@example.com` and any password. For `fleet-sync`, use `grant_type=client_credentials` with any client secret.
+- ZeroFactor: the seed has the delegated client `clinic-assistant` and the machine client `fleet-sync`. Both get the `aspire-app` audience. Send a token request to `{zerofactor}/realms/recall/protocol/openid-connect/token`. For `clinic-assistant`, use `grant_type=password` with `username=admin@example.com` and any password. The token names the person by the ZeroFactor `sub`, so that person must sign in to Recall through ZeroFactor once first, which adds the link. Without the link, the agent is an unknown client. For `fleet-sync`, use `grant_type=client_credentials` with any client secret.
 - Keycloak: give the client an `oidc-audience-mapper` that includes the client `aspire-app`, as the seed in `realm-export.json` does for `aspire-app`. For a machine client, set `serviceAccountsEnabled`.
 - Cognito: agents do not work. The server checks the audience in `client_id`, so it accepts only the first-party client.
 

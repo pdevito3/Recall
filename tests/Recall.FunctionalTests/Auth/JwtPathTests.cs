@@ -114,9 +114,11 @@ public class JwtPathTests
                 TenantId = admin.TenantId, Name = "Clinic assistant", ClientId = clientId, Mode = AgentMode.Delegated().Value,
                 Permissions = [Permission.ManageTenant().Value],
             }, Caller.AllTenantsManager.Instance));
-            var other = User.CreateFromLogin(NewPerson.FromClaims(new Profile("Grace", "Hopper", "Grace Hopper", null, otherSubject[..20])), admin.TenantId, [UserRole.Admin()]);
+            // A plain member whose link at another issuer has the sub of the admin too, so a lookup that ignored the issuer could act for her.
+            var other = User.CreateFromLogin(NewPerson.FromClaims(new Profile("Grace", "Hopper", "Grace Hopper", null, otherSubject[..20])), admin.TenantId, []);
             db.Users.Add(other);
             var now = TimeProvider.System.GetUtcNow();
+            db.Set<ExternalLogin>().Add(new ExternalLogin { Issuer = AuthFlowFactory.OtherIssuer, Subject = admin.Subject, UserId = other.Id, CreatedAt = now, LastLoginAt = now });
             db.Set<ExternalLogin>().Add(new ExternalLogin { Issuer = AuthFlowFactory.OtherIssuer, Subject = otherSubject, UserId = other.Id, CreatedAt = now, LastLoginAt = now });
             return await db.SaveChangesAsync();
         });

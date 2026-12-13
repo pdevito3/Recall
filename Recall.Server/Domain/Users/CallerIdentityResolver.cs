@@ -44,8 +44,8 @@ public interface ICallerIdentityResolver
 /// <item>Any other token is an <see cref="CallerIdentity.UnknownClient"/>.</item>
 /// </list>
 /// The operator's bindings (the allow-lists and the machine agents) come before the <c>sub</c>, because a tenant admin
-/// writes the identifiers of users. A user record with the service-account <c>sub</c> of a client cannot take the
-/// client from its binding.
+/// adds the users, and a link can name a provider <c>sub</c>. A user or a link with the service-account <c>sub</c> of a
+/// client cannot take the client from its binding.
 /// </summary>
 public sealed class CallerIdentityResolver(
     ICurrentUserService currentUserService,
@@ -124,7 +124,9 @@ public sealed class CallerIdentityResolver(
     }
 
     // A provider token names its person with the provider sub, which a login links to the user. A user from before the
-    // links has the provider sub as its identifier.
+    // links has the provider sub as its identifier. The fallback is safe only because the identifier of each newer user is
+    // its own usr_ ID, and AuthExtensions.NamesAnAppSession refuses a provider token whose sub has that prefix. Without that
+    // check, a provider token could pose as any user.
     private async Task<LiveUser?> DelegatingUserAsync(string? issuer, string subject, CancellationToken cancellationToken)
         => (issuer is null ? null : await tenantIdProvider.FindLinkedUserAsync(issuer, subject, cancellationToken))
             ?? await tenantIdProvider.FindLiveUserAsync(subject, cancellationToken);

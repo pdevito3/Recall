@@ -30,6 +30,14 @@ public sealed class CallerIdentityResolverTests : IDisposable
     private static readonly string DelegatedAgentId = EntityId.New(Agent.IdPrefix);
     private static readonly string MachineAgentId = EntityId.New(Agent.IdPrefix);
 
+    private const string Issuer = "https://idp.test";
+    private const string LinkedOnly = "provider-person";
+    private const string LinkedWithNoAgent = "provider-person-with-no-agent";
+    private static readonly string LinkedTenantId = EntityId.New(Tenant.IdPrefix);
+    private static readonly LiveUser LinkedUserRecord = new(EntityId.New(User.IdPrefix), LinkedTenantId);
+    private static readonly LiveUser NoAgentUserRecord = new(EntityId.New(User.IdPrefix), EntityId.New(Tenant.IdPrefix));
+    private static readonly string LinkedAgentId = EntityId.New(Agent.IdPrefix);
+
     private readonly ICurrentPrincipalAccessor _principalAccessor = Substitute.For<ICurrentPrincipalAccessor>();
     private readonly ITenantIdProvider _tenantIdProvider = Substitute.For<ITenantIdProvider>();
     private readonly IAgentDirectory _agentDirectory = Substitute.For<IAgentDirectory>();
@@ -41,10 +49,16 @@ public sealed class CallerIdentityResolverTests : IDisposable
     {
         _tenantIdProvider.FindLiveUserAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((LiveUser?)null);
         _tenantIdProvider.FindLiveUserAsync(AppUser, Arg.Any<CancellationToken>()).Returns(AppUserRecord);
+        _tenantIdProvider.FindLinkedUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((LiveUser?)null);
+        // The link of AppUser at Issuer names another user than the identifier AppUser does.
+        _tenantIdProvider.FindLinkedUserAsync(Issuer, AppUser, Arg.Any<CancellationToken>()).Returns(LinkedUserRecord);
+        _tenantIdProvider.FindLinkedUserAsync(Issuer, LinkedOnly, Arg.Any<CancellationToken>()).Returns(LinkedUserRecord);
+        _tenantIdProvider.FindLinkedUserAsync(Issuer, LinkedWithNoAgent, Arg.Any<CancellationToken>()).Returns(NoAgentUserRecord);
         _agentDirectory.FindDelegatedAgentAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((string?)null);
         _agentDirectory.FindDelegatedAgentAsync(AppUserTenantId, DelegatedClientId, Arg.Any<CancellationToken>())
             .Returns(DelegatedAgentId);
+        _agentDirectory.FindDelegatedAgentAsync(LinkedTenantId, DelegatedClientId, Arg.Any<CancellationToken>()).Returns(LinkedAgentId);
         _agentDirectory.FindDelegatedAgentAsync(AppUserTenantId, MachineClientId, Arg.Any<CancellationToken>())
             .Returns(EntityId.New(Agent.IdPrefix));
         _agentDirectory.FindMachineAgentAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -121,6 +135,18 @@ public sealed class CallerIdentityResolverTests : IDisposable
         yield return () => ("app user through a delegated agent of their tenant",
             [new("sub", AppUser), new("azp", DelegatedClientId)],
             new CallerIdentity.DelegatedAgent(DelegatedAgentId, DelegatedClientId, AppUser, AppUserRecord));
+        yield return () => ("provider token whose link names a user of a tenant with the agent",
+            [new("iss", Issuer), new("sub", LinkedOnly), new("azp", DelegatedClientId)],
+            new CallerIdentity.DelegatedAgent(LinkedAgentId, DelegatedClientId, LinkedOnly, LinkedUserRecord));
+        yield return () => ("provider token whose link wins over the user whose identifier is its sub",
+            [new("iss", Issuer), new("sub", AppUser), new("azp", DelegatedClientId)],
+            new CallerIdentity.DelegatedAgent(LinkedAgentId, DelegatedClientId, AppUser, LinkedUserRecord));
+        yield return () => ("provider token whose link names a user of a tenant with no agent for the client",
+            [new("iss", Issuer), new("sub", LinkedWithNoAgent), new("azp", DelegatedClientId)],
+            new CallerIdentity.UnknownClient(DelegatedClientId));
+        yield return () => ("provider token of another issuer than the link",
+            [new("iss", "https://other.test"), new("sub", LinkedOnly), new("azp", DelegatedClientId)],
+            new CallerIdentity.UnknownClient(DelegatedClientId));
         yield return () => ("delegated agent client with no app user",
             [new("client_id", DelegatedClientId)],
             new CallerIdentity.UnknownClient(DelegatedClientId));
@@ -214,6 +240,38 @@ public sealed class CallerIdentityResolverTests : IDisposable
 
         // Assert
         _sut.Current.ShouldBe(new CallerIdentity.AllTenantsClient(ManageClientId, CanManage: true));
+    }
+
+    [Test]
+    public void a_token_with_no_iss_skips_the_link_and_matches_the_identifier()
+    {
+        // Arrange
+        SetCaller(new Claim("sub", AppUser), new Claim("azp", DelegatedClientId));
+
+        // Act
+        var identity = _sut.Current;
+
+        // Assert
+        identity.ShouldBe(new CallerIdentity.DelegatedAgent(DelegatedAgentId, DelegatedClientId, AppUser, AppUserRecord));
+        _tenantIdProvider.DidNotReceive().FindLinkedUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public void a_removed_link_gives_an_unknown_client_on_the_next_request()
+    {
+        // Arrange
+        _tenantIdProvider.FindLinkedUserAsync(Issuer, LinkedOnly, Arg.Any<CancellationToken>()).Returns(LinkedUserRecord, (LiveUser?)null);
+        Claim[] claims = [new("iss", Issuer), new("sub", LinkedOnly), new("azp", DelegatedClientId)];
+        SetCaller(claims);
+        var before = _sut.Current;
+
+        // Act
+        using var nextRequest = _services.CreateScope();
+        var after = nextRequest.ServiceProvider.GetRequiredService<ICallerIdentityResolver>().Current;
+
+        // Assert
+        before.ShouldBe(new CallerIdentity.DelegatedAgent(LinkedAgentId, DelegatedClientId, LinkedOnly, LinkedUserRecord));
+        after.ShouldBe(new CallerIdentity.UnknownClient(DelegatedClientId));
     }
 
     private static readonly PatClaims Token = new("pat_0199f0c1a2b37c4d8e9f0a1b2c3d4e5f",
