@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213023324_UpdateEfCore11Snapshot";
+    public override string LastMigrationId => "20261213213658_AddSyncEpochs";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1993,6 +1993,30 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_sync_changes_user_id_sequence");
 
                 b.ToTable("sync_changes");
+            });
+
+        modelBuilder.Entity("Recall.Server.Domain.Sync.SyncEpoch", b =>
+            {
+                b.Property<long>("Number")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("number")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
+
+                b.Property<string>("Token")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("token");
+
+                b.HasKey("Number")
+                    .HasName("pk_sync_epochs");
+
+                b.HasIndex("Token")
+                    .IsUnique()
+                    .HasDatabaseName("ix_sync_epochs_token");
+
+                b.ToTable("sync_epochs");
             });
 
         modelBuilder.Entity("Recall.Server.Domain.Tenants.Tenant", b =>

@@ -24,4 +24,7 @@ public sealed record UserSettingDto
     public bool RequireImportReview { get; init; }
 
     public uint Version { get; init; }
+
+    /// <summary>The start of the server that gave this copy. Keep it with <c>version</c>, and send both in the next save.</summary>
+    public string? SyncEpoch { get; init; }
 }

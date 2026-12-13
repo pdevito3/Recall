@@ -14,6 +14,8 @@ export interface FieldAsk<F> {
 export interface RowBase<F> {
   values: F
   version: number
+  /** The start of the Server that gave the version. A restore moves the versions back, so the version alone can match a row that the person never saw. */
+  epoch?: string | null
 }
 
 interface Attempt<F> {
@@ -81,7 +83,8 @@ interface RowSaverOptions<F extends object, R> {
   read: (signal: AbortSignal) => Promise<R>
   fieldsOf: (row: R) => F
   versionOf: (row: R) => number
-  put: (values: F, version: number, signal: AbortSignal) => Promise<R>
+  epochOf?: (row: R) => string | null | undefined
+  put: (values: F, version: number, signal: AbortSignal, epoch: string | null | undefined) => Promise<R>
   onReply: (row: R) => void
   rules?: StaleRules<F>
   onAppliedWithNoAsk?: (fields: (keyof F & string)[]) => void
@@ -225,7 +228,7 @@ export class RowSaver<F extends object, R> {
   }
 
   private baseOf(row: R): RowBase<F> {
-    return { values: this.options.fieldsOf(row), version: this.options.versionOf(row) }
+    return { values: this.options.fieldsOf(row), version: this.options.versionOf(row), epoch: this.options.epochOf?.(row) }
   }
 
   private isOnlyFromALiveClick(field: keyof F, value: unknown) {
@@ -284,7 +287,7 @@ export class RowSaver<F extends object, R> {
     this.keep()
     for (let round = 0; round < staleRoundsInOneSend; round += 1) {
       try {
-        const reply = await this.options.put({ ...base.values, ...fields }, base.version, signal)
+        const reply = await this.options.put({ ...base.values, ...fields }, base.version, signal, base.epoch)
         if (this.attempt?.base === base) this.attempt = null
         this.carryClicksPastOwnSave(base.version, reply)
         this.tellAppliedWithNoAsk()

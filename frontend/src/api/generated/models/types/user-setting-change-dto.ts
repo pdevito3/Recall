@@ -41,4 +41,10 @@ export type UserSettingChangeDto = {
      * @type integer
     */
     version: number;
+    /**
+     * @description The `syncEpoch` of the copy that gave `version`. A restore of the server drops it and moves the versions back, so\nthe save then gets the stale-version 409 with `syncEpoch` in `errors` and changes nothing. Null skips the check, for a client of an older release.
+     * @maxLength 16
+     * @type string | undefined
+    */
+    syncEpoch?: string | null;
 };

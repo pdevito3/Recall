@@ -9,7 +9,7 @@ import { client, unwrapResult } from '../../.kubb/client'
 
 /**
  * @summary Gets the journal rows of the caller that changed after the cursor, and a tombstone for each row that is gone. Send
- * no cursor for the first pull. A 422 means that the cursor came from before a restore of a backup: keep the saves
+ * no cursor for the first pull. The cursor is opaque text, so send it back as it is. A 422 means that the cursor came from before a restore of a backup, also after new saves: keep the saves
  * that did not reach the server, drop the rows that came from the feed, and pull from the start.
  * {@link /api/v1/sync/changes}
  */

@@ -3,6 +3,7 @@ namespace Recall.Server.Domain.UserSettings.Features;
 using Databases;
 using Dtos;
 using Mappings;
+using Sync;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,7 +21,8 @@ public static class GetUserSetting
                 .TagWithOperationCallSite("user_settings.get")
                 .AsNoTracking()
                 .FirstOrDefaultAsync(cancellationToken);
-            return (setting ?? UserSetting.DefaultsFor(owner.TenantId, owner.UserId)).ToUserSettingDto();
+            return (setting ?? UserSetting.DefaultsFor(owner.TenantId, owner.UserId))
+                .ToUserSettingDto(await SyncEpoch.CurrentAsync(dbContext, cancellationToken));
         }
     }
 }

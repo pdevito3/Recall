@@ -1,5 +1,5 @@
 {
-  "cursor": "1",
+  "cursor": "1.0000000000000000",
   "hasMore": false,
   "sessions": [
     {
@@ -103,7 +103,8 @@
     "removeFillerWords": true,
     "writeNumbersAsDigits": true,
     "requireImportReview": true,
-    "version": 1
+    "version": 1,
+    "syncEpoch": "0000000000000000"
   },
   "lifeDetails": [],
   "lifeDetailProposals": [],

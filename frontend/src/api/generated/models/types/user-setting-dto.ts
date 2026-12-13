@@ -49,4 +49,9 @@ export type UserSettingDto = {
      * @type integer
     */
     version: number;
+    /**
+     * @description The start of the server that gave this copy. Keep it with `version`, and send both in the next save.
+     * @type string | undefined
+    */
+    syncEpoch?: string | null;
 };

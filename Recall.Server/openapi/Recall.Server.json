@@ -7258,7 +7258,7 @@
         "tags": [
           "Sync"
         ],
-        "summary": "Gets the journal rows of the caller that changed after the cursor, and a tombstone for each row that is gone. Send\nno cursor for the first pull. A 422 means that the cursor came from before a restore of a backup: keep the saves\nthat did not reach the server, drop the rows that came from the feed, and pull from the start.",
+        "summary": "Gets the journal rows of the caller that changed after the cursor, and a tombstone for each row that is gone. Send\nno cursor for the first pull. The cursor is opaque text, so send it back as it is. A 422 means that the cursor came from before a restore of a backup, also after new saves: keep the saves\nthat did not reach the server, drop the rows that came from the feed, and pull from the start.",
         "operationId": "GetSyncChangePage",
         "parameters": [
           {
@@ -13772,6 +13772,14 @@
             "minimum": 0,
             "type": "integer",
             "description": "The `version` of the settings that the client read. A save from another version gets 409, unless the row already holds these values."
+          },
+          "syncEpoch": {
+            "maxLength": 16,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `syncEpoch` of the copy that gave `version`. A restore of the server drops it and moves the versions back, so\nthe save then gets the stale-version 409 with `syncEpoch` in `errors` and changes nothing. Null skips the check, for a client of an older release."
           }
         }
       },
@@ -13829,6 +13837,13 @@
             "maximum": 4294967295,
             "minimum": 0,
             "type": "integer"
+          },
+          "syncEpoch": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The start of the server that gave this copy. Keep it with `version`, and send both in the next save."
           }
         }
       },

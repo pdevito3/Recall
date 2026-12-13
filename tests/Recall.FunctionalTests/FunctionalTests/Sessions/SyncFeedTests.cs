@@ -147,7 +147,7 @@ public class SyncFeedTests : TestBase
         var response = await FactoryClient.GetAsync($"{ApiRoutes.Sync.Changes}?cursor={long.MaxValue}");
 
         // Assert
-        page.Cursor.ShouldBe("0");
+        page.Cursor.ShouldStartWith("0.");
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }
 

@@ -15,5 +15,5 @@ public static partial class UserSettingMapper
     [MapperIgnoreSource(nameof(UserSetting.LastModifiedOn))]
     [MapperIgnoreSource(nameof(UserSetting.IsDeleted))]
     [MapperIgnoreSource(nameof(UserSetting.DomainEvents))]
-    public static partial UserSettingDto ToUserSettingDto(this UserSetting setting);
+    public static partial UserSettingDto ToUserSettingDto(this UserSetting setting, string? syncEpoch);
 }
