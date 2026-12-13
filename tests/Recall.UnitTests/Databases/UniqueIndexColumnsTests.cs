@@ -18,7 +18,7 @@ public class UniqueIndexColumnsTests
         // Act
         var shared = model.GetEntityTypes()
             .SelectMany(e => e.GetIndexes().Where(i => i.IsUnique).Select(i =>
-                $"{e.GetTableName()}({string.Join(',', i.Properties.Select(p => p.GetColumnName()))})"))
+                $"{e.GetTableName()}({string.Join(',', i.Properties.Cast<IReadOnlyProperty>().Select(p => p.GetColumnName()))})"))
             .GroupBy(columns => columns)
             .Where(group => group.Count() > 1)
             .Select(group => group.Key)

@@ -35,13 +35,13 @@ public class PasswordChangeTests
     }
 
     private static async Task<JsonElement> ProblemOf(HttpResponseMessage response)
-        => JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        => JsonElement.Parse(await response.Content.ReadAsStringAsync());
 
     private static async Task<JsonElement> MeOf(AuthBrowser browser, bool csrf = true, string? authorization = null)
-        => JsonDocument.Parse(await (await browser.GetAsync(AuthRoutes.Me, csrf, authorization)).Content.ReadAsStringAsync()).RootElement;
+        => JsonElement.Parse(await (await browser.GetAsync(AuthRoutes.Me, csrf, authorization)).Content.ReadAsStringAsync());
 
     private static async Task<string> SessionIdOf(AuthBrowser browser)
-        => JsonDocument.Parse(await (await browser.GetAsync(AuthRoutes.Me, csrf: true)).Content.ReadAsStringAsync()).RootElement.GetProperty("sid").GetString()!;
+        => JsonElement.Parse(await (await browser.GetAsync(AuthRoutes.Me, csrf: true)).Content.ReadAsStringAsync()).GetProperty("sid").GetString()!;
 
     private static Task<List<string>> LiveSessionsOf(string userId)
         => Host.WithDatabaseAsync(db => db.Set<AuthSession>().Where(s => s.UserId == userId && s.RevokedAt == null).Select(s => s.Id).ToListAsync());

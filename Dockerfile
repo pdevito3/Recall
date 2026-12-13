@@ -37,7 +37,7 @@ RUN case "$TARGETARCH" in \
     && make -j"$(nproc)" ffmpeg
 
 # One SDK band, as in CI. A new band can add style errors, and a style error fails this build.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.402 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.101 AS build
 ARG TARGETARCH
 WORKDIR /src
 
@@ -58,7 +58,7 @@ ARG VERSION=0.0.0-local
 RUN dotnet publish -c Release -a $TARGETARCH --no-restore -o /app/publish -p:Version=$VERSION
 RUN mkdir /empty-data
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute AS runtime
 WORKDIR /app
 
 COPY --from=build /app/publish .

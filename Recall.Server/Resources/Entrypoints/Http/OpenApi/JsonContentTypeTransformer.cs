@@ -23,19 +23,29 @@ public sealed class JsonContentTypeTransformer : IOpenApiOperationTransformer
     {
         if (operation.RequestBody is OpenApiRequestBody { Content: not null } requestBody
             && requestBody.Content.TryGetValue(JsonMediaType, out var requestMediaType))
-            requestBody.Content = new Dictionary<string, OpenApiMediaType> { [JsonMediaType] = requestMediaType };
+            requestBody.Content = new Dictionary<string, IOpenApiMediaType> { [JsonMediaType] = requestMediaType };
 
         if (operation.Responses is null)
             return Task.CompletedTask;
 
         foreach (var (statusCode, response) in operation.Responses)
         {
-            if (response is not OpenApiResponse { Content: not null } openApiResponse
-                || !openApiResponse.Content.TryGetValue(JsonMediaType, out var mediaType))
+            if (response is not OpenApiResponse { Content: not null } openApiResponse)
+                continue;
+
+            // The OpenAPI 3.1 client reads the event payload from schema. ASP.NET Core 11 also describes the SSE envelope.
+            if (openApiResponse.Content.TryGetValue("text/event-stream", out var stream)
+                && stream is OpenApiMediaType { ItemSchema.AnyOf: [OpenApiSchemaReference payload, _] } events)
+            {
+                events.Schema = payload;
+                events.ItemSchema = null;
+            }
+
+            if (!openApiResponse.Content.TryGetValue(JsonMediaType, out var mediaType))
                 continue;
 
             var mediaTypeName = ReturnsProblemDetails(context, statusCode) ? ProblemJsonMediaType : JsonMediaType;
-            openApiResponse.Content = new Dictionary<string, OpenApiMediaType> { [mediaTypeName] = mediaType };
+            openApiResponse.Content = new Dictionary<string, IOpenApiMediaType> { [mediaTypeName] = mediaType };
         }
 
         return Task.CompletedTask;

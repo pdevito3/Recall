@@ -130,7 +130,7 @@ Then [connect a login provider](docs/install.md#connect-a-login-provider) and [t
 Recall is a .NET Aspire application. The parts are:
 
 - `Recall.AppHost` starts the stack.
-- `Recall.Server` is the API (.NET 10, CQRS with MediatR, multi-tenant). It runs the login, keeps the sessions, and serves the SPA in production.
+- `Recall.Server` is the API (.NET 11, CQRS with MediatR, multi-tenant). It runs the login, keeps the sessions, and serves the SPA in production.
 - `frontend` is the React 19 SPA with TanStack Router, TanStack Query, and Tailwind v4.
 - `tests` holds the unit, integration, and functional tests.
 - SQLite with EF Core holds the app data and the sessions in `recall.db`.

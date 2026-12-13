@@ -233,7 +233,7 @@ static (SortedSet<string> Types, SortedSet<string>? Values) Describe(JsonElement
         var (variantTypes, variantValues) = Describe(schemas, variant);
         all.UnionWith(variantTypes);
         if (variantValues is not null)
-            (values ??= new(StringComparer.Ordinal)).UnionWith(variantValues);
+            (values ??= [with(StringComparer.Ordinal)]).UnionWith(variantValues);
     }
 
     if (all.Count > 1)
@@ -315,7 +315,7 @@ internal sealed record Entry(string Kind, string Route, string Where, SortedSet<
         var enumStart = line.IndexOf(" enum[", StringComparison.Ordinal);
         SortedSet<string>? values = enumStart < 0
             ? null
-            : new(JsonDocument.Parse(line[(enumStart + " enum".Length)..]).RootElement.EnumerateArray().Select(v => v.GetString()!), StringComparer.Ordinal);
+            : new(JsonElement.Parse(line[(enumStart + " enum".Length)..]).EnumerateArray().Select(v => v.GetString()!), StringComparer.Ordinal);
         var rest = enumStart < 0 ? line : line[..enumStart];
         var colon = rest.LastIndexOf(": ", StringComparison.Ordinal);
         var head = rest[(kind.Length + 1)..colon].Split(' ');

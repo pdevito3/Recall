@@ -126,7 +126,7 @@ public class LoginSweepTests
         created.StatusCode.ShouldBe(System.Net.HttpStatusCode.Created);
         write.IsSuccessStatusCode.ShouldBeTrue();
         revoke.StatusCode.ShouldBe(System.Net.HttpStatusCode.NoContent);
-        var actorOfWrite = JsonDocument.Parse(memberAudit).RootElement.GetProperty("items").EnumerateArray()
+        var actorOfWrite = JsonElement.Parse(memberAudit).GetProperty("items").EnumerateArray()
             .First(entry => entry.GetProperty("entityType").GetString() == "UserPermission").GetProperty("actorClient").GetString();
         actorOfWrite.ShouldBe(tokenId);
         adminAudit.ShouldContain("access_token_created");

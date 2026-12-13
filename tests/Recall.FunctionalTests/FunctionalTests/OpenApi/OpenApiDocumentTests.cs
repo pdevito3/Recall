@@ -31,6 +31,20 @@ public class OpenApiDocumentTests
     };
 
     [Test]
+    public async Task the_cleanup_stream_documents_the_json_payload_of_each_event()
+    {
+        // Arrange
+        var root = await LoadDocumentAsync();
+
+        // Act
+        var response = root["paths"]?["/api/v1/sessions/{id}/cleanup/stream"]?["post"]?["responses"]?["200"];
+        var schema = response?["content"]?["text/event-stream"]?["schema"];
+
+        // Assert
+        schema?["$ref"]?.GetValue<string>().ShouldBe("#/components/schemas/CleanupEventDto");
+    }
+
+    [Test]
     public async Task a_slice_body_is_binary_and_required_in_the_document()
     {
         // Arrange

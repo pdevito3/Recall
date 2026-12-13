@@ -313,7 +313,7 @@ public class JobMcpTests
         var grant = await AuthHosts.Jobs.WithDatabaseAsync(db => db.AuditEntries.IgnoreQueryFilters().AsNoTracking()
             .Where(e => e.Kind == AuditEntryKind.Action && e.Action == "access_token_created" && e.Data.Contains(tokenId))
             .Select(e => e.Data).SingleAsync());
-        JsonDocument.Parse(grant).RootElement.GetProperty("Grant").GetString().ShouldBe(JobToolsOnly.Encode());
+        JsonElement.Parse(grant).GetProperty("Grant").GetString().ShouldBe(JobToolsOnly.Encode());
     }
 
     [Test]

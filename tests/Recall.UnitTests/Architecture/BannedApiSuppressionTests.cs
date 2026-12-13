@@ -48,6 +48,7 @@ public partial class BannedApiSuppressionTests
         "Recall.Server/Databases/TenantOwnedRows.cs",
         "Recall.Server/Domain/AuditEntries/AuditAction.cs",
         "Recall.Server/Resources/Entrypoints/Http/OpenApi/FixedNamesTransformer.cs",
+        "Recall.Server/Resources/Entrypoints/Http/OpenApi/SwaggerExtension.cs",
         "Recall.Server/Resources/Entrypoints/Http/OpenApi/SchemaLimitsTransformer.cs",
         "Recall.Server/Resources/SchemaMaxLengthAttribute.cs",
         "Recall.Server/Resources/SchemaMaximumAttribute.cs",

@@ -25,7 +25,9 @@ public class ModelSnapshotTests
         var committedPath = Path.Combine(FindRepositoryRoot(), "Recall.Server", "Databases", "Migrations", "AppDbContextModelSnapshot.cs");
 
         // Act
-        var scaffolded = ModelLines(scaffolder.ScaffoldMigration("Probe", "Recall.Server").SnapshotCode);
+        var probe = scaffolder.ScaffoldMigration("Probe", "Recall.Server");
+        var scaffolded = ModelLines(probe.SnapshotCode.Replace(
+            probe.MigrationId, context.Database.GetMigrations().Last(), StringComparison.Ordinal));
         var committed = ModelLines(File.ReadAllText(committedPath));
 
         // Assert

@@ -16,7 +16,7 @@ public static class RawTranscript
     public static string Append(string raw, ChunkParagraphs chunk)
     {
         if (string.IsNullOrWhiteSpace(raw))
-            return DocumentOf(new JsonArray([.. chunk.Paragraphs.Select(ParagraphOf)]));
+            return DocumentOf([.. chunk.Paragraphs.Select(ParagraphOf)]);
 
         string? appended = null;
         if (ProseMirrorNode.TryRead(raw, document => appended = AppendTo(document, chunk)))

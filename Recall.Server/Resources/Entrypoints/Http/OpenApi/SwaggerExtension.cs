@@ -1,3 +1,7 @@
+[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+    Scope = "namespaceanddescendants", Target = "~N:Microsoft.AspNetCore.OpenApi.Generated",
+    Justification = "OpenAPI transformer. ASP.NET Core generates a file-local transformer that reads model names from attributes.")]
+
 namespace Recall.Server.Resources.Entrypoints.Http.OpenApi;
 
 using System.Text.Json;
@@ -41,6 +45,8 @@ public static class SwaggerExtension
 
         void ConfigureDocument(OpenApiOptions options)
         {
+            options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
+
             // ProducesValidationProblem declares HttpValidationProblemDetails. The contract keeps the name
             // ValidationProblemDetails, which it had with MVC. The two types have the same JSON shape.
             options.CreateSchemaReferenceId = type => type.Type == typeof(HttpValidationProblemDetails)

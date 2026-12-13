@@ -412,7 +412,7 @@ public class Session : BaseEntity, ITenantable, IJournalOwned
     {
         var preview = new StringBuilder();
         foreach (var rune in ProseMirrorToPlainText.Render(draft).EnumerateRunes().Where(r => r.Value != 0).Take(PreviewMaxLength))
-            preview.Append(rune.ToString());
+            preview.Append(rune);
         return preview.ToString();
     }
 

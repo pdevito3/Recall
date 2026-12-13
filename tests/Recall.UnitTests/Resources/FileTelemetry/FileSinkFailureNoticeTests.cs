@@ -27,7 +27,7 @@ public class FileSinkFailureNoticeTests
             Fail(notice);
 
         // Assert
-        var line = JsonDocument.Parse(LinesOf(console).ShouldHaveSingleItem()).RootElement;
+        var line = JsonElement.Parse(LinesOf(console).ShouldHaveSingleItem());
         line.GetProperty("@l").GetString().ShouldBe("Warning");
         line.GetProperty("@mt").GetString().ShouldStartWith(FileSinkFailureNotice.Text);
         line.GetProperty("File").GetString().ShouldBe("/data/logs/recall-.jsonl");
@@ -105,7 +105,7 @@ public class FileSinkFailureNoticeTests
         close.ShouldNotThrow();
         var lines = LinesOf(console);
         lines.Length.ShouldBe(2);
-        var line = JsonDocument.Parse(lines[1]).RootElement;
+        var line = JsonElement.Parse(lines[1]);
         line.GetProperty("@mt").GetString().ShouldNotBeNull().ShouldContain("The lines that it still held are lost");
         line.GetProperty("Cause").GetString().ShouldBe("No space left on device");
     }

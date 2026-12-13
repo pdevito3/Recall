@@ -185,7 +185,7 @@ public partial class NoProviderBootTests
         private static partial Regex ListeningAddress();
 
         private static string ServerDll() =>
-            Path.Combine(TestBuild.RepositoryRoot(), "Recall.Server", "bin", TestBuild.Configuration, "net10.0", "Recall.Server.dll");
+            Path.Combine(TestBuild.RepositoryRoot(), "Recall.Server", "bin", TestBuild.Configuration, "net11.0", "Recall.Server.dll");
     }
 
     private static class TestBuild

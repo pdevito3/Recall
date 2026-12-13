@@ -75,7 +75,7 @@ public static class DatabaseConflict
 
         foreach (var entityType in model.GetEntityTypes().Where(e => e.GetTableName() == table))
         {
-            if (entityType.GetIndexes().FirstOrDefault(i => i.IsUnique && SameColumns(i.Properties)) is { } index)
+            if (entityType.GetIndexes().FirstOrDefault(i => i.IsUnique && SameColumns(i.Properties.Cast<IReadOnlyProperty>())) is { } index)
                 return index.GetDatabaseName() ?? string.Empty;
 
             if (entityType.GetKeys().FirstOrDefault(k => SameColumns(k.Properties)) is { } key)

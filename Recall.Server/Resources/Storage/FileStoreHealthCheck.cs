@@ -57,7 +57,9 @@ public sealed class FileStoreHealthCheck(Func<string?> proveWritable, string roo
     private async Task LogIfItHangsAsync(Task<string?> proof)
     {
         var startedAt = timeProvider.GetTimestamp();
-        await Task.WhenAny(proof, Task.Delay(LongestWaitForAProof, timeProvider));
+        using var timeout = new CancellationTokenSource();
+        await Task.WhenAny(proof, Task.Delay(LongestWaitForAProof, timeProvider, timeout.Token));
+        await timeout.CancelAsync();
         if (proof.IsCompleted)
             return;
 

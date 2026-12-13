@@ -21,7 +21,7 @@ A User keeps Life details at `/life-details`: facts of their life, such as where
 Preconditions:
 
 - `doctor.sh` exits with 0.
-- The solution is built, so `tests/Recall.FakeModelProvider/bin/Debug/net10.0/Recall.FakeModelProvider.dll` exists. The recipe starts the fake on a free port with a new key in its environment, so no key is in a file or a capture.
+- The solution is built, so `tests/Recall.FakeModelProvider/bin/Debug/net11.0/Recall.FakeModelProvider.dll` exists. The recipe starts the fake on a free port with a new key in its environment, so no key is in a file or a capture.
 - The database has no tenant, so `login()` makes an Admin with an empty journal.
 
 - **Provider.** Connect the fake at `Model providers`, test it, pick its model, and choose `Make active`.

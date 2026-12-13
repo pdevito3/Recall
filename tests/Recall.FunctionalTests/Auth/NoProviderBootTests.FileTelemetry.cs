@@ -19,7 +19,7 @@ public partial class NoProviderBootTests
                     using var reader = new StreamReader(stream);
                     while (await reader.ReadLineAsync() is { } line)
                     {
-                        var json = JsonDocument.Parse(line).RootElement;
+                        var json = JsonElement.Parse(line);
                         if (match(json))
                             return json;
                     }

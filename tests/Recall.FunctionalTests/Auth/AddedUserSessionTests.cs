@@ -29,7 +29,7 @@ public class AddedUserSessionTests
         var added = await adminBrowser.SendAsync(add);
         var addedBody = await added.Content.ReadAsStringAsync();
         added.StatusCode.ShouldBe(HttpStatusCode.Created, addedBody);
-        var userId = JsonDocument.Parse(addedBody).RootElement.GetProperty("id").GetString()!;
+        var userId = JsonElement.Parse(addedBody).GetProperty("id").GetString()!;
 
         var loginName = $"grace-{Guid.NewGuid():N}";
         var issue = await adminBrowser.IssueTemporaryAsync(admin, userId, loginName);

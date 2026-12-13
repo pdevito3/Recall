@@ -27,9 +27,9 @@ public sealed class DiskFullResponseTransformer : IOpenApiOperationTransformer
         operation.Responses.TryAdd(StatusCode, new OpenApiResponse
         {
             Description = "The disk of the server is full, so nothing changed.",
-            Content = new Dictionary<string, OpenApiMediaType>
+            Content = new Dictionary<string, IOpenApiMediaType>
             {
-                [ProblemContentType] = new() { Schema = new OpenApiSchemaReference(nameof(ProblemDetails), context.Document) },
+                [ProblemContentType] = new OpenApiMediaType { Schema = new OpenApiSchemaReference(nameof(ProblemDetails), context.Document) },
             },
         });
     }
