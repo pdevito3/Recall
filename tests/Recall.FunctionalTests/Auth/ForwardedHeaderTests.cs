@@ -136,6 +136,23 @@ public class ForwardedHeaderTests
     }
 
     [Test]
+    public async Task a_session_on_https_is_not_read_through_a_proxy_that_is_not_trusted_as_after_an_upgrade_with_no_trusted_proxies()
+    {
+        // Arrange
+        var person = await PasswordPeople.AddAsync(AuthHosts.Proxied);
+        using var browser = new AuthBrowser(AuthHosts.Proxied, tls: true);
+        (await browser.SignInAsync(person.LoginName, person.Password)).StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        var throughTrustedProxy = await browser.SendAsync(Request(HttpMethod.Get, "/auth/me", AuthFlowFactory.TlsProxy, ("X-CSRF", "1")));
+
+        // Act
+        var throughOtherProxy = await browser.SendAsync(Request(HttpMethod.Get, "/auth/me", NewStranger(), ("X-CSRF", "1")));
+
+        // Assert
+        throughTrustedProxy.StatusCode.ShouldBe(HttpStatusCode.OK);
+        throughOtherProxy.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Test]
     public async Task with_no_trusted_proxy_a_forwarded_scheme_from_loopback_is_ignored()
     {
         // Arrange
