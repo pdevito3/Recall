@@ -322,7 +322,8 @@ public static class PasswordEndpoints
     /// The change of a password from the SPA or an app (PWD-17). A refusal is a problem whose <c>errors</c> names the field, so the
     /// form shows the message at that field.
     /// </summary>
-    private static async Task<IResult> ChangeAsync(HttpContext http, LoginModes modes, PasswordLogin passwords, CancellationToken cancellationToken)
+    private static async Task<IResult> ChangeAsync(
+        HttpContext http, LoginModes modes, PasswordLogin passwords, KnownBrowserCookie knownBrowsers, CancellationToken cancellationToken)
     {
         if (!modes.PasswordsAreOn)
             return Results.NotFound();
@@ -340,7 +341,8 @@ public static class PasswordEndpoints
             cancellationToken);
         switch (outcome)
         {
-            case PasswordOutcome.Changed:
+            case PasswordOutcome.Changed changed:
+                knownBrowsers.Write(http.Response, http.Request, changed.SignIn);
                 return Results.NoContent();
             case PasswordOutcome.Wait wait:
                 SetRetryAfter(http, wait.Left);

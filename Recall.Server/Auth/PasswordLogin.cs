@@ -40,8 +40,11 @@ public abstract record PasswordOutcome
     /// <summary>The credential of a choose attempt changed since the attempt, so the attempt is no longer valid.</summary>
     public sealed record Gone : PasswordOutcome;
 
-    /// <summary>The person changed the password (PWD-17). The current session stays.</summary>
-    public sealed record Changed : PasswordOutcome;
+    /// <summary>
+    /// The person changed the password (PWD-17). The current session stays. <see cref="SignIn"/> is the new entry of this browser
+    /// in the known-browser cookie (PWD-24), so the browser that changed the password stays known.
+    /// </summary>
+    public sealed record Changed(KnownSignIn SignIn) : PasswordOutcome;
 
     /// <summary>The <c>claim-owner</c> file was not there, not fresh, or not a regular file at the post, so nothing changed (PWD-19).</summary>
     public sealed record NoClaim : PasswordOutcome;
@@ -358,7 +361,7 @@ public sealed class PasswordLogin(
         dbContext.RecordAction(new PasswordChanged(AuditSubject.Of(user)));
         await dbContext.SaveChangesAsync(cancellationToken);
         _logger.Here().Information("User {UserId} changed the password and ended each other session", userId);
-        return (new PasswordOutcome.Changed(), loginName, false);
+        return (new PasswordOutcome.Changed(credential.SignIn), loginName, false);
     }
 
     /// <summary>
