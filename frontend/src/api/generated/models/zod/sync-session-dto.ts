@@ -13,6 +13,7 @@ export const syncSessionDtoSchema = z.object({
   clientSessionId: z.string(),
   startedAt: z.iso.datetime(),
   journalingDay: z.iso.date().describe('The date of DateTimeOffset SyncSessionDto.StartedAt in the zone that the create stored. A later change of the settings does not move it.'),
+  timeZone: z.string().describe('The IANA zone of the Journaling day. Show the start time in it, so that the clock agrees with the day. A stored zone that this host does not know gives UTC.'),
   rawText: z.string(),
   rawDraftRevision: z.int32(),
   rawLatestRevision: z.int32(),

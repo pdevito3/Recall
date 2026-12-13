@@ -18,6 +18,7 @@ const entry: SessionDto = {
   clientSessionId: 'c1',
   startedAt: '2026-11-07T18:30:00Z',
   journalingDay: '2026-11-07',
+  timeZone: 'UTC',
   rawText: doc('Walked to the lake after work and met Sam for coffee.'),
   rawDraftRevision: 1,
   rawLatestRevision: 1,

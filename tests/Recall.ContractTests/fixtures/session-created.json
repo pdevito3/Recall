@@ -4,6 +4,7 @@
   "clientSessionId": "client-session-1",
   "startedAt": "2026-06-01T08:00:00+00:00",
   "journalingDay": "2026-06-01",
+  "timeZone": "Europe/Tallinn",
   "rawText": "",
   "rawDraftRevision": 0,
   "rawLatestRevision": 0,

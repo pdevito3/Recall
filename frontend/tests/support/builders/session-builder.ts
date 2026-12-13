@@ -24,6 +24,7 @@ class SessionBuilder {
       clientSessionId: `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`,
       startedAt: '2026-11-06T15:30:00+00:00',
       journalingDay: '2026-11-06',
+      timeZone: 'UTC',
       rawText: documentWith('The words of this entry.'),
       rawDraftRevision: 1,
       rawLatestRevision: 1,
@@ -136,9 +137,9 @@ class SessionBuilder {
   }
 
   summary(preview: string): SessionSummaryDto {
-    const { id, clientSessionId, startedAt, journalingDay, synopsis, cleanupStatus, cleanupFailure, activity, moods, topics, personIds, version, metadataVersion } =
+    const { id, clientSessionId, startedAt, journalingDay, timeZone, synopsis, cleanupStatus, cleanupFailure, activity, moods, topics, personIds, version, metadataVersion } =
       this.session
-    return { id, clientSessionId, startedAt, journalingDay, preview, synopsis, cleanupStatus, cleanupFailure, activity, moods, topics, personIds, version, metadataVersion }
+    return { id, clientSessionId, startedAt, journalingDay, timeZone, preview, synopsis, cleanupStatus, cleanupFailure, activity, moods, topics, personIds, version, metadataVersion }
   }
 }
 

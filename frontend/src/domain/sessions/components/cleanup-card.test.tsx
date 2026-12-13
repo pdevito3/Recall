@@ -21,6 +21,7 @@ const session = (change: Partial<SessionDto>): SessionDto => ({
   clientSessionId: 'c1',
   startedAt: '2026-11-07T10:00:00Z',
   journalingDay: '2026-11-07',
+  timeZone: 'UTC',
   rawText: doc('raw words'),
   rawDraftRevision: 1,
   rawLatestRevision: 1,

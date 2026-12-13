@@ -27,6 +27,21 @@ export function parseTimeZone(value: string): TimeZone {
   return (resolved.toLowerCase() === zone.toLowerCase() ? resolved : zone) as TimeZone
 }
 
+/** The zone of an API field, or UTC for a zone that the browser does not know, as `TimeZoneId.OrUtc` on the Server. */
+export function parseTimeZoneOrUtc(value: string): TimeZone {
+  try {
+    return parseTimeZone(value)
+  } catch {
+    return 'UTC' as TimeZone
+  }
+}
+
+/** True for two names of one zone, such as `Asia/Kolkata` and `Asia/Calcutta`, which `parseTimeZone` keeps apart. */
+export function isSameZone(one: TimeZone, other: TimeZone): boolean {
+  const resolved = (zone: TimeZone) => new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone
+  return resolved(one) === resolved(other)
+}
+
 /**
  * tzdata gives these System V IDs the US rules. From 1967 on, those rules are the rules of New York, Chicago, Denver,
  * and Los Angeles. In some builds of tzdata 2024b and later, the IDs are links to these places. In others, such as

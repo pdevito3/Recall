@@ -5,6 +5,7 @@ using Dtos;
 using Mappings;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using TimeZones;
 
 public static class GetSessionPage
 {
@@ -57,6 +58,7 @@ public static class GetSessionPage
                     ClientSessionId = row.ClientSessionId,
                     StartedAt = row.StartedAt,
                     JournalingDay = Session.JournalingDayOf(row.StartedAt, row.TimeZone),
+                    TimeZone = TimeZoneId.OrUtc(row.TimeZone).Value,
                     Preview = row.Preview,
                     Synopsis = row.Synopsis,
                     CleanupStatus = Session.CleanupStatusOf(row.CleanupRun, row.DraftRevision, row.LastCleanupRawRevision).ToString(),

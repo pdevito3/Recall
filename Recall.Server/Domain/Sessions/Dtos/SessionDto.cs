@@ -10,6 +10,9 @@ public sealed record SyncSessionDto
     /// <summary>The date of <see cref="StartedAt"/> in the zone that the create stored. A later change of the settings does not move it.</summary>
     public DateOnly JournalingDay { get; init; }
 
+    /// <summary>The IANA zone of the Journaling day. Show the start time in it, so that the clock agrees with the day. A stored zone that this host does not know gives UTC.</summary>
+    public string TimeZone { get; init; } = default!;
+
     public string RawText { get; init; } = default!;
     public int RawDraftRevision { get; init; }
     public int RawLatestRevision { get; init; }
@@ -59,6 +62,9 @@ public sealed record SessionDto
 
     /// <summary>The date of <see cref="StartedAt"/> in the zone that the create stored. A later change of the settings does not move it.</summary>
     public DateOnly JournalingDay { get; init; }
+
+    /// <summary>The IANA zone of the Journaling day. Show the start time in it, so that the clock agrees with the day. A stored zone that this host does not know gives UTC.</summary>
+    public string TimeZone { get; init; } = default!;
 
     public string RawText { get; init; } = default!;
     public int RawDraftRevision { get; init; }
