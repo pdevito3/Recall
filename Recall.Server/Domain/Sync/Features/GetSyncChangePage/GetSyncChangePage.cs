@@ -22,10 +22,18 @@ public static class GetSyncChangePage
 
     public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Query, SyncChangePageDto>
     {
+        private const string AheadMessage = "The cursor is ahead of the server. Drop the synced rows and pull from the start.";
+        private const string RestoredMessage = "Recall was restored from a backup after this cursor was given. Drop the synced rows and pull from the start.";
+
         public async Task<SyncChangePageDto> Handle(Query request, CancellationToken cancellationToken)
         {
             dbContext.RequireJournalOwner();
-            var after = SyncCursor.Parse(request.Parameters.Cursor);
+            var cursor = SyncCursor.Parse(request.Parameters.Cursor);
+            var after = cursor.Sequence;
+            // New saves after a restore can bring the feed to the sequence of the cursor again, so only the epoch shows it.
+            if (await dbContext.IsSyncEpochGoneAsync(cursor.Epoch, cancellationToken))
+                throw new ValidationException("cursor", RestoredMessage);
+            var epoch = await dbContext.CurrentSyncEpochAsync(cancellationToken);
 
             var (page, hasMore) = await dbContext.SyncChanges
                 .TagWithOperationCallSite("sync.page")
@@ -37,7 +45,7 @@ public static class GetSyncChangePage
             if (page.Count == 0)
             {
                 await ThrowWhenCursorPredatesARestoreAsync(after, cancellationToken);
-                return new SyncChangePageDto { Cursor = SyncCursor.Of(after) };
+                return new SyncChangePageDto { Cursor = new SyncCursor(after, epoch).Text };
             }
 
             var last = page[^1].Sequence;
@@ -52,7 +60,7 @@ public static class GetSyncChangePage
             var proposalPeople = await ProposalPeople.LoadAsync(dbContext, sessions, cancellationToken);
             return new SyncChangePageDto
             {
-                Cursor = SyncCursor.Of(last),
+                Cursor = new SyncCursor(last, epoch).Text,
                 HasMore = hasMore,
                 Sessions = sessions.Select(s => s.ToSyncSessionDto(proposalPeople)).ToList(),
                 People = people.Select(p => p.ToPersonDto()).ToList(),
@@ -62,7 +70,7 @@ public static class GetSyncChangePage
                     : [],
                 Settings = live.Contains(SyncEntityType.UserSettings)
                     ? (await RowsAsync(dbContext.UserSettings, SyncEntityType.UserSettings, "sync.settings", after, last, cancellationToken))
-                        .Select(s => s.ToUserSettingDto()).FirstOrDefault()
+                        .Select(s => s.ToUserSettingDto(epoch)).FirstOrDefault()
                     : null,
                 LifeDetails = live.Contains(SyncEntityType.LifeDetail)
                     ? (await RowsAsync(dbContext.LifeDetails, SyncEntityType.LifeDetail, "sync.life_details", after, last, cancellationToken))
@@ -123,14 +131,14 @@ public static class GetSyncChangePage
 
         private async Task ThrowWhenCursorPredatesARestoreAsync(long after, CancellationToken cancellationToken)
         {
-            if (after == SyncCursor.Start)
+            if (after == SyncCursor.Start.Sequence)
                 return;
 
             var newest = await dbContext.SyncChanges
                 .TagWithOperationCallSite("sync.newest")
                 .MaxAsync(c => (long?)c.Sequence, cancellationToken);
-            if (after > (newest ?? SyncCursor.Start))
-                throw new ValidationException("cursor", "The cursor is ahead of the server. Drop the synced rows and pull from the start.");
+            if (after > (newest ?? SyncCursor.Start.Sequence))
+                throw new ValidationException("cursor", AheadMessage);
         }
     }
 }

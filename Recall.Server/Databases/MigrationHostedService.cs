@@ -1,5 +1,6 @@
 namespace Recall.Server.Databases;
 
+using Domain.Sync;
 using Microsoft.EntityFrameworkCore;
 using Resources;
 using Serilog;
@@ -48,6 +49,12 @@ public class MigrationHostedService<TDbContext>(
                 throw new InvalidOperationException(refusal);
 
             await context.Database.MigrateAsync(cancellationToken);
+
+            if (context is AppDbContext journal)
+            {
+                var epoch = await journal.BeginSyncEpochAsync(cancellationToken);
+                _logger.Here().Information("Began sync epoch {SyncEpochNumber}", epoch.Number);
+            }
 
             // A kill between the commit of a delete and its scrub leaves the deleted words in the WAL. This runs before Kestrel binds.
             var scrubbed = await walScrub.TruncateAsync(connectionString);

@@ -72,11 +72,19 @@ internal sealed partial class ContractFixtures(string directory)
 
             if (key == "traceId")
                 element[key] = "00000000000000000000000000000000";
-            else if (key == "cursor" && value is JsonValue sequence)
-                element[key] = StableSequence(sequence.GetValue<string>());
+            else if (key == "syncEpoch" && value is JsonValue)
+                element[key] = "0000000000000000";
+            else if (key == "cursor" && value is JsonValue cursor)
+                element[key] = StableCursor(cursor.GetValue<string>());
             else
                 Walk(value);
         }
+    }
+
+    private string StableCursor(string cursor)
+    {
+        var dot = cursor.IndexOf('.', StringComparison.Ordinal);
+        return dot < 0 ? StableSequence(cursor) : $"{StableSequence(cursor[..dot])}.0000000000000000";
     }
 
     private string StableSequence(string sequence)

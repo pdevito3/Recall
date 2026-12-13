@@ -147,7 +147,7 @@ public class SyncFeedTests : TestBase
         var response = await FactoryClient.GetAsync($"{ApiRoutes.Sync.Changes}?cursor={long.MaxValue}");
 
         // Assert
-        page.Cursor.ShouldBe("0");
+        page.Cursor.ShouldStartWith("0.");
         response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
     }
 
@@ -161,6 +161,27 @@ public class SyncFeedTests : TestBase
 
         // Act
         var response = await FactoryClient.GetAsync($"{ApiRoutes.Sync.Changes}?cursor=abc");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    [Property("Rule", "SES-17")]
+    [Arguments("1.")]
+    [Arguments("1.0123456789abcde")]
+    [Arguments("1.0123456789abcdef0")]
+    [Arguments("1.0123456789ABCDEF")]
+    [Arguments("1.0123456789abcdeg")]
+    [Arguments("1.0123456789abcdef.0123456789abcdef")]
+    public async Task a_cursor_with_a_token_that_is_not_a_token_of_the_server_gives_400(string cursor)
+    {
+        // Arrange
+        var (_, member) = await JournalScenario.AddPeopleAsync();
+        FactoryClient.SignInAsAppUser(member.Identifier);
+
+        // Act
+        var response = await FactoryClient.GetAsync($"{ApiRoutes.Sync.Changes}?cursor={Uri.EscapeDataString(cursor)}");
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);

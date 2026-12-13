@@ -27,4 +27,12 @@ public sealed record UserSettingChangeDto
 
     /// <summary>The <c>version</c> of the settings that the client read. A save from another version gets 409, unless the row already holds these values.</summary>
     public required uint Version { get; init; }
+
+    /// <summary>
+    /// The <c>syncEpoch</c> of the copy that gave <c>version</c>. A restore of the server drops it and moves the versions back, so
+    /// the save then gets the stale-version 409 with <c>syncEpoch</c> in <c>errors</c> and changes nothing. Null skips the check, for a client of an older release. Another value that is not a token gives 400.
+    /// </summary>
+    [SchemaMaxLength(typeof(Sync.SyncEpoch), nameof(Sync.SyncEpoch.TokenLength))]
+    [Sync.SyncEpochToken]
+    public string? SyncEpoch { get; init; }
 }

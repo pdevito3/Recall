@@ -205,6 +205,7 @@ public class StringColumnLengthTests
         "sync_changes.client_session_id",
         "sync_changes.entity_id",
         "sync_changes.user_id",
+        "sync_epochs.token",
         "import_entries.moods",
         "import_entries.topics",
     ];

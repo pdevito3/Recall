@@ -5,6 +5,7 @@ using Dtos;
 using Mappings;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Sync;
 
 public static class GetUserSetting
 {
@@ -20,7 +21,8 @@ public static class GetUserSetting
                 .TagWithOperationCallSite("user_settings.get")
                 .AsNoTracking()
                 .FirstOrDefaultAsync(cancellationToken);
-            return (setting ?? UserSetting.DefaultsFor(owner.TenantId, owner.UserId)).ToUserSettingDto();
+            return (setting ?? UserSetting.DefaultsFor(owner.TenantId, owner.UserId))
+                .ToUserSettingDto(await dbContext.CurrentSyncEpochAsync(cancellationToken));
         }
     }
 }

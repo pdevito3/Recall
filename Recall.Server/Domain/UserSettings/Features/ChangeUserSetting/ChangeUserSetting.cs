@@ -3,12 +3,14 @@ namespace Recall.Server.Domain.UserSettings.Features;
 using System.Diagnostics;
 using Databases;
 using Dtos;
+using Exceptions;
 using Mappings;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Resources;
 using Resources.Jobs;
 using Serilog;
+using Sync;
 
 public static class ChangeUserSetting
 {
@@ -24,6 +26,9 @@ public static class ChangeUserSetting
             dbContext.RequireJournalWriter();
             var dto = request.Dto;
             Activity.Current?.SetTag("app.user_id", owner.UserId);
+
+            if (await dbContext.IsSyncEpochGoneAsync(dto.SyncEpoch, cancellationToken))
+                throw new StaleSyncEpochException();
 
             var applied = false;
             var setting = await RootLock.Tenant.RunSharedAsync(dbContext, owner.TenantId, async ct =>
@@ -52,7 +57,7 @@ public static class ChangeUserSetting
                 await schedules.TryEnsureAsync(owner.UserId, owner.TenantId, setting.JournalZone, cancellationToken);
 
             _logger.Here().Information("Took a settings change of user {UserId}, applied {Applied}", owner.UserId, applied);
-            return setting.ToUserSettingDto();
+            return setting.ToUserSettingDto(await dbContext.CurrentSyncEpochAsync(cancellationToken));
         }
     }
 }

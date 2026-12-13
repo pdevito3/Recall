@@ -21,6 +21,7 @@ export function metadataSaverFor(id: string, queryClient: QueryClient) {
     read: () => queryClient.fetchQuery({ ...sessionQueryOptions(id), staleTime: 0 }),
     fieldsOf: tagValuesOf,
     versionOf: (session) => session.metadataVersion,
+    epochOf: () => null,
     put: (values, metadataVersion, signal) =>
       setSessionMetadata({ path: { id }, body: { ...values, metadataVersion }, signal, options: { suppressErrorToast: true } }),
     refusalMessage: (error) => (isARowThatIsGone(error) ? 'This entry was deleted in another tab or device.' : error.displayMessage),

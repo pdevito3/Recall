@@ -61,6 +61,19 @@ test.describe('the settings of a person', () => {
     await expect(settings.at.saved).toBeVisible()
   })
 
+  test('a turn on of location from a page of before a restore of the Server asks first', { tag: '@SES-17' }, async ({ page, api }) => {
+    const restored = aSetting({ timeZone: 'Europe/Tallinn', syncEpoch: 'after-restore' })
+    api.mock(settingsApi.are(restored), { ...settingsApi.are(aSetting({ syncEpoch: 'before-restore' })), once: true }, settingsApi.refusesACopyOfBeforeARestore())
+    const settings = settingsPage(page)
+    await settings.open()
+
+    await settings.turnOnLocation()
+
+    await expect(settings.at.alertSaying('Save my location with each new entry is now off. You chose on.')).toBeVisible()
+    await expect(settings.at.location).not.toBeChecked()
+    expect(api.all('put', settingsPaths.mine).map(({ body }) => (body as { syncEpoch?: string }).syncEpoch)).toEqual(['before-restore'])
+  })
+
   test('turns off the removal of filler words, and sends the other values as they are', { tag: '@SES-50' }, async ({ page, api }) => {
     api.mock(settingsApi.are(aSetting()), settingsApi.saves(aSetting({ removeFillerWords: false })))
     const settings = settingsPage(page)
@@ -279,6 +292,18 @@ test.describe('the settings of a person', () => {
     await settings.pickZone('tokyo', /^Asia \/ Tokyo \(/)
     expect(report.arrived()).toBe(false)
     await report.reply
+
+    await expect(settings.at.zone).toHaveValue(/^Asia \/ Tokyo \(/)
+  })
+
+  test('a report of the zone after a restore of the Server takes the reply, also with a lower version', { tag: '@SES-17' }, async ({ page, api }) => {
+    api.mock(
+      settingsApi.are(aSetting({ timeZoneMode: 'FollowDevice', timeZone: 'Antarctica/Troll', version: 5, syncEpoch: 'before-restore' })),
+      settingsApi.takesTheDeviceZone(aSetting({ timeZoneMode: 'Fixed', timeZone: 'Asia/Tokyo', version: 2, syncEpoch: 'after-restore' })),
+    )
+    const settings = settingsPage(page)
+
+    await settings.open()
 
     await expect(settings.at.zone).toHaveValue(/^Asia \/ Tokyo \(/)
   })

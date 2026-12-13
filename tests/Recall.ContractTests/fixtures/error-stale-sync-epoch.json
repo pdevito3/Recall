@@ -1,0 +1,12 @@
+{
+  "type": "urn:recall:problem:stale-version",
+  "title": "The record changed after you loaded it.",
+  "status": 409,
+  "detail": "Recall was restored from a backup after these settings loaded. Reload them, then make your change again.",
+  "traceId": "00000000000000000000000000000000",
+  "errors": {
+    "syncEpoch": [
+      "Recall was restored from a backup after these settings loaded. Reload them, then make your change again."
+    ]
+  }
+}

@@ -1,5 +1,8 @@
 import type { UserSettingDto } from '@/api/generated/models/types/user-setting-dto'
+import { aProblem } from '../builders/problem-details-builder'
 import type { MockRoute } from './mock-route'
+
+const restoredMessage = 'Recall was restored from a backup after these settings loaded. Reload them, then make your change again.'
 
 export const settingsPaths = { mine: '/api/v1/me/settings', deviceTimeZone: '/api/v1/me/settings/device-time-zone' }
 
@@ -23,6 +26,10 @@ export const settingsApi = {
 
   saves(setting: UserSettingDto): MockRoute {
     return { method: 'put', path: settingsPaths.mine, status: 200, body: setting }
+  },
+
+  refusesACopyOfBeforeARestore(): MockRoute {
+    return { method: 'put', path: settingsPaths.mine, status: 409, body: { ...aProblem().staleVersion().build(), detail: restoredMessage, errors: { syncEpoch: [restoredMessage] } } }
   },
 
   takesTheDeviceZone(setting: UserSettingDto): MockRoute {

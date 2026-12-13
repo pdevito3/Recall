@@ -56,6 +56,7 @@ public class AppDbContext(
     public DbSet<Domain.LoginProviders.LoginSettings> LoginSettings => Set<Domain.LoginProviders.LoginSettings>();
     public DbSet<UserSetting> UserSettings => Set<UserSetting>();
     public DbSet<SyncChange> SyncChanges => Set<SyncChange>();
+    public DbSet<SyncEpoch> SyncEpochs => Set<SyncEpoch>();
     public DbSet<Recording> Recordings => Set<Recording>();
     public DbSet<RecordingSlice> RecordingSlices => Set<RecordingSlice>();
     public DbSet<Domain.Summaries.Summary> Summaries => Set<Domain.Summaries.Summary>();

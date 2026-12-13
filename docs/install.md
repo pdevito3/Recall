@@ -236,7 +236,7 @@ Other writes also wake a disk. In two tests of 10 idle minutes after a start, wi
 
 ## Back up and restore
 
-A backup is a copy of `/data` while Recall is stopped. The copy holds the journal and the keys, so keep it private. The API keys of a model provider are encrypted with the key ring in `keys/`, so restore `keys/` with the database that it belongs to. If you do not, each API key stops working, and the model providers page and `/health` say that the key ring changed. These commands use the Docker volume. They write `recall-backup.tar.gz` in the current folder, and only you can read that file. If the commands do not print `The backup is complete`, the backup failed. The file of the last backup then stays, and the failed backup stays as `recall-backup.new.tar.gz`.
+A backup is a copy of `/data` while Recall is stopped. Only such a copy is safe. A copy made while Recall runs, such as a snapshot of a live VM, of ZFS, or of a volume, can miss a write in progress, and after its restore the phones and the browsers cannot tell that the server went back, so a stale copy on a device can undo a change, such as turn location capture on again. The copy holds the journal and the keys, so keep it private. The API keys of a model provider are encrypted with the key ring in `keys/`, so restore `keys/` with the database that it belongs to. If you do not, each API key stops working, and the model providers page and `/health` say that the key ring changed. These commands use the Docker volume. They write `recall-backup.tar.gz` in the current folder, and only you can read that file. If the commands do not print `The backup is complete`, the backup failed. The file of the last backup then stays, and the failed backup stays as `recall-backup.new.tar.gz`.
 
 To back up:
 
@@ -280,6 +280,8 @@ With a folder in place of the volume, stop Recall and copy the folder with `sudo
    ```
 
 The Server runs its migrations at startup, and the volume stays.
+
+After a rollback to a release from before the sync epoch, sign out of Recall on each phone and sign in again, because the older release refuses the sync cursor that the phone holds.
 
 After the first release, you can use the published image in place of a build. Run `docker compose pull` and `docker compose up -d`. To stay on one version, set `RECALL_TAG` in `.env` to that version.
 

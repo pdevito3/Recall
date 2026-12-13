@@ -14,7 +14,9 @@ const reportAgainNextTime = () => {
   reportedZone = null
 }
 
-const newerSettingOf = (cached: UserSettingDto | undefined, reply: UserSettingDto) => (cached && cached.version > reply.version ? cached : reply)
+// A restore of the Server moves the versions back, so a version compares only within one start of the Server (SES-17).
+const newerSettingOf = (cached: UserSettingDto | undefined, reply: UserSettingDto) =>
+  cached && cached.syncEpoch === reply.syncEpoch && cached.version > reply.version ? cached : reply
 
 function reportTheZone(queryClient: QueryClient) {
   const setting = queryClient.getQueryData<UserSettingDto>(SettingKeys.mine())
