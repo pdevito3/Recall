@@ -40,6 +40,7 @@ public static class AuthRegistration
 
         services.AddScoped<LoginCompletion>();
         services.AddSingleton<PasswordLogin>();
+        services.AddSingleton<KnownBrowserCookie>();
         services.AddSingleton<ILogEventFilter, AuthQueryLogFilter>();
         return services;
     }

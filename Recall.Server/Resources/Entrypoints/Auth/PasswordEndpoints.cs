@@ -75,7 +75,7 @@ public static class PasswordEndpoints
     }
 
     private static async Task<IResult> LoginAsync(
-        HttpContext http, LoginModes modes, SessionStore store, PasswordLogin passwords, LoginCompletion completion, OwnerClaim ownerClaim,
+        HttpContext http, LoginModes modes, SessionStore store, PasswordLogin passwords, LoginCompletion completion, KnownBrowserCookie knownBrowsers, OwnerClaim ownerClaim,
         IServiceScopeFactory scopes, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         if (await ConsumeAsync(http, store, isChoose: false, cancellationToken) is not { } consumed)
@@ -87,7 +87,8 @@ public static class PasswordEndpoints
         var typedName = AuthForm.OneValue(form, "loginName");
         // While password login is Off, only a temporary password signs in, and only to link a provider (IDP-15, IDP-20).
         var outcome = await passwords.SignInAsync(
-            typedName, AuthForm.OneValue(form, "password"), http.Connection.RemoteIpAddress, temporaryOnly: !modes.PasswordsAreOn, cancellationToken);
+            typedName, AuthForm.OneValue(form, "password"), http.Connection.RemoteIpAddress, knownBrowsers.Read(http.Request), temporaryOnly: !modes.PasswordsAreOn,
+            cancellationToken);
         switch (outcome)
         {
             // Password login turned Off during the hash, so the right password gets the answer of PWD-6 and starts nothing (IDP-15).
@@ -95,7 +96,7 @@ public static class PasswordEndpoints
                 return await LoginPageAsync(http, modes, store, ownerClaim, scopes, timeProvider, client, typedName, PasswordLogin.WrongMessage,
                     StatusCodes.Status401Unauthorized, cancellationToken);
             case PasswordOutcome.SignedIn signedIn:
-                return await CompleteAsync(completion, passwords, client, signedIn, http, cancellationToken);
+                return await CompleteAsync(completion, passwords, knownBrowsers, client, signedIn, http, cancellationToken);
             // While password login is Off, a temporary password only links a provider, and the session starts after the link (IDP-20).
             case PasswordOutcome.MustChoose choose when !modes.PasswordsAreOn:
                 return await StartTemporaryLinkAsync(http, modes, store, ownerClaim, scopes, timeProvider, client, typedName, choose, cancellationToken);
@@ -182,7 +183,7 @@ public static class PasswordEndpoints
     }
 
     private static async Task<IResult> SetupAsync(
-        HttpContext http, LoginModes modes, SessionStore store, PasswordLogin passwords, LoginCompletion completion, TimeProvider timeProvider,
+        HttpContext http, LoginModes modes, SessionStore store, PasswordLogin passwords, LoginCompletion completion, KnownBrowserCookie knownBrowsers, TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
         if (modes.Oidc.Count > 0)
@@ -199,7 +200,7 @@ public static class PasswordEndpoints
         switch (outcome)
         {
             case PasswordOutcome.SignedIn signedIn:
-                return await CompleteAsync(completion, passwords, LoginClient.FromAttempt(attempt), signedIn, http, cancellationToken);
+                return await CompleteAsync(completion, passwords, knownBrowsers, LoginClient.FromAttempt(attempt), signedIn, http, cancellationToken);
             case PasswordOutcome.AlreadySetUp:
                 return AuthPages.AlreadySetUp();
             case PasswordOutcome.Wait wait:
@@ -215,7 +216,7 @@ public static class PasswordEndpoints
     }
 
     private static async Task<IResult> ChooseAsync(
-        HttpContext http, LoginModes modes, SessionStore store, PasswordLogin passwords, LoginCompletion completion, OwnerClaim ownerClaim,
+        HttpContext http, LoginModes modes, SessionStore store, PasswordLogin passwords, LoginCompletion completion, KnownBrowserCookie knownBrowsers, OwnerClaim ownerClaim,
         IServiceScopeFactory scopes, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         // While password login is Off, no one picks a password (IDP-15).
@@ -239,7 +240,7 @@ public static class PasswordEndpoints
             case PasswordOutcome.SignedIn when !modes.PasswordsAreOn:
                 return Results.NotFound();
             case PasswordOutcome.SignedIn signedIn:
-                return await CompleteAsync(completion, passwords, client, signedIn, http, cancellationToken);
+                return await CompleteAsync(completion, passwords, knownBrowsers, client, signedIn, http, cancellationToken);
             case PasswordOutcome.Wait wait:
                 SetRetryAfter(http, wait.Left);
                 return AuthPages.ChoosePassword(await StartFormAsync(http, store, timeProvider, client, choose, cancellationToken), client, wait.Message,
@@ -261,14 +262,16 @@ public static class PasswordEndpoints
     /// Refused page. The failed save ends the context of the request, so no new form can be written.
     /// </summary>
     private static async Task<IResult> CompleteAsync(
-        LoginCompletion completion, PasswordLogin passwords, LoginClient client, PasswordOutcome.SignedIn signedIn, HttpContext http,
-        CancellationToken cancellationToken)
+        LoginCompletion completion, PasswordLogin passwords, KnownBrowserCookie knownBrowsers, LoginClient client, PasswordOutcome.SignedIn signedIn,
+        HttpContext http, CancellationToken cancellationToken)
     {
         if (passwords.BeforeSessionWrite is { } beforeSessionWrite)
             await beforeSessionWrite(signedIn.User.UserId);
         try
         {
-            return await completion.CompleteAsync(client, signedIn.User, PasswordLoginMode.ModeId, http, cancellationToken, signedIn.Guard);
+            var result = await completion.CompleteAsync(client, signedIn.User, PasswordLoginMode.ModeId, http, cancellationToken, signedIn.Guard);
+            knownBrowsers.Write(http.Response, http.Request, signedIn.SignIn);
+            return result;
         }
         catch (StaleVersionException)
         {
@@ -286,7 +289,7 @@ public static class PasswordEndpoints
     }
 
     private static async Task<IResult> ClaimOwnerAsync(
-        HttpContext http, LoginModes modes, SessionStore store, PasswordLogin passwords, LoginCompletion completion, OwnerClaim ownerClaim,
+        HttpContext http, LoginModes modes, SessionStore store, PasswordLogin passwords, LoginCompletion completion, KnownBrowserCookie knownBrowsers, OwnerClaim ownerClaim,
         IServiceScopeFactory scopes, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         if (await ConsumeAsync(http, store, isChoose: false, cancellationToken) is not { } consumed)
@@ -299,7 +302,7 @@ public static class PasswordEndpoints
         {
             // The session starts with the guard of the claimed credential, as a sign-in does, so an issue after the claim starts nothing.
             case PasswordOutcome.SignedIn signedIn:
-                return await CompleteAsync(completion, passwords, client, signedIn, http, cancellationToken);
+                return await CompleteAsync(completion, passwords, knownBrowsers, client, signedIn, http, cancellationToken);
             case PasswordOutcome.NoClaim:
                 return await LoginPageAsync(http, modes, store, ownerClaim, scopes, timeProvider, client, null, PasswordLogin.ClaimGoneMessage,
                     StatusCodes.Status409Conflict, cancellationToken);

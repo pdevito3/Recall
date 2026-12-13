@@ -1,6 +1,7 @@
 namespace Recall.Server.Auth.Entities;
 
 using Databases;
+using Databases.Sqlite;
 using Domain;
 using Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -50,6 +51,7 @@ public sealed class PasswordCredential
     public string UserId { get; private set; } = default!;
     public LoginName LoginName { get; private set; } = default!;
     public string PasswordHash { get; private set; } = default!;
+    /// <summary>At the precision that the database keeps, so a sign-in and a later load see the same value (PWD-24).</summary>
     public DateTimeOffset ChangedAt { get; private set; }
     public int FailedCount { get; private set; }
     public DateTimeOffset? TemporaryUntil { get; private set; }
@@ -76,15 +78,15 @@ public sealed class PasswordCredential
     public void IssueTemporary(string passwordHash, DateTimeOffset now)
     {
         PasswordHash = passwordHash;
-        ChangedAt = now;
-        TemporaryUntil = now + TemporaryLifetime;
+        ChangedAt = UtcTextConverter.StoredInstantOf(now);
+        TemporaryUntil = ChangedAt + TemporaryLifetime;
         FailedCount = 0;
         Version++;
     }
 
     /// <summary>The credential of a person who chooses the first password, as at the setup of the install.</summary>
     public static PasswordCredential Choose(string userId, LoginName loginName, string passwordHash, DateTimeOffset now)
-        => new() { UserId = userId, LoginName = loginName, PasswordHash = passwordHash, ChangedAt = now, Version = 1 };
+        => new() { UserId = userId, LoginName = loginName, PasswordHash = passwordHash, ChangedAt = UtcTextConverter.StoredInstantOf(now), Version = 1 };
 
     /// <summary>The person signed in with the temporary password and chose a password (PWD-16).</summary>
     /// <exception cref="InvalidOperationException">The credential is not Temporary, or it expired.</exception>
@@ -94,7 +96,7 @@ public sealed class PasswordCredential
             throw new InvalidOperationException("Only a Temporary credential that has not expired can take a chosen password.");
 
         PasswordHash = passwordHash;
-        ChangedAt = now;
+        ChangedAt = UtcTextConverter.StoredInstantOf(now);
         TemporaryUntil = null;
         FailedCount = 0;
         Version++;
@@ -108,7 +110,7 @@ public sealed class PasswordCredential
             throw new InvalidOperationException("Only a Chosen credential can change its password.");
 
         PasswordHash = passwordHash;
-        ChangedAt = now;
+        ChangedAt = UtcTextConverter.StoredInstantOf(now);
         FailedCount = 0;
         Version++;
     }
@@ -118,7 +120,7 @@ public sealed class PasswordCredential
     {
         LoginName = loginName;
         PasswordHash = passwordHash;
-        ChangedAt = now;
+        ChangedAt = UtcTextConverter.StoredInstantOf(now);
         TemporaryUntil = null;
         FailedCount = 0;
         Version++;
@@ -132,33 +134,31 @@ public sealed class PasswordCredential
         Version++;
     }
 
-    /// <summary>A right password. It resets the count of wrong passwords in a row, and it moves the version also when the count was 0, so the save of the sign-in checks that the row is still as read.</summary>
-    /// <exception cref="InvalidOperationException">The credential is Stopped, so no password can be right.</exception>
-    public void NoteSuccess()
-    {
-        if (State == PasswordState.Stopped)
-            throw new InvalidOperationException("A Stopped credential takes no password.");
-
-        FailedCount = 0;
-        Version++;
-    }
+    /// <summary>
+    /// A Stopped credential takes a password only on a browser that knows its person since the last change of the password, so a
+    /// stranger who stops it does not lock its person out (PWD-24).
+    /// </summary>
+    public bool TakesPassword(bool knownBrowser) => State != PasswordState.Stopped || knownBrowser;
 
     /// <summary>
-    /// Takes the check of one typed password and notes it. A Stopped credential refuses each password, also the right one
-    /// (PWD-13). A right temporary password signs in to nothing but the choice of a password, and only for 7 days (PWD-15).
+    /// Takes the check of one typed password and notes it. A Stopped credential refuses each password, also the right one, on a
+    /// browser that does not know its person (PWD-13, PWD-24). A right password resets the count of wrong passwords in a row, and it
+    /// moves the version also when the count was 0, so the save of the sign-in checks that the row is still as read. A right
+    /// temporary password signs in to nothing but the choice of a password, and only for 7 days (PWD-15).
     /// </summary>
-    public PasswordVerdict Answer(PasswordCheck check, DateTimeOffset now)
+    public PasswordVerdict Answer(PasswordCheck check, bool knownBrowser, DateTimeOffset now)
     {
-        if (State == PasswordState.Stopped)
+        if (!TakesPassword(knownBrowser))
             return PasswordVerdict.Stopped;
 
         if (check == PasswordCheck.Wrong)
         {
             NoteFailure();
-            return State == PasswordState.Stopped ? PasswordVerdict.Stopped : PasswordVerdict.Wrong;
+            return TakesPassword(knownBrowser) ? PasswordVerdict.Wrong : PasswordVerdict.Stopped;
         }
 
-        NoteSuccess();
+        FailedCount = 0;
+        Version++;
         return State == PasswordState.Chosen ? PasswordVerdict.SignedIn
             : IsExpired(now) ? PasswordVerdict.Expired
             : PasswordVerdict.MustChoose;
@@ -168,6 +168,9 @@ public sealed class PasswordCredential
     public void NoteSessionStart() => Version++;
 
     public CredentialGuard Guard => new(UserId, Version);
+
+    /// <summary>The entry of this credential in the known-browser cookie of a browser where its person signs in now (PWD-24).</summary>
+    public KnownSignIn SignIn => new(UserId, ChangedAt);
 
     /// <summary>The same password at the current cost of the hash (PWD-10). The time of the change stays.</summary>
     public void Rehash(string passwordHash)
