@@ -29,6 +29,9 @@ public sealed class AuthFlowFactory(IReadOnlyDictionary<string, string?> setting
     public const string RowIssuer = "https://row-idp.test";
     public const string ConnectionAddressHeader = "X-Test-Connection-Address";
 
+    /// <summary>The address of the TLS proxy in front of a host, from which <see cref="AuthBrowser"/> sends its https requests.</summary>
+    public const string TlsProxy = "192.0.2.200";
+
     private readonly SqliteTestDatabase _database = new();
     private readonly TemporaryFileRoot _fileRoot = new();
     private readonly Lock _clientLock = new();

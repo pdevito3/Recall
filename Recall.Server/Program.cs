@@ -57,7 +57,7 @@ try
     var app = builder.Build();
     OwnerOnlyFiles.TightenAtStartup(app.Configuration);
 
-    app.UseForwardedHeaders(HostExtensions.ForwardedHeaderOptions());
+    app.UseTrustedForwardedHeaders(TrustedProxies.From(app.Configuration));
 
     app.UseSerilogRequestLogging(options =>
     {

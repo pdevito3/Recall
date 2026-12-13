@@ -110,6 +110,14 @@ public static class AuthHosts
 
     public static AuthFlowFactory LostJobTable { get; private set; } = null!;
 
+    /// <summary>
+    /// A host with no provider behind the proxies of <see cref="ProxiedNetwork"/> and the TLS proxy of <see cref="AuthBrowser"/>, with the
+    /// default limit of login starts.
+    /// </summary>
+    public static AuthFlowFactory Proxied { get; private set; } = null!;
+
+    public const string ProxiedNetwork = "172.16.0.0/12";
+
     public static AuthFlowFactory FrozenClock { get; private set; } = null!;
 
     /// <summary>A host whose writer line only the tests of <see cref="WriterLineTests"/> hold, with a clock that they move.</summary>
@@ -128,7 +136,10 @@ public static class AuthHosts
     public static void Start()
     {
         var main = Log.Logger;
-        Open = Start(new Dictionary<string, string?> { ["Auth:OpenSignup"] = "true", ["Auth:StartPermitsPerWindow"] = ManyStarts });
+        Open = Start(new Dictionary<string, string?>
+        {
+            ["Auth:OpenSignup"] = "true", ["Auth:StartPermitsPerWindow"] = ManyStarts, ["TrustedProxies"] = AuthFlowFactory.TlsProxy,
+        });
         Closed = Start(new Dictionary<string, string?> { ["Auth:StartPermitsPerWindow"] = ManyStarts });
         Limited = Start(new Dictionary<string, string?> { ["AllowedHosts"] = "localhost" });
         Failing = Start(new Dictionary<string, string?> { ["Auth:OpenSignup"] = "true", ["Auth:StartPermitsPerWindow"] = ManyStarts });
@@ -211,6 +222,7 @@ public static class AuthHosts
         {
             Clock = WriterLineClock,
         });
+        Proxied = Start(new AuthFlowFactory(new Dictionary<string, string?> { ["TrustedProxies"] = $"{ProxiedNetwork};{AuthFlowFactory.TlsProxy}" }) { NoProvider = true });
         FileStoreRestart = Start(new AuthFlowFactory(new Dictionary<string, string?> { ["Auth:StartPermitsPerWindow"] = ManyStarts }) { NoProvider = true });
         HourlyCheck = Start(new Dictionary<string, string?> { ["Auth:OpenSignup"] = "true", ["Auth:StartPermitsPerWindow"] = ManyStarts });
         KeepAlive = new AuthFlowFactory(new Dictionary<string, string?> { ["Auth:StartPermitsPerWindow"] = ManyStarts });
@@ -275,7 +287,7 @@ public static class AuthHosts
     }
 
     /// <summary>Each host of the run. RowAtBoot runs on the database of RowAtBootDatabase, so it comes first.</summary>
-    public static IEnumerable<AuthFlowFactory> All => new[] { Password, LoginProviders, Links, PasswordsOff, NoLoginMethod, NoPromptLogin, LoginProvidersNoEnvironment, RowAtBoot, RowAtBootDatabase, SetupLogs, Setup, SetupWithProvider, Mixed, PasswordClaim, LostJobTable, FrozenClock, WriterLine, FileStoreRestart, HourlyCheck, KeepAlive, Open, Closed, Limited, Failing, SecretInFormProvider, RollingKeyProvider, TwoProviders, TwoTenants, FirstPartyClient, Bundle, OwnerDemotion, JobToolsDemotion, Sweep, Jobs, Cleanups, FailingJobs, HaltedJobs, DemotedLiveStream, NoProviderLogout, DownAtLogout }.Where(host => host is not null);
+    public static IEnumerable<AuthFlowFactory> All => new[] { Password, LoginProviders, Links, PasswordsOff, NoLoginMethod, NoPromptLogin, LoginProvidersNoEnvironment, RowAtBoot, RowAtBootDatabase, SetupLogs, Setup, SetupWithProvider, Mixed, PasswordClaim, LostJobTable, FrozenClock, WriterLine, FileStoreRestart, HourlyCheck, KeepAlive, Open, Closed, Limited, Failing, SecretInFormProvider, RollingKeyProvider, TwoProviders, TwoTenants, FirstPartyClient, Bundle, OwnerDemotion, JobToolsDemotion, Sweep, Jobs, Cleanups, FailingJobs, HaltedJobs, DemotedLiveStream, NoProviderLogout, DownAtLogout, Proxied }.Where(host => host is not null);
 
     public static async Task StopAsync()
     {

@@ -155,6 +155,8 @@ A session makes no call to the provider. So a web or native session keeps workin
 | `recall_login_{8 hex}`, on http | `HttpOnly`, `SameSite=Lax`, `Path=/auth`, 10 minutes | The same |
 | `__Host-recall_signed_out`, on TLS | `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, 30 days until the provider returns, then 60 seconds. 60 seconds with a provider that has no `end_session_endpoint` | The mark of a sign-out that this browser finished |
 | `recall_signed_out`, on http | `HttpOnly`, `SameSite=Lax`, `Path=/`, 30 days until the provider returns, then 60 seconds. 60 seconds with a provider that has no `end_session_endpoint` | The same |
+| `__Host-recall_known_browser`, on TLS | `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, 400 days from the last password sign-in | A random browser ID, and the user ID and the time of the last password change of each of the last 5 people who signed in with a password on this browser, newest first, protected with Data Protection. A stopped password still takes a password on such a browser. A value that does not unprotect counts as no cookie |
+| `recall_known_browser`, on http | `HttpOnly`, `SameSite=Lax`, `Path=/auth`, 400 days from the last password sign-in | The same |
 
 The binding cookie is `Lax` because the provider redirects with a cross-site GET. On https, the Server reads only `__Host-recall`, so a `recall` cookie from a plain http neighbor has no effect.
 
@@ -373,7 +375,7 @@ Before this design, `User.Identifier` held the provider subject. These users hav
 
 One install can answer at two origins, for example `http://192.168.1.10:8080` and `https://recall.example.com`. No public origin setting exists. The Server computes the origin of each request:
 
-- The scheme comes from `X-Forwarded-Proto` or from the connection.
+- The scheme comes from `X-Forwarded-Proto` of a peer that `TrustedProxies` holds, or from the connection. See [Keep Host in a proxy](#keep-host-in-a-proxy).
 - The host comes from `Host`, and never from `X-Forwarded-Host`.
 
 The redirect URI is that origin plus `/auth/oidc/callback`. The Server stores it on the attempt and uses it again at the redemption, so one login never mixes two origins. A session is separate for each host name, so the same person has two sessions and one user.
@@ -388,16 +390,17 @@ Do not register a wildcard redirect. The Server holds the verifier and the clien
 
 ### Keep Host in a proxy
 
-A TLS proxy must send the original `Host`, and it must set `X-Forwarded-Proto`. In nginx:
+A TLS proxy must send the original `Host`, and it must set `X-Forwarded-For` and `X-Forwarded-Proto`. It must write `X-Forwarded-For` over the value that the client sends. Tailscale serve and Caddy do this. nginx passes the value of the client on unless its config sets the header. In nginx:
 
 ```nginx
 proxy_set_header Host $host;
+proxy_set_header X-Forwarded-For $remote_addr;
 proxy_set_header X-Forwarded-Proto $scheme;
 ```
 
 If a proxy changes `Host`, the provider refuses the login with a `redirect_uri` error, because the URL names the inner host.
 
-The Server accepts `X-Forwarded-Proto` from any source. A spoofed value on plain http gives only a `Secure` cookie that the browser refuses, so it harms only the sender.
+Set `TrustedProxies` to the address of the proxy as the Server sees it, or to a CIDR network that holds it, with `;` between two entries. The Server reads `X-Forwarded-For` and `X-Forwarded-Proto` only from such a peer, and from `X-Forwarded-For` it takes only the last address, which that proxy wrote. It ignores both headers from each other peer, so a client cannot pick its own address or scheme. A trusted network trusts each client that can reach the Server from that network, and each such client can give a false address. So put a proxy in `TrustedProxies` only when it writes `X-Forwarded-For` over the value of the client, and keep other clients out of the trusted network. The first request with a forwarded header from a peer that `TrustedProxies` does not hold logs one warning with the address of that peer. A value that is not an address or a network stops the boot with a message that names the setting and the entry. [Logins behind a proxy](install.md#logins-behind-a-proxy) gives the values for Tailscale serve, Caddy, and Docker.
 
 ### Cookies and ports
 
@@ -448,12 +451,15 @@ Other settings:
 | `Auth:StartPermitsPerWindow` | 20 | How many login starts the Server takes from one connection address in each 10 seconds. See [Limit on login starts](#limit-on-login-starts). |
 | `Auth:AllowLoopbackProviders` | `false` | `true` lets a provider from the app connect to a loopback, link-local, or unspecified address. See [Providers from the app](#providers-from-the-app). |
 | `AllowedHosts` | `*` | See [Register the callback URLs](#register-the-callback-urls) |
+| `TrustedProxies` | empty | The addresses and CIDR networks of the proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` the Server reads, with `;` between two entries. Empty trusts no proxy. `compose.tls.yaml` sets the private ranges, because Recall has no published port there. See [Keep Host in a proxy](#keep-host-in-a-proxy). |
 
 ### Limit on login starts
 
 `/auth/oidc/{id}/start` and each `/auth/password/*` post keep one bucket for each connection address, and one for each IPv6 `/64`. The login page and the setup page keep buckets of their own with the same limit, so opening a page takes no start from the address. So a stranger who floods the route blocks only that stranger. Another start gets 429 with a `Retry-After` header and the page `Too many sign-in attempts`.
 
-The Server reads only the address of the connection, and never `X-Forwarded-For`, because a client can write any value in that header. Behind a proxy, each connection comes from the proxy, so all clients share one bucket and one flood blocks each new login. Some Docker networks do the same to a published port. To limit each client behind a proxy, set the limit at the proxy. A session that exists keeps working in each case.
+The address of a bucket is the address of the connection, or the last address in `X-Forwarded-For` when the connection comes from a proxy that `TrustedProxies` holds. A client can write any value in that header, so the Server reads it from no other peer. Behind a proxy that `TrustedProxies` does not hold, each connection has the address of the proxy, so all clients share one bucket and one flood blocks each new login. [Logins behind a proxy](install.md#logins-behind-a-proxy) gives what else such a proxy changes.
+
+An address in `fd7a:115c:a1e0::/48`, the IPv6 range of Tailscale, is a bucket of its own and not a part of a `/64`, because Tailscale gives each device one address in that range, and a device cannot send from another. A LAN host that reaches the Server over IPv6 without the tailnet can give itself addresses in that range, and so get a new bucket for each address.
 
 ### Private CA
 
@@ -475,7 +481,7 @@ The rules are in [the spec](specs/password-login.md), and [ADR 0024](adr/0024-re
 4. The person signs in at `/auth/login` with the login name and the temporary password. The Server shows only the page `Pick your password`, and the person types a new password of at least 15 characters that is not the temporary one. The Server stores it, signs the person in, and the temporary password stops working.
 5. Each later sign-in is at `/auth/login`. A native app opens `/auth/login?client=app` with the values of [Sign in](#sign-in), and the page redirects to the app with a code after a right password, with no confirm page. `/auth/token` has no `password` grant.
 
-Each form post needs the login attempt that its page wrote, and the binding cookie of that attempt. A post uses its attempt, so a page that shows the form again writes a new one. The form body has a limit of 8 KiB. The limit of login starts covers each form post. The login page and the setup page have a limit of their own, with the same buckets and permits, so a page draws nothing from the starts. After 5 wrong passwords in a row for one typed login name from one address, that pair waits 30 seconds, doubling to 15 minutes. The 100th wrong password in a row stops password sign-in for the account. A logout of a password session goes to the signed-out page with no step at a provider.
+Each form post needs the login attempt that its page wrote, and the binding cookie of that attempt. A post uses its attempt, so a page that shows the form again writes a new one. The form body has a limit of 8 KiB. The limit of login starts covers each form post. The login page and the setup page have a limit of their own, with the same buckets and permits, so a page draws nothing from the starts. After 5 wrong passwords in a row for one typed login name from one address, that pair waits 30 seconds, doubling to 15 minutes. The 100th wrong password in a row, from any address, stops password sign-in for the account. A browser where that person signed in with a password since the last change of the password still takes the password. A wrong one counts for the pair of the login name and the address, and for the pair of the login name and the browser, so a new address does not end the wait. The right one ends the stop and signs in. Each other browser gets `Password sign-in is stopped for this account after too many wrong tries.` for each password, until an Admin issues a temporary password or the operator uses the owner claim. Each password sign-in that starts a session or an app code writes the known-browser cookie (see [Cookies](#cookies)), and a sign-out keeps it. A new temporary password, a choice, a change, and the owner claim make each browser unknown for that person, except the browser that made the change, which the change writes again. The iOS app signs in through an ephemeral browser session that keeps no cookie, so a stopped person ends the stop on a known web browser first. [ADR 0029](adr/0029-a-known-browser-takes-a-stopped-password.md) gives the reasons. A logout of a password session goes to the signed-out page with no step at a provider.
 
 ### Turn password login off
 
@@ -492,7 +498,7 @@ A person with a password changes it in the settings of the SPA. The SPA posts a 
 
 | Status | Field | Cause |
 |---|---|---|
-| 403 | `currentPassword` | The current password is wrong. It counts as a wrong password for the login name and the address, and for the 100 tries in a row, the same as a wrong login. The 100th try stops the password, and the sessions keep working. |
+| 403 | `currentPassword` | The current password is wrong. It counts as a wrong password for the login name and the address, and for the 100 tries in a row, the same as a wrong login. The 100th try stops the password, and the sessions keep working. A change does not read the known-browser cookie, so a stopped password refuses each change. |
 | 422 | `newPassword` | The new password breaks a rule of length, or is on the list of common passwords, or is the login name or a name of the person. |
 | 429 | none | The wait after wrong tries, or the hash line is full. The answer has `Retry-After`. |
 | 409 | none | The account has no Chosen password, for example a temporary one. |

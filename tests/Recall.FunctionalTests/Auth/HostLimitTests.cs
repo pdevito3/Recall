@@ -79,6 +79,8 @@ public class HostLimitTests
     [Arguments("::ffff:192.0.2.1", "192.0.2.1")]
     [Arguments("2001:db8:1:2:3:4:5:6", "2001:db8:1:2::")]
     [Arguments("2001:db8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2::")]
+    [Arguments("fd7a:115c:a1e0::5b01:2c3d", "fd7a:115c:a1e0::5b01:2c3d")]
+    [Arguments("fd7a:115c:a1e1::5b01:2c3d", "fd7a:115c:a1e1::")]
     public void a_bucket_is_one_ipv4_address_or_one_ipv6_network(string address, string bucket)
     {
         // Act
@@ -86,6 +88,20 @@ public class HostLimitTests
 
         // Assert
         actual.ShouldBe(bucket);
+    }
+
+    [Test]
+    public void two_tailnet_devices_in_one_64_get_two_buckets_and_two_other_ipv6_addresses_in_one_64_share_one()
+    {
+        // Act
+        var firstDevice = ConnectionAddress.BucketOf(IPAddress.Parse("fd7a:115c:a1e0::5b01:2c3d"));
+        var secondDevice = ConnectionAddress.BucketOf(IPAddress.Parse("fd7a:115c:a1e0::7e02:4d5e"));
+        var firstOther = ConnectionAddress.BucketOf(IPAddress.Parse("2001:db8:1:2::5b01:2c3d"));
+        var secondOther = ConnectionAddress.BucketOf(IPAddress.Parse("2001:db8:1:2::7e02:4d5e"));
+
+        // Assert
+        firstDevice.ShouldNotBe(secondDevice);
+        firstOther.ShouldBe(secondOther);
     }
 
     [Test]

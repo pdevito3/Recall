@@ -142,10 +142,17 @@ This option needs no open port and no domain of your own. Tailscale gets a real 
 
    If you set `RECALL_PORT`, use that port.
 
-3. Add `https://<machine>.<tailnet>.ts.net/auth/oidc/callback` as a redirect URI at the provider.
-4. Open `https://<machine>.<tailnet>.ts.net`.
+3. Add these lines to `.env`, with your own port if you use another port, and run `docker compose up -d`:
 
-Port 8080 stays open on your LAN. To close it, add `RECALL_PORT=127.0.0.1:8080` to `.env`, with your own port if you use another port, and run `docker compose up -d`. Tailscale serve still reaches Recall.
+   ```bash
+   TrustedProxies=172.16.0.0/12
+   RECALL_PORT=127.0.0.1:8080
+   ```
+
+   `TrustedProxies` lets Recall read the address of each client and `https` from Tailscale serve. `RECALL_PORT` closes the port to your LAN, and Tailscale serve still reaches Recall. Without it, a LAN client can write its own `X-Forwarded-For` and get a new wait for each request. [Logins behind a proxy](#logins-behind-a-proxy) gives the reasons and a narrower value.
+
+4. Add `https://<machine>.<tailnet>.ts.net/auth/oidc/callback` as a redirect URI at the provider.
+5. Open `https://<machine>.<tailnet>.ts.net`.
 
 ### Caddy
 
@@ -169,13 +176,15 @@ Port 8080 stays open on your LAN. To close it, add `RECALL_PORT=127.0.0.1:8080` 
 
 If Compose stops with an error about the `!reset` tag in `compose.tls.yaml`, update Docker Compose.
 
+`compose.tls.yaml` sets `TrustedProxies=10.0.0.0/8;172.16.0.0/12;192.168.0.0/16`, so Recall reads the address of each client and `https` from Caddy. Recall has no published port in this setup, so only the containers of its compose network reach it, and the private ranges hold each network that Docker can give it. A `TrustedProxies` line in `.env` replaces the value, and an empty line trusts no proxy.
+
 To stop using Caddy, run `docker compose down`, and then remove `COMPOSE_FILE` from `.env`.
 
 If another app has port 443, put the port in the address and set `RECALL_TLS_PORT` to the same port. For example, `RECALL_TLS_ORIGIN=https://recall.example.com:8443` and `RECALL_TLS_PORT=8443`. If another app has port 80, set `RECALL_TLS_HTTP_PORT`. If you move both ports, the challenge still comes to port 80 or port 443 of the internet. So at your router, forward port 80 to `RECALL_TLS_HTTP_PORT`.
 
 ### Another proxy
 
-A proxy must keep the original `Host` header and set `X-Forwarded-Proto`. Caddy and Tailscale serve do this. See [Keep Host in a proxy](authentication.md#keep-host-in-a-proxy) for nginx.
+A proxy must keep the original `Host` header, write `X-Forwarded-For` over the value of the client, and set `X-Forwarded-Proto`. Caddy and Tailscale serve do this. Then add the proxy to `TrustedProxies`, as [Logins behind a proxy](#logins-behind-a-proxy) says. See [Keep Host in a proxy](authentication.md#keep-host-in-a-proxy) for nginx.
 
 ## Set AllowedHosts
 
@@ -187,9 +196,25 @@ AllowedHosts=recall.example.com;192.168.1.10
 
 A request with another `Host` header then gets a 400. This stops a forged `Host` from changing the callback URL. See [Register the callback URLs](authentication.md#register-the-callback-urls).
 
-## Limit logins behind a proxy
+## Logins behind a proxy
 
-The Server limits login starts for each connection address. Behind a proxy, each connection comes from the proxy, so all clients share one bucket, and one flood blocks each new login. A session that exists keeps working. To limit each client, set the limit at the proxy.
+The Server limits login starts and wrong passwords for each client address, and it gives a `Secure` cookie only on https. Behind a proxy, such as Tailscale serve or Caddy, each connection comes from the proxy. The proxy gives the address of the client in `X-Forwarded-For` and the scheme in `X-Forwarded-Proto`. The Server reads these two headers only from a peer that the setting `TrustedProxies` holds, and from `X-Forwarded-For` it takes only the last address, which that proxy wrote.
+
+Set `TrustedProxies` in `.env` to the addresses or CIDR networks of your proxies, with `;` between two entries, and run `docker compose up -d`. For Tailscale serve on the machine of the container, use `172.16.0.0/12` and close the port to your LAN, as [Tailscale serve](#tailscale-serve) says. `compose.tls.yaml` sets a value for Caddy, as [Caddy](#caddy) says.
+
+Tailscale serve connects to the published port from the network of the machine, so the container sees the gateway of the compose network as the peer, for example `172.26.0.1`. Docker takes the range of that network from its default pools, first in 172.16.0.0/12 and then in 192.168.0.0/16, and the network can get another range after `docker compose down`. The value `172.16.0.0/12` holds the first pools, so it usually stays correct after that change. If the warning below gives an address outside it, use that address. It also trusts each other container on the machine and each LAN host in that range, and each of them can then give a false client address. To trust only the gateway, set its exact address. This command gives it:
+
+```bash
+docker network inspect recall_default -f '{{(index .IPAM.Config 0).Gateway}}'
+```
+
+Run the command again each time that you recreate the network.
+
+Docker can also give the gateway as the peer of a connection that reaches the published port from your LAN, for example through `docker-proxy`. So with a trusted gateway, keep `RECALL_PORT=127.0.0.1:8080`, or a LAN client can write its own `X-Forwarded-For` and get a new wait for each request. Docker Desktop on macOS works the same way: with `RECALL_PORT=127.0.0.1:8080`, a connection from the Mac comes from the gateway of the compose network, so use the same value. A connection comes from `192.168.65.1` only when the port is published on each interface, and then each host on the LAN can reach the port.
+
+When a request has a forwarded header from a peer that `TrustedProxies` does not hold, the Server ignores the headers, and it logs one warning that gives the address of that peer. Read it with `docker compose logs recall | grep TrustedProxies`. If that address is your proxy, add it to `TrustedProxies`.
+
+With no value, the Server ignores the forwarded headers from each peer. An install that you upgrade from a version with no `TrustedProxies` setting starts this way, unless it uses `compose.tls.yaml`. Behind a proxy, all clients then have the address of the proxy: a flood of login starts from one client blocks each new login, and the wrong passwords of one client make each client wait. The Server also sees http in place of https. So it does not read the `__Host-recall` session cookie, and each web session stops working until you set `TrustedProxies`. A new sign-in gets a session cookie with no `Secure` flag, and the callback URL that the Server gives a login provider starts with `http://`, so the provider refuses the login. A session of the native app keeps working.
 
 ## The health probe
 
@@ -246,7 +271,8 @@ With a folder in place of the volume, stop Recall and copy the folder with `sudo
 ## Upgrade
 
 1. Make a backup. An upgrade can change the database, and an older image refuses to start on the changed database. To go back to an older version, restore the backup.
-2. Get the new version, and start it:
+2. Behind Tailscale serve or another proxy that is not the Caddy of `compose.tls.yaml`, set `TrustedProxies` in `.env`, as [Logins behind a proxy](#logins-behind-a-proxy) says. Without it, a version with this setting does not read the web sessions from before the upgrade, and a provider login fails. Both come back when you set it.
+3. Get the new version, and start it:
 
    ```bash
    git pull
@@ -265,6 +291,8 @@ After the first release, you can use the published image in place of a build. Ru
 | `docker compose ps` shows `Restarting`, and the log says `is not writable` | The user of the container cannot write to `/data` | With a folder, set `PUID` and `PGID` to its owner. With the Docker volume, remove `PUID` and `PGID` |
 | `docker compose ps` shows `Restarting`, and the log says `this version of Recall does not know` | An older image started on a database that a newer image changed | Start the newer image again. To stay on the older version, restore the backup that you made before the upgrade. See [Back up and restore](#back-up-and-restore) |
 | `docker compose ps` shows `Restarting`, and the log names `Auth:Providers:0` | A setting of the provider is missing or wrong | Correct the value in `.env`, and run `docker compose up -d` |
+| `docker compose ps` shows `Restarting`, and the log names `TrustedProxies` | An entry of `TrustedProxies` is not an IP address or a CIDR network | Correct the entry that the log names, and run `docker compose up -d` |
+| Behind a proxy, one person's wrong passwords make each person wait, each web session ended at an upgrade, or the provider gets an `http://` callback URL | `TrustedProxies` does not hold the proxy, and the log has a warning that names `TrustedProxies` and the address of the proxy | Set `TrustedProxies`, as [Logins behind a proxy](#logins-behind-a-proxy) says. Add a proxy only when it writes `X-Forwarded-For` over the value of the client: Tailscale serve and Caddy do, and nginx does only with `proxy_set_header X-Forwarded-For $remote_addr;` |
 | `docker compose ps` shows `unhealthy` | The last probe failed. This status can be as old as the probe interval | Run `docker compose exec recall /app/healthcheck.sh`. If it prints `Healthy`, the cause is gone, and the status changes at the next probe of Docker. If it prints another answer, read `docker compose logs recall` |
 | The probe prints `Degraded` | The database answers, but the file store cannot take a write, the background jobs have a transient store fault, or the key ring changed | For the key ring, see [The key ring changed](troubleshooting.md#the-key-ring-changed). For the file store, see the next two rows. For the jobs, do not restart: the jobs try again, and the status clears by itself when the store answers. If the probe prints `Unhealthy` and `The background jobs stopped`, see [The background jobs stopped](troubleshooting.md#the-background-jobs-stopped) |
 | The log says `The file store root ... cannot take a write` | The Server cannot write to `/data/files`. The line gives the cause, for example a full disk, a disk mounted read-only, or the wrong owner. A new file fails until you correct this | Correct the cause. No restart is necessary. The probe command finds the change in up to 30 seconds, and the status of `docker compose ps` changes at the next probe of Docker |

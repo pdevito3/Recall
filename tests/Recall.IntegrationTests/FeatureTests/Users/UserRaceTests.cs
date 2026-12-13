@@ -38,7 +38,7 @@ public class UserRaceTests : TestBase
         // Act
         var issue = AdminScope(admin, services).SendAsync(new IssueTemporaryPassword.Command(person.Id, null));
         await pause.ReachedAsync();
-        var wrong = await SignInOf(rival).SignInAsync(first.LoginName, "not the password", null, temporaryOnly: false, CancellationToken.None);
+        var wrong = await SignInOf(rival).SignInAsync(first.LoginName, "not the password", null, null, temporaryOnly: false, CancellationToken.None);
         var afterWrongTry = await CredentialAsync(person.Id);
         pause.Release();
 

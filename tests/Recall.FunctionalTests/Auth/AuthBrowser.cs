@@ -64,7 +64,11 @@ public sealed partial class AuthBrowser(AuthFlowFactory host, bool tls = false) 
         if (sent.Count > 0)
             request.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", sent.Select(cookie => $"{cookie.Key}={cookie.Value.Value}")));
         if (tls)
+        {
             request.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
+            if (!request.Headers.Contains(AuthFlowFactory.ConnectionAddressHeader))
+                request.Headers.Add(AuthFlowFactory.ConnectionAddressHeader, AuthFlowFactory.TlsProxy);
+        }
         if (_trace is { } trace)
             request.Headers.TryAddWithoutValidation("traceparent", $"00-{trace}-{ActivitySpanId.CreateRandom()}-01");
 

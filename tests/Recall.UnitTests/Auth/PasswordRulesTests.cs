@@ -179,16 +179,60 @@ public sealed class PasswordRulesTests
         }
 
         // Act
-        reset.NoteSuccess();
+        var right = reset.Answer(PasswordCheck.Right, knownBrowser: false, Now);
         stopped.NoteFailure();
         stopped.NoteFailure();
+        var afterStop = stopped.Answer(PasswordCheck.Right, knownBrowser: false, Now);
 
         // Assert
+        right.ShouldBe(PasswordVerdict.SignedIn);
         reset.FailedCount.ShouldBe(0);
         reset.State.ShouldBe(PasswordState.Chosen);
+        afterStop.ShouldBe(PasswordVerdict.Stopped);
         stopped.State.ShouldBe(PasswordState.Stopped);
         stopped.FailedCount.ShouldBe(PasswordCredential.StopAt);
-        Should.Throw<InvalidOperationException>(stopped.NoteSuccess);
+    }
+
+    [Test]
+    [Property("Rule", "PWD-24")]
+    [Arguments(PasswordCheck.Right, false, PasswordVerdict.Stopped, PasswordCredential.StopAt)]
+    [Arguments(PasswordCheck.Wrong, false, PasswordVerdict.Stopped, PasswordCredential.StopAt)]
+    [Arguments(PasswordCheck.Right, true, PasswordVerdict.SignedIn, 0)]
+    [Arguments(PasswordCheck.Wrong, true, PasswordVerdict.Wrong, PasswordCredential.StopAt)]
+    public void a_stopped_credential_takes_a_password_only_on_a_browser_that_knows_its_person(
+        PasswordCheck check, bool knownBrowser, PasswordVerdict verdict, int failedCount)
+    {
+        // Arrange
+        var credential = PasswordCredential.Choose("usr_1", Name("ada"), "hash", Now);
+        for (var i = 0; i < PasswordCredential.StopAt; i++)
+            credential.NoteFailure();
+        var version = credential.Version;
+
+        // Act
+        var answer = credential.Answer(check, knownBrowser, Now);
+
+        // Assert
+        answer.ShouldBe(verdict);
+        credential.FailedCount.ShouldBe(failedCount);
+        credential.Version.ShouldBe(verdict == PasswordVerdict.Stopped ? version : version + 1);
+    }
+
+    [Test]
+    [Property("Rule", "PWD-24")]
+    public void the_100th_wrong_password_on_a_browser_that_knows_the_person_stops_the_credential_and_answers_wrong()
+    {
+        // Arrange
+        var credential = PasswordCredential.Choose("usr_1", Name("ada"), "hash", Now);
+        for (var i = 0; i < PasswordCredential.StopAt - 1; i++)
+            credential.NoteFailure();
+
+        // Act
+        var known = credential.Answer(PasswordCheck.Wrong, knownBrowser: true, Now);
+
+        // Assert
+        known.ShouldBe(PasswordVerdict.Wrong);
+        credential.State.ShouldBe(PasswordState.Stopped);
+        credential.Answer(PasswordCheck.Right, knownBrowser: false, Now).ShouldBe(PasswordVerdict.Stopped);
     }
 
     [Test]

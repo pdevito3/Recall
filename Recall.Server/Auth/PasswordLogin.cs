@@ -17,8 +17,11 @@ using Serilog;
 /// <summary>What a password form post ends in. The endpoints turn each case into a page or the session.</summary>
 public abstract record PasswordOutcome
 {
-    /// <summary>A right password. <see cref="Guard"/> is the credential as this sign-in saved it, which the save of the session checks.</summary>
-    public sealed record SignedIn(ProvisionOutcome.Provisioned User, CredentialGuard Guard) : PasswordOutcome;
+    /// <summary>
+    /// A right password. <see cref="Guard"/> is the credential as this sign-in saved it, which the save of the session checks, and
+    /// <see cref="SignIn"/> is its entry in the known-browser cookie (PWD-24).
+    /// </summary>
+    public sealed record SignedIn(ProvisionOutcome.Provisioned User, CredentialGuard Guard, KnownSignIn SignIn) : PasswordOutcome;
 
     /// <summary>
     /// A right temporary password. The person picks a password next (PWD-16), while the temporary password stays the one
@@ -37,8 +40,11 @@ public abstract record PasswordOutcome
     /// <summary>The credential of a choose attempt changed since the attempt, so the attempt is no longer valid.</summary>
     public sealed record Gone : PasswordOutcome;
 
-    /// <summary>The person changed the password (PWD-17). The current session stays.</summary>
-    public sealed record Changed : PasswordOutcome;
+    /// <summary>
+    /// The person changed the password (PWD-17). The current session stays. <see cref="SignIn"/> is the new entry of this browser
+    /// in the known-browser cookie (PWD-24), so the browser that changed the password stays known.
+    /// </summary>
+    public sealed record Changed(KnownSignIn SignIn) : PasswordOutcome;
 
     /// <summary>The <c>claim-owner</c> file was not there, not fresh, or not a regular file at the post, so nothing changed (PWD-19).</summary>
     public sealed record NoClaim : PasswordOutcome;
@@ -57,7 +63,8 @@ public sealed class PasswordLogin(
     TimeProvider timeProvider)
 {
     public const string WrongMessage = "The login name or the password is wrong.";
-    public const string StoppedMessage = "Password sign-in is stopped for this account after too many wrong tries. Ask an Admin for a temporary password.";
+    public const string StoppedMessage =
+        "Password sign-in is stopped for this account after too many wrong tries. Ask an Admin for a temporary password, or sign in on a browser where you signed in before.";
     public const string ExpiredMessage = "This temporary password expired. Ask an Admin for a new one.";
     public const string BusyMessage = "The Server is busy. Try again in a few seconds.";
     public const string SameAsTemporaryMessage = "Pick a password that is not your temporary password.";
@@ -87,14 +94,15 @@ public sealed class PasswordLogin(
     }
 
     /// <summary>
-    /// A sign-in with a login name and a password. With <c>temporaryOnly</c>, password login is Off, so only a Temporary credential takes a
-    /// password (IDP-20). A Chosen or Stopped one answers as a login name that no credential holds (PWD-6), so the form tells nothing about the account.
+    /// A sign-in with a login name and a password, from <paramref name="browser"/> when its known-browser cookie is valid (PWD-24). With
+    /// <c>temporaryOnly</c>, password login is Off, so only a Temporary credential takes a password (IDP-20). A Chosen or Stopped one answers
+    /// as a login name that no credential holds (PWD-6), so the form tells nothing about the account.
     /// </summary>
     public async Task<PasswordOutcome> SignInAsync(
-        string? typedName, string? typedPassword, IPAddress? address, bool temporaryOnly, CancellationToken cancellationToken)
+        string? typedName, string? typedPassword, IPAddress? address, KnownBrowser? browser, bool temporaryOnly, CancellationToken cancellationToken)
     {
         // A wait runs no hash, so a stranger who guesses pays nothing and gets nothing.
-        if (backoff.WaitLeft(typedName, address) is { } left)
+        if (backoff.WaitLeft(typedName, address, browser?.Id) is { } left)
             return new PasswordOutcome.Wait(left, TooManyTriesMessage(left));
 
         var password = PasswordPolicy.Normalize(typedPassword) ?? "";
@@ -102,11 +110,11 @@ public sealed class PasswordLogin(
         {
             try
             {
-                var (outcome, wrong) = await SignInOnceAsync(typedName, password, temporaryOnly, cancellationToken);
+                var (outcome, wrong, stoppedOnKnownBrowser) = await SignInOnceAsync(typedName, password, browser, temporaryOnly, cancellationToken);
                 if (wrong)
-                    backoff.NoteWrong(typedName, address);
+                    backoff.NoteWrong(typedName, address, stoppedOnKnownBrowser ? browser?.Id : null);
                 else if (outcome is not PasswordOutcome.Wait)
-                    backoff.NoteRight(typedName, address);
+                    backoff.NoteRight(typedName, address, browser?.Id);
                 return outcome;
             }
             // An issue, a choice, or another try changed the credential after the load, and the save wrote nothing. The
@@ -123,10 +131,10 @@ public sealed class PasswordLogin(
         }
     }
 
-    /// <summary>One load, check, and save of a sign-in. The flag tells whether the try counts as wrong for PWD-12.</summary>
+    /// <summary>One load, check, and save of a sign-in.</summary>
     /// <exception cref="StaleVersionException">Another write changed the credential after the load.</exception>
-    private async Task<(PasswordOutcome Outcome, bool Wrong)> SignInOnceAsync(
-        string? typedName, string password, bool temporaryOnly, CancellationToken cancellationToken)
+    private async Task<(PasswordOutcome Outcome, bool Wrong, bool StoppedOnKnownBrowser)> SignInOnceAsync(
+        string? typedName, string password, KnownBrowser? browser, bool temporaryOnly, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateSystemScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -138,17 +146,17 @@ public sealed class PasswordLogin(
         if (temporaryOnly && credential is not { State: PasswordState.Temporary })
             credential = null;
 
-        // A name that no credential holds and a Stopped credential each run one hash of a fixed value (PWD-6).
-        var storedHash = credential is { State: not PasswordState.Stopped } ? credential.PasswordHash : null;
+        var knownBrowser = credential is not null && browser?.Knows(credential) == true;
+        var storedHash = credential?.TakesPassword(knownBrowser) == true ? credential.PasswordHash : null;
         if (await hashing.CheckAsync(storedHash, password, cancellationToken) is not { } check)
-            return (Busy(), false);
+            return (Busy(), false, false);
 
         if (credential is null)
-            return (new PasswordOutcome.Refused(StatusCodes.Status401Unauthorized, WrongMessage), true);
+            return (new PasswordOutcome.Refused(StatusCodes.Status401Unauthorized, WrongMessage), true, false);
 
         Activity.Current?.SetTag("app.user_id", credential.UserId);
         var wasStopped = credential.State == PasswordState.Stopped;
-        var verdict = credential.Answer(check, timeProvider.GetUtcNow());
+        var verdict = credential.Answer(check, knownBrowser, timeProvider.GetUtcNow());
         var outcome = verdict switch
         {
             PasswordVerdict.Wrong => new PasswordOutcome.Refused(StatusCodes.Status401Unauthorized, WrongMessage),
@@ -162,11 +170,13 @@ public sealed class PasswordLogin(
 
         if (!wasStopped && credential.State == PasswordState.Stopped)
             _logger.Here().Warning("The password of user {UserId} stopped after {WrongTries} wrong tries in a row", credential.UserId, PasswordCredential.StopAt);
+        else if (wasStopped && credential.State != PasswordState.Stopped)
+            _logger.Here().Information("User {UserId} ended the stop of their password with the right password on a browser where they signed in before", credential.UserId);
         else if (outcome is PasswordOutcome.SignedIn)
             _logger.Here().Information("User {UserId} signed in with a password", credential.UserId);
         else
             _logger.Here().Information("A password sign-in of user {UserId} ended as {Verdict}", credential.UserId, verdict);
-        return (outcome, verdict is PasswordVerdict.Wrong or PasswordVerdict.Stopped);
+        return (outcome, verdict is PasswordVerdict.Wrong or PasswordVerdict.Stopped, wasStopped && knownBrowser);
     }
 
     private async Task<PasswordOutcome> SignedInAsync(
@@ -182,7 +192,7 @@ public sealed class PasswordLogin(
         if (check == PasswordCheck.RightAndRehash && await hashing.HashAsync(password, cancellationToken) is { } rehashed)
             credential.Rehash(rehashed);
 
-        return new PasswordOutcome.SignedIn(new ProvisionOutcome.Provisioned(user.Id, user.FullName), credential.Guard);
+        return new PasswordOutcome.SignedIn(new ProvisionOutcome.Provisioned(user.Id, user.FullName), credential.Guard, credential.SignIn);
     }
 
     /// <summary>
@@ -244,7 +254,7 @@ public sealed class PasswordLogin(
         dbContext.RecordAction(new PasswordChosen(AuditSubject.Of(user)));
         await dbContext.SaveChangesAsync(cancellationToken);
         _logger.Here().Information("User {UserId} chose a password", user.Id);
-        return new PasswordOutcome.SignedIn(new ProvisionOutcome.Provisioned(user.Id, user.FullName), credential.Guard);
+        return new PasswordOutcome.SignedIn(new ProvisionOutcome.Provisioned(user.Id, user.FullName), credential.Guard, credential.SignIn);
     }
 
     /// <summary>
@@ -323,13 +333,13 @@ public sealed class PasswordLogin(
         if (choice is not PasswordChoice.Accepted accepted)
             return (Refuse(((PasswordChoice.Refused)choice).Message), loginName, false);
 
-        var storedHash = credential.State == PasswordState.Stopped ? null : credential.PasswordHash;
+        var storedHash = credential.TakesPassword(knownBrowser: false) ? credential.PasswordHash : null;
         if (await hashing.CheckAsync(storedHash, current, cancellationToken) is not { } check)
             return (Busy(), loginName, false);
 
         var wasStopped = credential.State == PasswordState.Stopped;
         var now = timeProvider.GetUtcNow();
-        var verdict = credential.Answer(check, now);
+        var verdict = credential.Answer(check, knownBrowser: false, now);
         if (verdict != PasswordVerdict.SignedIn)
         {
             // The save checks the version, so a wrong try counts only on the row that it was checked against.
@@ -351,7 +361,7 @@ public sealed class PasswordLogin(
         dbContext.RecordAction(new PasswordChanged(AuditSubject.Of(user)));
         await dbContext.SaveChangesAsync(cancellationToken);
         _logger.Here().Information("User {UserId} changed the password and ended each other session", userId);
-        return (new PasswordOutcome.Changed(), loginName, false);
+        return (new PasswordOutcome.Changed(credential.SignIn), loginName, false);
     }
 
     /// <summary>
@@ -479,7 +489,7 @@ public sealed class PasswordLogin(
             await SessionStore.EndSignInsInSaveAsync(dbContext, admin.Id, null, RevokeReason.OwnerClaim, now, ct);
             dbContext.RecordAction(new OwnerPasswordSet(AuditSubject.Of(admin), loginName.Value));
             await dbContext.SaveChangesAsync(ct);
-            return new PasswordOutcome.SignedIn(new ProvisionOutcome.Provisioned(admin.Id, admin.FullName), credential.Guard);
+            return new PasswordOutcome.SignedIn(new ProvisionOutcome.Provisioned(admin.Id, admin.FullName), credential.Guard, credential.SignIn);
         }, cancellationToken);
     }
 
@@ -531,7 +541,7 @@ public sealed class PasswordLogin(
         setupCode.Void();
         Activity.Current?.SetTag("app.user_id", user.Id);
         _logger.Here().Information("The setup made tenant {TenantId} and its Owner {UserId}, and voided the setup code", tenant.Id, user.Id);
-        return new PasswordOutcome.SignedIn(new ProvisionOutcome.Provisioned(user.Id, user.FullName), credential.Guard);
+        return new PasswordOutcome.SignedIn(new ProvisionOutcome.Provisioned(user.Id, user.FullName), credential.Guard, credential.SignIn);
     }
 
     private static PasswordOutcome.Refused Refuse(string message) => new(StatusCodes.Status422UnprocessableEntity, message);
