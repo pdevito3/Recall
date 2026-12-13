@@ -176,7 +176,7 @@ This option needs no open port and no domain of your own. Tailscale gets a real 
 
 If Compose stops with an error about the `!reset` tag in `compose.tls.yaml`, update Docker Compose.
 
-`compose.tls.yaml` sets `TrustedProxies=10.0.0.0/8;172.16.0.0/12;192.168.0.0/16`, so Recall reads the address of each client and `https` from Caddy. Recall has no published port in this setup, so only the containers of its compose network reach it, and the private ranges hold each network that Docker can give it. A `TrustedProxies` line in `.env` replaces the value.
+`compose.tls.yaml` sets `TrustedProxies=10.0.0.0/8;172.16.0.0/12;192.168.0.0/16`, so Recall reads the address of each client and `https` from Caddy. Recall has no published port in this setup, so only the containers of its compose network reach it, and the private ranges hold each network that Docker can give it. A `TrustedProxies` line in `.env` replaces the value, and an empty line trusts no proxy.
 
 To stop using Caddy, run `docker compose down`, and then remove `COMPOSE_FILE` from `.env`.
 

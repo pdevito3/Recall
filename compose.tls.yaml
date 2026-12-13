@@ -4,7 +4,7 @@ services:
     ports: !reset []
     # With no published port, only the containers of the compose network reach Recall, so each private range can be trusted.
     environment:
-      - TrustedProxies=${TrustedProxies:-10.0.0.0/8;172.16.0.0/12;192.168.0.0/16}
+      - TrustedProxies=${TrustedProxies-10.0.0.0/8;172.16.0.0/12;192.168.0.0/16}
 
   caddy:
     image: caddy:2-alpine
