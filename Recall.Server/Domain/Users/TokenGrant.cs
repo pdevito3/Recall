@@ -1,8 +1,8 @@
 namespace Recall.Server.Domain.Users;
 
 using System.Collections.Frozen;
-using Ardalis.SmartEnum;
 using Exceptions;
+using LeanEnum;
 
 /// <summary>What a personal access token may do with the journal of its person.</summary>
 public sealed class JournalAccess : SmartEnum<JournalAccess>

@@ -1,7 +1,7 @@
 namespace Recall.Server.Domain.Agents;
 
-using Ardalis.SmartEnum;
 using Exceptions;
+using LeanEnum;
 using Users;
 
 /// <summary>
