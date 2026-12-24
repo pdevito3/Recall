@@ -9,14 +9,14 @@ using System.Text;
 /// is not UTF-8 in an answer with a 2xx status ends the read, because each reader of an answer turns it into U+FFFD, and the
 /// person would read a changed word. An error stays readable, because its status decides and its words are optional.
 /// </summary>
-public sealed class ProviderReadGuard(ProviderLimits limits) : DelegatingHandler
+public sealed class ProviderReadGuard(ProviderLimits limits, TimeProvider timeProvider) : DelegatingHandler
 {
     private const string StreamMediaType = "text/event-stream";
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        wait.CancelAfter(limits.Idle);
+        using var idle = new CancellationTokenSource(limits.Idle, timeProvider);
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, idle.Token);
         HttpResponseMessage response;
         try
         {
@@ -29,7 +29,7 @@ public sealed class ProviderReadGuard(ProviderLimits limits) : DelegatingHandler
 
         var isStream = response.Content.Headers.ContentType?.MediaType == StreamMediaType;
         var byteLimit = isStream ? limits.StreamBytes : limits.BodyBytes;
-        var body = new GuardedStream(await response.Content.ReadAsStreamAsync(cancellationToken), limits.Idle, byteLimit, isStream ? limits.StreamLineBytes : long.MaxValue, response.IsSuccessStatusCode);
+        var body = new GuardedStream(await response.Content.ReadAsStreamAsync(cancellationToken), limits.Idle, timeProvider, byteLimit, isStream ? limits.StreamLineBytes : long.MaxValue, response.IsSuccessStatusCode);
         var guarded = new StreamContent(body);
         foreach (var header in response.Content.Headers)
             guarded.Headers.TryAddWithoutValidation(header.Key, header.Value);
@@ -37,7 +37,7 @@ public sealed class ProviderReadGuard(ProviderLimits limits) : DelegatingHandler
         return response;
     }
 
-    private sealed class GuardedStream(Stream inner, TimeSpan idle, long byteLimit, long lineLimit, bool mustBeUtf8) : Stream
+    private sealed class GuardedStream(Stream inner, TimeSpan idleLimit, TimeProvider timeProvider, long byteLimit, long lineLimit, bool mustBeUtf8) : Stream
     {
         private readonly Decoder _strict = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetDecoder();
         private long _total;
@@ -59,8 +59,8 @@ public sealed class ProviderReadGuard(ProviderLimits limits) : DelegatingHandler
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            wait.CancelAfter(idle);
+            using var idle = new CancellationTokenSource(idleLimit, timeProvider);
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, idle.Token);
             int read;
             try
             {

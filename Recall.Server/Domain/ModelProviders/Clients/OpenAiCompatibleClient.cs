@@ -11,7 +11,7 @@ using System.Text.Json.Serialization;
 /// only a stream shows the progress of a model that works for minutes. A server that ignores the request answers with one
 /// object, and the idle limit then bounds its whole answer.
 /// </summary>
-public sealed partial class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory, ProviderLimits limits)
+public sealed partial class OpenAiCompatibleClient(IHttpClientFactory httpClientFactory, ProviderLimits limits, TimeProvider timeProvider)
 {
     private const string StreamMediaType = "text/event-stream";
     private const string DataPrefix = "data:";
@@ -32,7 +32,7 @@ public sealed partial class OpenAiCompatibleClient(IHttpClientFactory httpClient
         }, cancellationToken);
 
     public async Task<ProviderReply<string>> CompleteAsync(ModelEndpoint endpoint, string model, string instructions, string text, CancellationToken cancellationToken)
-        => await ProviderCall.RunAsync<string>(ModelCall.Of(ModelCall.Chat, endpoint, model), limits.Call, limit => WordWatch.RunAsync<ProviderReply<string>>(limits.NoWords, async watch =>
+        => await ProviderCall.RunAsync<string>(ModelCall.Of(ModelCall.Chat, endpoint, model), limits.Call, limit => WordWatch.RunAsync<ProviderReply<string>>(limits.NoWords, timeProvider, async watch =>
         {
             using var request = RequestTo(endpoint, HttpMethod.Post, "chat/completions");
             request.Content = JsonContent.Create(

@@ -1,7 +1,9 @@
 namespace Recall.FunctionalTests.FunctionalTests.ModelProviders;
 
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
 using Recall.FakeModelProvider;
 using Recall.Server.Domain.ModelProviders;
 using Recall.Server.Domain.ModelProviders.Clients;
@@ -14,7 +16,6 @@ public class ProviderLimitTests
 {
     private const string Instructions = "Clean this up.";
     private static readonly TimeSpan TestLimit = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan LimitPastAColdFirstByte = TimeSpan.FromSeconds(3);
     private static readonly string[] ShortKeyModels = ["llama3.1:8b", "mixtral:8x7b", "gemma3:12b"];
 
     private static readonly ProviderLimits Short = new()
@@ -28,9 +29,9 @@ public class ProviderLimitTests
         ModelPages = 3,
     };
 
-    private sealed class GuardedClients(ProviderLimits limits) : IHttpClientFactory
+    private sealed class GuardedClients(ProviderLimits limits, TimeProvider clock) : IHttpClientFactory
     {
-        public HttpClient CreateClient(string name) => new(new ProviderReadGuard(limits)
+        public HttpClient CreateClient(string name) => new(new ProviderReadGuard(limits, clock)
         {
             InnerHandler = new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, ConnectCallback = ProviderAddressRule.ConnectAsync },
         })
@@ -39,10 +40,59 @@ public class ProviderLimitTests
         };
     }
 
-    private static ModelProviderClient ClientWith(ProviderLimits limits)
+    private static ModelProviderClient ClientWith(ProviderLimits limits, TimeProvider? clock = null)
     {
-        var clients = new GuardedClients(limits);
-        return new ModelProviderClient(new AnthropicModelClient(clients, limits), new OpenAiCompatibleClient(clients, limits), limits);
+        clock ??= TimeProvider.System;
+        var clients = new GuardedClients(limits, clock);
+        return new ModelProviderClient(new AnthropicModelClient(clients, limits, clock), new OpenAiCompatibleClient(clients, limits, clock), limits);
+    }
+
+    /// <summary>
+    /// A clock that moves by one wait of the fake provider, and only when that wait and the limit under test both started at the
+    /// time of the clock. So a slow computer cannot end the limit, and a limit that does not start again ends the test at <see cref="TestLimit"/>.
+    /// </summary>
+    private sealed class StepClock(TimeSpan limit, TimeSpan step) : FakeTimeProvider(DateTimeOffset.UnixEpoch)
+    {
+        private readonly ConcurrentDictionary<TimeSpan, DateTimeOffset> _startedAt = new();
+
+        public TimeSpan Elapsed => GetUtcNow() - Start;
+
+        public async Task<T> RunAsync<T>(Task<T> call)
+        {
+            while (!call.IsCompleted)
+            {
+                if (StartedNow(limit) && StartedNow(step))
+                    Advance(step);
+                await Task.Delay(TimeSpan.FromMilliseconds(5));
+            }
+
+            return await call;
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var startedAt = GetUtcNow();
+            var timer = new WatchedTimer(this, base.CreateTimer(callback, state, dueTime, period));
+            _startedAt[dueTime] = startedAt;
+            return timer;
+        }
+
+        private bool StartedNow(TimeSpan wait) => _startedAt.TryGetValue(wait, out var at) && at == GetUtcNow();
+
+        private sealed class WatchedTimer(StepClock clock, ITimer inner) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                var startedAt = clock.GetUtcNow();
+                var changed = inner.Change(dueTime, period);
+                clock._startedAt[dueTime] = startedAt;
+                return changed;
+            }
+
+            public void Dispose() => inner.Dispose();
+
+            public ValueTask DisposeAsync() => inner.DisposeAsync();
+        }
     }
 
     private static async Task<(FakeModelProvider Fake, ModelEndpoint Endpoint)> StartAsync(ModelProviderKind kind, FakeMode mode, int delayMs = 0, string? reply = null, string contentType = "application/json")
@@ -105,17 +155,18 @@ public class ProviderLimitTests
     public async Task a_long_stream_that_makes_progress_finishes_past_the_idle_limit(ModelProviderKind kind)
     {
         // Arrange
-        var (fake, endpoint) = await StartAsync(kind, FakeMode.SlowWords, delayMs: 1000);
+        var (fake, endpoint) = await StartAsync(kind, FakeMode.SlowWords, delayMs: 2000);
         await using var _ = fake;
-        var limits = Short with { Idle = LimitPastAColdFirstByte };
+        var limits = new ProviderLimits { Idle = TimeSpan.FromSeconds(3) };
+        var clock = new StepClock(limits.Idle, TimeSpan.FromSeconds(2));
+        fake.Behavior.Clock = clock;
 
         // Act
-        var started = DateTimeOffset.UtcNow;
-        var reply = await CompleteAsync(ClientWith(limits), endpoint);
+        var reply = await clock.RunAsync(CompleteAsync(ClientWith(limits, clock), endpoint));
 
         // Assert
         reply.ShouldBeOfType<ProviderReply<string>.Answered>().Value.ShouldContain("cleanedMarkdown");
-        (DateTimeOffset.UtcNow - started).ShouldBeGreaterThan(limits.Idle);
+        clock.Elapsed.ShouldBeGreaterThan(limits.Idle);
     }
 
     [Test]
@@ -156,24 +207,25 @@ public class ProviderLimitTests
     }
 
     [Test]
-    [Arguments(ModelProviderKind.Anthropic, FakeMode.SlowWords, 1000)]
-    [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.SlowWords, 1000)]
-    [Arguments(ModelProviderKind.Anthropic, FakeMode.Thinking, 500)]
-    [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.Thinking, 500)]
-    public async Task a_stream_of_words_or_thoughts_finishes_past_the_no_words_limit(ModelProviderKind kind, FakeMode mode, int delayMs)
+    [Arguments(ModelProviderKind.Anthropic, FakeMode.SlowWords)]
+    [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.SlowWords)]
+    [Arguments(ModelProviderKind.Anthropic, FakeMode.Thinking)]
+    [Arguments(ModelProviderKind.OpenAiCompatible, FakeMode.Thinking)]
+    public async Task a_stream_of_words_or_thoughts_finishes_past_the_no_words_limit(ModelProviderKind kind, FakeMode mode)
     {
         // Arrange
-        var (fake, endpoint) = await StartAsync(kind, mode, delayMs: delayMs);
+        var (fake, endpoint) = await StartAsync(kind, mode, delayMs: 2000);
         await using var _ = fake;
-        var limits = new ProviderLimits { Idle = TimeSpan.FromSeconds(5), NoWords = LimitPastAColdFirstByte, Call = TimeSpan.FromSeconds(50) };
+        var limits = new ProviderLimits { NoWords = TimeSpan.FromSeconds(3) };
+        var clock = new StepClock(limits.NoWords, TimeSpan.FromSeconds(2));
+        fake.Behavior.Clock = clock;
 
         // Act
-        var started = DateTimeOffset.UtcNow;
-        var reply = await CompleteAsync(ClientWith(limits), endpoint);
+        var reply = await clock.RunAsync(CompleteAsync(ClientWith(limits, clock), endpoint));
 
         // Assert
         reply.ShouldBeOfType<ProviderReply<string>.Answered>().Value.ShouldContain("cleanedMarkdown");
-        (DateTimeOffset.UtcNow - started).ShouldBeGreaterThan(limits.NoWords);
+        clock.Elapsed.ShouldBeGreaterThan(limits.NoWords);
     }
 
     private const string AnthropicWordsEvents = """

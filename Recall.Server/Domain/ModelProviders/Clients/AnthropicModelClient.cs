@@ -11,7 +11,7 @@ using Anthropic.Models.Models;
 /// The official SDK. An SDK exception can hold the body of an error and the text of a request, so no exception leaves
 /// this class, and no message of one goes anywhere but the failure that the test of a provider shows.
 /// </summary>
-public sealed class AnthropicModelClient(IHttpClientFactory httpClientFactory, ProviderLimits limits)
+public sealed class AnthropicModelClient(IHttpClientFactory httpClientFactory, ProviderLimits limits, TimeProvider timeProvider)
 {
     public const string DefaultBaseUrl = "https://api.anthropic.com";
 
@@ -50,7 +50,7 @@ public sealed class AnthropicModelClient(IHttpClientFactory httpClientFactory, P
                 Messages = [new UserMessageParam { Content = text }],
             };
 
-            return await WordWatch.RunAsync(limits.NoWords, watch => TextOfStreamAsync(client.Messages.CreateStreaming(parameters, watch.Token), watch), limit);
+            return await WordWatch.RunAsync(limits.NoWords, timeProvider, watch => TextOfStreamAsync(client.Messages.CreateStreaming(parameters, watch.Token), watch), limit);
         }, cancellationToken);
 
     /// <summary>A Cleaned copy has about the length of its Raw. A cap above the size of the model gets a 400.</summary>
