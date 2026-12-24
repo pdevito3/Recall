@@ -207,7 +207,7 @@ internal static partial class Templates
         return $$"""
             namespace {{n.Ns}};
 
-            using Ardalis.SmartEnum;
+            using LeanEnum;
             using Users;
 
             public partial class {{e}}Action : ValueObject, IFixedNames

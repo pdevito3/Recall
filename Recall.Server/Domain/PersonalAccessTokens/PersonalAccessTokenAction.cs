@@ -1,7 +1,7 @@
 namespace Recall.Server.Domain.PersonalAccessTokens;
 
-using Ardalis.SmartEnum;
 using Auth;
+using LeanEnum;
 using Users;
 
 /// <summary>A command that a caller can send for a personal access token. A button in the SPA reads this list.</summary>

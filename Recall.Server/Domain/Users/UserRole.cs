@@ -1,7 +1,7 @@
 namespace Recall.Server.Domain.Users;
 
-using Ardalis.SmartEnum;
 using Exceptions;
+using LeanEnum;
 
 /// <summary>
 /// A named set of permissions. A user holds any number of roles, and the permissions of each role add up, with the
