@@ -1,6 +1,7 @@
 namespace Recall.Server.Domain.ModelProviders.Clients;
 
 using Databases;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 public static class ModelProviderHttp
 {
@@ -14,6 +15,7 @@ public static class ModelProviderHttp
         services.AddSingleton<KeyRingStatus>();
         services.AddHostedService<KeyRingWatch>();
         services.AddHealthChecks().AddCheck<KeyRingHealthCheck>(KeyRingStatus.HealthCheckName);
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ProviderLimits>();
         services.AddTransient<ProviderReadGuard>();
         services.AddSingleton<OpenAiCompatibleClient>();
@@ -21,7 +23,7 @@ public static class ModelProviderHttp
         services.AddSingleton<IModelProviderClient, ModelProviderClient>();
 
         AddProviderClient(services, ClientName, provider => provider.GetRequiredService<ProviderReadGuard>());
-        AddProviderClient(services, AudioClientName, provider => new ProviderReadGuard(provider.GetRequiredService<ProviderLimits>().ForAudio()));
+        AddProviderClient(services, AudioClientName, provider => new ProviderReadGuard(provider.GetRequiredService<ProviderLimits>().ForAudio(), provider.GetRequiredService<TimeProvider>()));
     }
 
     private static void AddProviderClient(IServiceCollection services, string name, Func<IServiceProvider, DelegatingHandler> readGuard)

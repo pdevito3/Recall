@@ -36,7 +36,7 @@ public partial class CloudTranscriptionTests : TestBase
 
     private sealed class GuardedClients(ProviderLimits limits) : IHttpClientFactory
     {
-        public HttpClient CreateClient(string name) => new(new ProviderReadGuard(limits.ForAudio())
+        public HttpClient CreateClient(string name) => new(new ProviderReadGuard(limits.ForAudio(), TimeProvider.System)
         {
             InnerHandler = new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, ConnectCallback = ProviderAddressRule.ConnectAsync },
         })
@@ -49,7 +49,7 @@ public partial class CloudTranscriptionTests : TestBase
     {
         limits ??= new ProviderLimits();
         var options = Options.Create(new TranscriptionOptions { CloudPartBytes = partBytes });
-        return new CloudTranscriptionEngine(new WorkAudio(options), new OpenAiCompatibleClient(new GuardedClients(limits), limits), options);
+        return new CloudTranscriptionEngine(new WorkAudio(options), new OpenAiCompatibleClient(new GuardedClients(limits), limits, TimeProvider.System), options);
     }
 
     private static TranscribeRecordingJob JobWith(ITranscriptionEngine engine)

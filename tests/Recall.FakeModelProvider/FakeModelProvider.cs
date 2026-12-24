@@ -73,6 +73,9 @@ public sealed class FakeBehavior
 
     public int DelayMs { get; set; }
 
+    /// <summary>The clock of the waits of <see cref="FakeMode.Thinking"/> and <see cref="FakeMode.SlowWords"/>.</summary>
+    public TimeProvider Clock { get; set; } = TimeProvider.System;
+
     /// <summary>The words of the answer in place of the object that the fake makes from the request.</summary>
     public string? Reply { get; set; }
 
@@ -454,7 +457,7 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
         {
             for (var thought = 0; thought < ThoughtsOfAModel; thought++)
             {
-                await Task.Delay(Behavior.DelayMs, context.RequestAborted);
+                await Task.Delay(TimeSpan.FromMilliseconds(Behavior.DelayMs), Behavior.Clock, context.RequestAborted);
                 await WriteEventAsync(context, "content_block_delta", new { type = "content_block_delta", index = 0, delta = new { type = "thinking_delta", thinking = "hmm" } });
             }
         }
@@ -463,7 +466,7 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
         {
             await WriteEventAsync(context, "content_block_delta", new { type = "content_block_delta", index = 1, delta = new { type = "text_delta", text = part } });
             if (Behavior.Mode == FakeMode.SlowWords)
-                await Task.Delay(Behavior.DelayMs, context.RequestAborted);
+                await Task.Delay(TimeSpan.FromMilliseconds(Behavior.DelayMs), Behavior.Clock, context.RequestAborted);
         }
 
         if (Behavior.Mode == FakeMode.CutStream)
@@ -700,7 +703,7 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
             case FakeMode.Thinking:
                 for (var thought = 0; thought < ThoughtsOfAModel; thought++)
                 {
-                    await Task.Delay(Behavior.DelayMs, context.RequestAborted);
+                    await Task.Delay(TimeSpan.FromMilliseconds(Behavior.DelayMs), Behavior.Clock, context.RequestAborted);
                     await WriteCompatibleChunkAsync(context, new { reasoning_content = "hmm" }, null);
                 }
 
@@ -711,7 +714,7 @@ public sealed partial class FakeModelProvider : IAsyncDisposable
         {
             await WriteCompatibleChunkAsync(context, new { content = part }, null);
             if (Behavior.Mode == FakeMode.SlowWords)
-                await Task.Delay(Behavior.DelayMs, context.RequestAborted);
+                await Task.Delay(TimeSpan.FromMilliseconds(Behavior.DelayMs), Behavior.Clock, context.RequestAborted);
         }
 
         if (Behavior.Mode == FakeMode.CutStream)

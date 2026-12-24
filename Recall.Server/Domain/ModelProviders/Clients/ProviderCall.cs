@@ -24,14 +24,15 @@ public sealed class ProviderNoWordsException : Exception;
 /// <summary>Counts the words and thoughts of a model as its progress, so bytes with no words end at a limit that is far under the limit of the call.</summary>
 public sealed class WordWatch : IDisposable
 {
+    private readonly CancellationTokenSource _noWords;
     private readonly CancellationTokenSource _wait;
     private readonly TimeSpan _limit;
 
-    private WordWatch(TimeSpan limit, CancellationToken cancellationToken)
+    private WordWatch(TimeSpan limit, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         _limit = limit;
-        _wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _wait.CancelAfter(limit);
+        _noWords = new CancellationTokenSource(limit, timeProvider);
+        _wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _noWords.Token);
     }
 
     public CancellationToken Token => _wait.Token;
@@ -39,12 +40,12 @@ public sealed class WordWatch : IDisposable
     public void Saw(string? words)
     {
         if (!string.IsNullOrWhiteSpace(words))
-            _wait.CancelAfter(_limit);
+            _noWords.CancelAfter(_limit);
     }
 
-    public static async Task<T> RunAsync<T>(TimeSpan limit, Func<WordWatch, Task<T>> read, CancellationToken cancellationToken)
+    public static async Task<T> RunAsync<T>(TimeSpan limit, TimeProvider timeProvider, Func<WordWatch, Task<T>> read, CancellationToken cancellationToken)
     {
-        using var watch = new WordWatch(limit, cancellationToken);
+        using var watch = new WordWatch(limit, timeProvider, cancellationToken);
         try
         {
             return await read(watch);
@@ -55,7 +56,11 @@ public sealed class WordWatch : IDisposable
         }
     }
 
-    public void Dispose() => _wait.Dispose();
+    public void Dispose()
+    {
+        _wait.Dispose();
+        _noWords.Dispose();
+    }
 }
 
 /// <summary>The one way that an adapter runs a call: each fault of the provider becomes a failure, and no exception leaves.</summary>
