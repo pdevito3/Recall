@@ -38,7 +38,7 @@ public class TenantDeleteRaceTests : TestBase
         // Act
         var delete = underTest.SendAsync(new DeleteTenant.Command(tenant.Id));
         await pause.ReachedAsync();
-        var add = rival.SendAsync(new AddAgent.Command(new FakeAgentForCreationDto().Generate()));
+        var add = rival.SendAsync(new AddAgent.Command(FakeAgentForCreationDto.New.Create()));
         await pause.WaitUntilBlockedAsync(add, () => RootLock.Tenant.HasWaiter(tenant.Id));
         pause.Release();
 
@@ -65,7 +65,7 @@ public class TenantDeleteRaceTests : TestBase
         rival.SetUserWithDefaults(identifier: admin.Identifier);
 
         // Act
-        var add = underTest.SendAsync(new AddAgent.Command(new FakeAgentForCreationDto().Generate()));
+        var add = underTest.SendAsync(new AddAgent.Command(FakeAgentForCreationDto.New.Create()));
         await pause.ReachedAsync();
         var delete = rival.SendAsync(new DeleteTenant.Command(tenant.Id));
         await pause.WaitUntilBlockedAsync(delete, () => RootLock.Tenant.HasWaiter(tenant.Id));
@@ -93,7 +93,7 @@ public class TenantDeleteRaceTests : TestBase
         var rival = new TestingServiceScope();
         underTest.SetUserWithDefaults(identifier: admin.Identifier);
         rival.SetUserWithDefaults(identifier: admin.Identifier);
-        var newUser = new FakeUserForCreationDto().RuleFor(x => x.Roles, _ => []).Generate();
+        var newUser = FakeUserForCreationDto.New.WithRoles([]).Create();
 
         // Act
         var delete = underTest.SendAsync(new DeleteTenant.Command(tenant.Id));
@@ -123,7 +123,7 @@ public class TenantDeleteRaceTests : TestBase
         var rival = new TestingServiceScope();
         underTest.SetUserWithDefaults(identifier: admin.Identifier);
         rival.SetUserWithDefaults(identifier: admin.Identifier);
-        var newUser = new FakeUserForCreationDto().RuleFor(x => x.Roles, _ => []).Generate();
+        var newUser = FakeUserForCreationDto.New.WithRoles([]).Create();
 
         // Act
         var add = underTest.SendAsync(new AddUser.Command(newUser));

@@ -13,7 +13,7 @@ public class CreateUserTests
     public void can_create_valid_user()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation().Generate();
+        var userForCreation = FakeUserForCreation.New.Create();
 
         // Act
         var user = User.Create(userForCreation);
@@ -32,9 +32,9 @@ public class CreateUserTests
     public void cannot_create_user_with_blank_email(string email)
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.Email, _ => email)
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithEmail(email)
+            .Create();
 
         // Act
         var act = () => User.Create(userForCreation);
@@ -47,7 +47,7 @@ public class CreateUserTests
     public void can_create_user_with_no_email_and_no_last_name()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation().Generate() with { Email = null, LastName = null, FirstName = "Mina" };
+        var userForCreation = FakeUserForCreation.New.Create() with { Email = null, LastName = null, FirstName = "Mina" };
 
         // Act
         var user = User.Create(userForCreation);
@@ -71,9 +71,9 @@ public class CreateUserTests
     public void cannot_create_user_with_invalid_tenant_id(string? tenantId, string message)
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.TenantId, _ => tenantId!)
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithTenantId(tenantId!)
+            .Create();
 
         // Act
         var act = () => User.Create(userForCreation);
@@ -86,7 +86,7 @@ public class CreateUserTests
     public void user_creation_queues_domain_event()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation().Generate();
+        var userForCreation = FakeUserForCreation.New.Create();
 
         // Act
         var user = User.Create(userForCreation);
@@ -99,9 +99,9 @@ public class CreateUserTests
     public void an_admin_holds_each_permission_through_the_role_with_no_override()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.Roles, _ => ["Admin"])
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithRoles(["Admin"])
+            .Create();
 
         // Act
         var user = User.Create(userForCreation);
@@ -116,9 +116,9 @@ public class CreateUserTests
     public void a_member_has_no_role_and_no_permission()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.Roles, _ => [])
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithRoles([])
+            .Create();
 
         // Act
         var user = User.Create(userForCreation);
@@ -133,9 +133,9 @@ public class CreateUserTests
     public void a_role_named_twice_is_one_role()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.Roles, _ => ["Auditor", "auditor", "UserManager"])
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithRoles(["Auditor", "auditor", "UserManager"])
+            .Create();
 
         // Act
         var user = User.Create(userForCreation);
@@ -148,9 +148,9 @@ public class CreateUserTests
     public void an_invalid_role_names_its_item_of_the_list()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.Roles, _ => ["Auditor", "User"])
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithRoles(["Auditor", "User"])
+            .Create();
 
         // Act
         var exception = Should.Throw<ValidationException>(() => User.Create(userForCreation));
@@ -163,10 +163,10 @@ public class CreateUserTests
     public void user_full_name_returns_concatenated_name()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.FirstName, _ => "John")
-            .RuleFor(x => x.LastName, _ => "Doe")
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithFirstName("John")
+            .WithLastName("Doe")
+            .Create();
 
         // Act
         var user = User.Create(userForCreation);
@@ -179,9 +179,9 @@ public class CreateUserTests
     public void missing_first_name_throws_validation_exception()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.FirstName, _ => "")
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithFirstName("")
+            .Create();
 
         // Act & Assert
         Should.Throw<ValidationException>(() => User.Create(userForCreation));
@@ -191,9 +191,9 @@ public class CreateUserTests
     public void missing_last_name_throws_validation_exception()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.LastName, _ => "")
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithLastName("")
+            .Create();
 
         // Act & Assert
         Should.Throw<ValidationException>(() => User.Create(userForCreation));
@@ -203,9 +203,9 @@ public class CreateUserTests
     public void missing_identifier_throws_validation_exception()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.Identifier, _ => "")
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithIdentifier("")
+            .Create();
 
         // Act & Assert
         Should.Throw<ValidationException>(() => User.Create(userForCreation));
@@ -215,9 +215,9 @@ public class CreateUserTests
     public void missing_username_throws_validation_exception()
     {
         // Arrange
-        var userForCreation = new FakeUserForCreation()
-            .RuleFor(x => x.Username, _ => "")
-            .Generate();
+        var userForCreation = FakeUserForCreation.New
+            .WithUsername("")
+            .Create();
 
         // Act & Assert
         Should.Throw<ValidationException>(() => User.Create(userForCreation));

@@ -24,9 +24,9 @@ public class UserErrorResponseTests : TestBase
         await InsertAsync(tenant);
         await InsertAsync(user);
         FactoryClient.SignInAsAppUser(user.Identifier);
-        var dto = new FakeUserForCreationDto()
-            .RuleFor(x => x.Email, _ => "")
-            .Generate();
+        var dto = FakeUserForCreationDto.New
+            .WithEmail("")
+            .Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -43,9 +43,9 @@ public class UserErrorResponseTests : TestBase
         await InsertAsync(tenant);
         await InsertAsync(user);
         FactoryClient.SignInAsAppUser(user.Identifier);
-        var dto = new FakeUserForUpdateDto()
-            .RuleFor(x => x.Email, _ => "")
-            .Generate() with { Version = user.Version };
+        var dto = FakeUserForUpdateDto.New
+            .WithEmail("")
+            .Create() with { Version = user.Version };
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(user.Id), dto);
@@ -77,7 +77,7 @@ public class UserErrorResponseTests : TestBase
         await InsertAsync(tenant);
         await InsertAsync(user);
         FactoryClient.SignInAsAppUser(user.Identifier);
-        var valid = new FakeUserForCreationDto().Generate();
+        var valid = FakeUserForCreationDto.New.Create();
         var dto = field switch
         {
             "firstName" => valid with { FirstName = "" },
@@ -98,7 +98,7 @@ public class UserErrorResponseTests : TestBase
     public async Task blank_tenant_name_on_initiate_returns_validation_problem_keyed_by_the_field()
     {
         // Arrange
-        var dto = new FakeInitiateUserAndTenantDto().RuleFor(x => x.TenantName, _ => "").Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.WithTenantName("").Create();
         FactoryClient.SignInAsTrustedMachineClient();
 
         // Act
@@ -116,7 +116,7 @@ public class UserErrorResponseTests : TestBase
         // Arrange
         TestGraph.Start(out _).AddTenant(out var tenant);
         await InsertAsync(tenant);
-        var dto = new FakeInitiateUserAndTenantDto().RuleFor(x => x.TenantName, _ => tenant.Name).Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.WithTenantName(tenant.Name).Create();
         FactoryClient.SignInAsTrustedMachineClient();
 
         // Act
@@ -141,9 +141,9 @@ public class UserErrorResponseTests : TestBase
         await InsertAsync(tenant);
         await InsertAsync(user);
         FactoryClient.SignInAsAppUser(user.Identifier);
-        var dto = new FakeUserForCreationDto()
-            .RuleFor(x => x.Email, _ => "not-an-email")
-            .Generate();
+        var dto = FakeUserForCreationDto.New
+            .WithEmail("not-an-email")
+            .Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -167,9 +167,9 @@ public class UserErrorResponseTests : TestBase
         await InsertAsync(tenant);
         await InsertAsync(user);
         FactoryClient.SignInAsAppUser(user.Identifier);
-        var dto = new FakeUserForCreationDto()
-            .RuleFor(x => x.Roles, _ => ["Auditor", "NotARole"])
-            .Generate();
+        var dto = FakeUserForCreationDto.New
+            .WithRoles(["Auditor", "NotARole"])
+            .Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -212,7 +212,7 @@ public class UserErrorResponseTests : TestBase
         await InsertAsync(tenant);
         await InsertAsync(user);
         FactoryClient.SignInAsAppUser(user.Identifier);
-        var dto = new FakeUserForCreationDto().Generate();
+        var dto = FakeUserForCreationDto.New.Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, new
@@ -291,7 +291,7 @@ public class UserErrorResponseTests : TestBase
         {
             ["client_id"] = TestingWebApplicationFactory.TrustedMachineClientId
         });
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.TenantId, _ => tenantId).Generate();
+        var dto = FakeUserForCreationDto.New.WithTenantId(tenantId).Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);

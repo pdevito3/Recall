@@ -18,7 +18,7 @@ public class DomainEventTenantTests
     {
         // Arrange
         using var dbContext = CreateAppDbContext();
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
 
         // Act & Assert
         TenantQueryFilterExtension.TenantIdOfDomainEvent(dbContext.Entry<BaseEntity>(tenant)).ShouldBe(tenant.Id);
@@ -29,7 +29,7 @@ public class DomainEventTenantTests
     {
         // Arrange
         using var dbContext = CreateAppDbContext();
-        var user = User.Create(new FakeUserForCreation().Generate());
+        var user = User.Create(FakeUserForCreation.New.Create());
 
         // Act & Assert
         TenantQueryFilterExtension.TenantIdOfDomainEvent(dbContext.Entry<BaseEntity>(user)).ShouldBe(user.TenantId);

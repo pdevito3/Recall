@@ -253,5 +253,5 @@ public class UserRoleChangeTests
     }
 
     private static User UserWith(params UserRole[] roles)
-        => User.Create(new FakeUserForCreation().Generate() with { Roles = roles.Select(r => r.Value).ToList() });
+        => User.Create(FakeUserForCreation.New.Create() with { Roles = roles.Select(r => r.Value).ToList() });
 }

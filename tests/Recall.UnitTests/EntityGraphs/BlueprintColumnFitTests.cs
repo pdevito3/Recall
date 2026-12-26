@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Shouldly;
 
 /// <summary>
-/// A fake text that is too long for its column fails only when Bogus picks a long value, so a test fails at random. The
+/// A fake text that is too long for its column fails only when LeanFake picks a long value, so a test fails at random. The
 /// rule builds each blueprint many times and checks each text that a write sends, also in a complex property, against
 /// the max length of its column in the EF model.
 /// </summary>
@@ -63,7 +63,7 @@ public class BlueprintColumnFitTests
         // Assert
         tooLong.ShouldBeEmpty(
             "Make the Derive of the blueprint in SharedTestHelpers/EntityGraphs/Blueprints.cs, or the rule in " +
-            "SharedTestHelpers/Fakes/*Rules.cs, give a value that fits the column, for example f.Lorem.Letter(n) or a " +
+            "SharedTestHelpers/Fakes/*Rules.cs, give a value that fits the column, for example g.Lorem.Letter(n) or a " +
             "cut with [..Math.Min(text.Length, Entity.NameMaxLength)].");
     }
 

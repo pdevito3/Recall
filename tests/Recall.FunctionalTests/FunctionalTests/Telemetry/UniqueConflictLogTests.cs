@@ -35,5 +35,5 @@ public class UniqueConflictLogTests : TestBase
     }
 
     private static Tenant NewTenantNamed(string name)
-        => Tenant.Create(new FakeTenantForCreation().RuleFor(t => t.Name, _ => name).Generate());
+        => Tenant.Create(FakeTenantForCreation.New.WithName(name).Create());
 }

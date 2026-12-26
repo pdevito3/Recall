@@ -1,18 +1,11 @@
 namespace Recall.SharedTestHelpers.Fakes.User;
 
-using AutoBogus;
 using Recall.Server.Domain.Users.Dtos;
+using LeanFake;
 
-public sealed class FakeUserForCreationDto : AutoFaker<UserForCreationDto>
+[Fake<UserForCreationDto>(typeof(UserRules))]
+public sealed partial class FakeUserForCreationDto
 {
-    public FakeUserForCreationDto()
-    {
-        // A user adds to their own tenant, so the default request names no tenant.
-        RuleFor(x => x.TenantId, _ => null);
-        RuleFor(x => x.FirstName, UserRules.FirstName);
-        RuleFor(x => x.LastName, UserRules.LastName);
-        RuleFor(x => x.Email, UserRules.Email);
-        RuleFor(x => x.Username, UserRules.Username);
-        RuleFor(x => x.Roles, UserRules.Roles);
-    }
+    // A user adds to their own tenant, so the default request names no tenant.
+    private static string? TenantId(Gen g) => null;
 }

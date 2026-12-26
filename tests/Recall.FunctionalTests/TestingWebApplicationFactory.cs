@@ -1,7 +1,6 @@
 namespace Recall.FunctionalTests;
 
 using System.Diagnostics;
-using AutoBogus;
 using Recall.Server.Databases;
 using Recall.Server.Domain;
 using Recall.Server.Domain.Tenants.DomainEvents;
@@ -144,14 +143,6 @@ public sealed class TestingWebApplicationFactory : WebApplicationFactory<Program
 
         // Aspire sets this on each project in development, so the request spans keep the query as the browser sent it
         Environment.SetEnvironmentVariable("OTEL_DOTNET_EXPERIMENTAL_ASPNETCORE_DISABLE_URL_QUERY_REDACTION", "true");
-
-        AutoFaker.Configure(builder =>
-        {
-            builder.WithDateTimeKind(DateTimeKind.Utc)
-                .WithRecursiveDepth(3)
-                .WithTreeDepth(1)
-                .WithRepeatCount(1);
-        });
 
         // Start the host now, so startup work such as migrations is done before the first test
         _ = Services;
