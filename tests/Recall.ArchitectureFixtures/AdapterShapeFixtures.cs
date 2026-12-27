@@ -30,6 +30,8 @@ public sealed class ThingRoutes : IEndpoint
         versionedGroup.MapGet("/things/{id}/parts/{partId:guid}", (string id, Guid partId) => Results.Ok(id + partId));
         versionedGroup.Map("/things/count", Count);
         versionedGroup.Map("/things/none", Results.NoContent);
+        Action<IEndpointRouteBuilder> mapNotes = group => group.Map("/things/{id:long}/notes", Results.NoContent);
+        mapNotes(versionedGroup);
 
         static IResult Count() => Results.Ok(0);
     }

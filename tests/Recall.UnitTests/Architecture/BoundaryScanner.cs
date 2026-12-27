@@ -223,8 +223,7 @@ public sealed class BoundaryScanner(
     /// template that an endpoint loads as a string.
     /// </summary>
     public string[] RouteIdsWithAConstraint()
-        => AllTypes()
-            .Where(t => AdapterNames().Contains(Outermost(t).FullName))
+        => AdapterTypes()
             .SelectMany(t => t.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions))
             .Select(i => i.Operand as string)
             .OfType<string>()
@@ -785,9 +784,8 @@ public sealed class BoundaryScanner(
         IEnumerable<TypeDefinition> types, string[] prefixes, HashSet<string> allowed)
         => types
             .Where(type => ReferencedTypes(type).Any(name => !allowed.Contains(name) && prefixes.Any(prefix =>
-                name == prefix || name.StartsWith(prefix + ".", StringComparison.Ordinal)
-                || name.StartsWith(prefix + "/", StringComparison.Ordinal)
-                || name.StartsWith(prefix + "`", StringComparison.Ordinal))))
+                name.StartsWith(prefix, StringComparison.Ordinal)
+                && (name.Length == prefix.Length || name[prefix.Length] is '.' or '/' or '`'))))
             .Select(type => Outermost(type).FullName)
             .Distinct()
             .Order(StringComparer.Ordinal)
