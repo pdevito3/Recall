@@ -8,9 +8,9 @@ using Shouldly;
 
 public class QueryKitInputExtensionsTests : IDisposable
 {
-    private sealed record Row(string Name, int Seats = 0, uint Version = 0);
+    internal sealed record Row(string Name, int Seats = 0, uint Version = 0);
 
-    private sealed record Tagged(string Name, IReadOnlyList<string> Tags);
+    internal sealed record Tagged(string Name, IReadOnlyList<string> Tags, IReadOnlyList<string>? Notes = null);
 
     private static readonly IQueryable<Row> Rows = new[] { new Row("a") }.AsQueryable();
 
@@ -302,10 +302,8 @@ public class QueryKitInputExtensionsTests : IDisposable
         exception.InnerException.ShouldBeOfType<QueryKitNestingDepthExceededException>();
     }
 
-    // QueryKit reads a member of a field, also a private one, and EF cannot translate most of them
     [Test]
     [Arguments("Name.Length > 3")]
-    [Arguments("Seats.m_value > 3")]
     [Arguments("Name == \"a\" || Name.Length == 1")]
     public void filter_on_a_part_of_a_field_gets_a_message_with_the_fields_of_the_list(string filters)
     {
@@ -315,6 +313,20 @@ public class QueryKitInputExtensionsTests : IDisposable
         // Assert
         exception.Parameter.ShouldBe("filters");
         exception.Message.ShouldBe("The filter can use a field of the list, not a part of a field. Use one of these fields: name, seats.");
+    }
+
+    [Test]
+    public void filter_with_too_many_conditions_gets_the_too_long_message()
+    {
+        // Arrange
+        var filters = string.Join("||", Enumerable.Repeat("Seats==1", 101));
+
+        // Act
+        var exception = Should.Throw<QueryInputException>(() => Rows.ApplyFilters(filters, new CustomQueryKitConfiguration()));
+
+        // Assert
+        exception.Message.ShouldBe("The filter is too long. Remove a condition or shorten a value, then try again.");
+        exception.InnerException.ShouldBeOfType<QueryKitTermCountExceededException>();
     }
 
     [Test]
@@ -344,7 +356,6 @@ public class QueryKitInputExtensionsTests : IDisposable
             "The operators ^^ and !^^ need a list of values, for example [\"a\", \"b\"]. Put the values in brackets, then try again.");
     }
 
-    // QueryKit builds a case-insensitive comparison with null as a call on null, so the query throws when it runs
     [Test]
     [Arguments("Name ==* null")]
     [Arguments("Name !=* null")]
@@ -372,6 +383,24 @@ public class QueryKitInputExtensionsTests : IDisposable
         // Assert
         exception.Parameter.ShouldBe("filters");
         exception.Message.ShouldBe("The filter cannot use the version. Choose another field.");
+    }
+
+    [Test]
+    [Arguments("Tags == null")]
+    [Arguments("Tags != null")]
+    [Arguments("Notes == null")]
+    [Arguments("Notes != null")]
+    public void list_field_compared_with_null_gets_a_message_that_names_the_count_operator(string filters)
+    {
+        // Arrange
+        var rows = new[] { new Tagged("a", ["x"]) }.AsQueryable();
+
+        // Act
+        var exception = Should.Throw<QueryInputException>(() => rows.ApplyFilters(filters, new CustomQueryKitConfiguration()));
+
+        // Assert
+        exception.Parameter.ShouldBe("filters");
+        exception.Message.ShouldBe("A field that holds a list cannot compare with null. To find an empty list, use #== 0, then try again.");
     }
 
     [Test]

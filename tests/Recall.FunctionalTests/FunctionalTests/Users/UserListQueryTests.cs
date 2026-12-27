@@ -23,6 +23,12 @@ public class UserListQueryTests : TestBase
     [Arguments("Username == \"{username}\"")]
     [Arguments("Identifier == \"{identifier}\"")]
     [Arguments("Id == \"{id}\"")]
+    [Arguments("""
+        LastName == "{lastName}" && Roles !^^ ["User"]
+        """)]
+    [Arguments("""
+        LastName == "{lastName}" && Roles %^^ ["Admin"]
+        """)]
     public async Task filter_on_a_dto_field_returns_the_matching_user(string filterTemplate)
     {
         // Arrange
