@@ -287,7 +287,7 @@ public class EntrypointBoundaryTests
     public void rule_7_finds_a_route_id_with_a_constraint()
     {
         // Act & Assert
-        Fixtures.Value.RouteIdsWithAConstraint().ShouldBe(["/things/{id:int}/loose", "/things/{id}/parts/{partId:guid}"]);
+        Fixtures.Value.RouteIdsWithAConstraint().ShouldBe(["/things/{id:int}/loose", "/things/{id:long}/notes", "/things/{id}/parts/{partId:guid}"]);
     }
 
     [Test]
