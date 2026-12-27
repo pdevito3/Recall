@@ -23,9 +23,9 @@ public class UserCreationAccessTests : TestBase
         await InsertAsync(tenant);
         var identifier = $"outsider-{Guid.NewGuid()}";
         FactoryClient.SignInAsAppUser(identifier);
-        var dto = new FakeUserForCreationDto()
-            .RuleFor(x => x.TenantId, _ => tenant.Id)
-            .Generate();
+        var dto = FakeUserForCreationDto.New
+            .WithTenantId(tenant.Id)
+            .Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -41,7 +41,7 @@ public class UserCreationAccessTests : TestBase
         var (_, admin) = await AddTenantWithUserAsync("Admin");
         var (otherTenant, _) = await AddTenantWithUserAsync("Admin");
         SignInAs(admin);
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.TenantId, _ => otherTenant.Id).Generate();
+        var dto = FakeUserForCreationDto.New.WithTenantId(otherTenant.Id).Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -58,7 +58,7 @@ public class UserCreationAccessTests : TestBase
         // Arrange
         var (tenant, admin) = await AddTenantWithUserAsync("Admin");
         SignInAs(admin);
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.TenantId, _ => requestedTenantId).Generate();
+        var dto = FakeUserForCreationDto.New.WithTenantId(requestedTenantId).Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -74,7 +74,7 @@ public class UserCreationAccessTests : TestBase
     {
         // Arrange
         FactoryClient.SetFakeBearerToken(new Dictionary<string, object> { ["client_id"] = "m2m" });
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Initiate, dto);
@@ -87,7 +87,7 @@ public class UserCreationAccessTests : TestBase
     public async Task first_party_token_with_no_user_record_cannot_start_a_tenant()
     {
         // Arrange
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
         FactoryClient.SignInAsAppUser($"unknown-{Guid.NewGuid()}");
 
         // Act
@@ -103,7 +103,7 @@ public class UserCreationAccessTests : TestBase
         // Arrange
         var (_, member) = await AddTenantWithUserAsync("Member");
         SignInAs(member);
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.Roles, _ => ["Admin"]).Generate();
+        var dto = FakeUserForCreationDto.New.WithRoles(["Admin"]).Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -135,7 +135,7 @@ public class UserCreationAccessTests : TestBase
         // Arrange
         var (tenant, _) = await AddTenantWithUserAsync("Admin");
         SignInAsTrustedMachineClient();
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.TenantId, _ => tenant.Id).Generate();
+        var dto = FakeUserForCreationDto.New.WithTenantId(tenant.Id).Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -151,7 +151,7 @@ public class UserCreationAccessTests : TestBase
     {
         // Arrange
         SignInAsTrustedMachineClient();
-        var dto = new FakeUserForCreationDto().Generate();
+        var dto = FakeUserForCreationDto.New.Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -167,7 +167,7 @@ public class UserCreationAccessTests : TestBase
     {
         // Arrange
         SignInAsTrustedMachineClient();
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Initiate, dto);

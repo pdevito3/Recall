@@ -19,7 +19,7 @@ public class AddUserCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var fakeUserDto = new FakeUserForCreationDto().Generate();
+        var fakeUserDto = FakeUserForCreationDto.New.Create();
 
         // Act
         var command = new AddUser.Command(fakeUserDto);
@@ -44,12 +44,12 @@ public class AddUserCommandTests : TestBase
         // Arrange
         var testingServiceScope = new TestingServiceScope();
         static string Emoji(int count) => string.Concat(Enumerable.Repeat("\U0001F600", count));
-        var fakeUserDto = new FakeUserForCreationDto()
-            .RuleFor(x => x.FirstName, _ => Emoji(User.FirstNameMaxLength))
-            .RuleFor(x => x.LastName, _ => Emoji(User.LastNameMaxLength))
-            .RuleFor(x => x.Username, _ => Emoji(User.UsernameMaxLength))
-            .RuleFor(x => x.Email, _ => Emoji(EmailAddress.MaxLength - "@example.com".Length) + "@example.com")
-            .Generate();
+        var fakeUserDto = FakeUserForCreationDto.New
+            .WithFirstName(Emoji(User.FirstNameMaxLength))
+            .WithLastName(Emoji(User.LastNameMaxLength))
+            .WithUsername(Emoji(User.UsernameMaxLength))
+            .WithEmail(Emoji(EmailAddress.MaxLength - "@example.com".Length) + "@example.com")
+            .Create();
 
         // Act
         var userReturned = await testingServiceScope.SendAsync(new AddUser.Command(fakeUserDto));
@@ -70,9 +70,9 @@ public class AddUserCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var fakeUserDto = new FakeUserForCreationDto()
-            .RuleFor(x => x.Roles, _ => ["Admin"])
-            .Generate();
+        var fakeUserDto = FakeUserForCreationDto.New
+            .WithRoles(["Admin"])
+            .Create();
 
         // Act
         var command = new AddUser.Command(fakeUserDto);
@@ -97,9 +97,9 @@ public class AddUserCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var fakeUserDto = new FakeUserForCreationDto()
-            .RuleFor(x => x.Roles, _ => ["UserManager", "Auditor"])
-            .Generate();
+        var fakeUserDto = FakeUserForCreationDto.New
+            .WithRoles(["UserManager", "Auditor"])
+            .Create();
 
         // Act
         var userReturned = await testingServiceScope.SendAsync(new AddUser.Command(fakeUserDto));
@@ -118,9 +118,9 @@ public class AddUserCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var fakeUserDto = new FakeUserForCreationDto()
-            .RuleFor(x => x.Roles, _ => [])
-            .Generate();
+        var fakeUserDto = FakeUserForCreationDto.New
+            .WithRoles([])
+            .Create();
 
         // Act
         var command = new AddUser.Command(fakeUserDto);
@@ -147,9 +147,9 @@ public class AddUserCommandTests : TestBase
         await testingServiceScope.StartGraph(out _)
             .AddTenant(out var otherTenant)
             .BuildAsync();
-        var fakeUserDto = new FakeUserForCreationDto()
-            .RuleFor(x => x.TenantId, _ => otherTenant.Id)
-            .Generate();
+        var fakeUserDto = FakeUserForCreationDto.New
+            .WithTenantId(otherTenant.Id)
+            .Create();
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddUser.Command(fakeUserDto));
@@ -164,7 +164,7 @@ public class AddUserCommandTests : TestBase
         // Arrange
         var testingServiceScope = new TestingServiceScope();
         testingServiceScope.SetUserWithDefaults(identifier: $"unknown-{Guid.NewGuid()}");
-        var fakeUserDto = new FakeUserForCreationDto().Generate();
+        var fakeUserDto = FakeUserForCreationDto.New.Create();
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddUser.Command(fakeUserDto));
@@ -179,9 +179,9 @@ public class AddUserCommandTests : TestBase
         // Arrange
         var testingServiceScope = new TestingServiceScope();
         testingServiceScope.SetMachineClient(TestFixture.TrustedMachineClientId);
-        var fakeUserDto = new FakeUserForCreationDto()
-            .RuleFor(x => x.TenantId, _ => EntityId.New(Tenant.IdPrefix))
-            .Generate();
+        var fakeUserDto = FakeUserForCreationDto.New
+            .WithTenantId(EntityId.New(Tenant.IdPrefix))
+            .Create();
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddUser.Command(fakeUserDto));
@@ -202,9 +202,9 @@ public class AddUserCommandTests : TestBase
             .AddTenant(out var tenant)
             .BuildAsync();
         await testingServiceScope.SendAsync(new DeleteTenant.Command(tenant.Id));
-        var fakeUserDto = new FakeUserForCreationDto()
-            .RuleFor(x => x.TenantId, _ => tenant.Id)
-            .Generate();
+        var fakeUserDto = FakeUserForCreationDto.New
+            .WithTenantId(tenant.Id)
+            .Create();
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddUser.Command(fakeUserDto));
@@ -220,7 +220,7 @@ public class AddUserCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var fakeUserDto = new FakeUserForCreationDto().Generate();
+        var fakeUserDto = FakeUserForCreationDto.New.Create();
 
         // Act
         var command = new AddUser.Command(fakeUserDto);

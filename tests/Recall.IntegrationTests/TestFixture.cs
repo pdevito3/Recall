@@ -1,6 +1,5 @@
 namespace Recall.IntegrationTests;
 
-using AutoBogus;
 using Recall.Server.Databases;
 using Recall.Server.Domain.Tenants;
 using Recall.Server.Domain.Users;
@@ -42,8 +41,6 @@ public sealed class TestFixture : IAsyncDisposable
 
     public async Task InitializeAsync()
     {
-        ConfigureAutoFaker();
-
         // Tests never reload configuration. A file watcher on appsettings can hang on macOS when the system is busy.
         Environment.SetEnvironmentVariable("DOTNET_hostBuilder__reloadConfigOnChange", "false");
 
@@ -64,7 +61,6 @@ public sealed class TestFixture : IAsyncDisposable
         dbContext.Users.Add(Seed.User);
         await dbContext.SaveChangesAsync();
 
-        // Set TestContext so the DTO fakers use the seed tenant by default
         TestContext.DefaultTenantId = Seed.Tenant.Id;
     }
 
@@ -125,17 +121,6 @@ public sealed class TestFixture : IAsyncDisposable
     {
         await _database.DisposeAsync();
         FileRoot.Dispose();
-    }
-
-    private static void ConfigureAutoFaker()
-    {
-        AutoFaker.Configure(builder =>
-        {
-            builder.WithDateTimeKind(DateTimeKind.Utc)
-                .WithRecursiveDepth(3)
-                .WithTreeDepth(1)
-                .WithRepeatCount(1);
-        });
     }
 }
 

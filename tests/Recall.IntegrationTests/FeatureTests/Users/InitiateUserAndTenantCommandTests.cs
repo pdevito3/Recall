@@ -16,7 +16,7 @@ public class InitiateUserAndTenantCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
         testingServiceScope.SetUserWithDefaults(identifier: $"unknown-{Guid.NewGuid()}");
 
         // Act
@@ -31,7 +31,7 @@ public class InitiateUserAndTenantCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
         testingServiceScope.SetMachineClient(TestFixture.TrustedMachineClientId);
 
         // Act
@@ -52,7 +52,7 @@ public class InitiateUserAndTenantCommandTests : TestBase
         var initiator = new TestingServiceScope();
         initiator.SetMachineClient(TestFixture.TrustedMachineClientId);
         var started = await initiator.SendAsync(new InitiateUserAndTenant.Command(
-            new FakeInitiateUserAndTenantDto().Generate() with { Roles = ["Admin"] }));
+            FakeInitiateUserAndTenantDto.New.Create() with { Roles = ["Admin"] }));
         var session = new TestingServiceScope();
         session.SetUserWithDefaults(identifier: started.User.Id);
 
@@ -69,7 +69,7 @@ public class InitiateUserAndTenantCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var dto = new FakeInitiateUserAndTenantDto().Generate() with { Roles = ["Admin"] };
+        var dto = FakeInitiateUserAndTenantDto.New.Create() with { Roles = ["Admin"] };
         testingServiceScope.SetMachineClient(TestFixture.TrustedMachineClientId);
 
         // Act
@@ -90,7 +90,7 @@ public class InitiateUserAndTenantCommandTests : TestBase
             .AddUser(out var user)
             .BuildAsync();
         await testingServiceScope.SendAsync(new DeleteTenant.Command(tenant.Id));
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
 
         // Act
         var result = await testingServiceScope.SendAsync(new InitiateUserAndTenant.Command(dto));

@@ -3,7 +3,7 @@ namespace Recall.SharedTestHelpers;
 using Recall.Server.Domain.Tenants;
 
 /// <summary>
-/// Provides shared test context that fakers can access to use real database entities.
+/// Provides shared test context that the fakes can access to use real database entities.
 /// Integration tests should override DefaultTenantId after creating a real tenant.
 /// </summary>
 public static class TestContext

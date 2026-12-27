@@ -60,7 +60,7 @@ public class UserMalformedIdTests : TestBase
     private Task<HttpResponseMessage> SendAsync(string target, string id, uint version) => target switch
     {
         "GET" => FactoryClient.GetRequestAsync(ApiRoutes.Users.GetRecord(id)),
-        "PUT" => FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(id), new FakeUserForUpdateDto().Generate() with { Version = version }),
+        "PUT" => FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(id), FakeUserForUpdateDto.New.Create() with { Version = version }),
         "DELETE" => FactoryClient.DeleteRequestAsync(ApiRoutes.Users.Delete(id)),
         "add-role" => FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.AddRole(id), new { role = "Auditor" }),
         "remove-role" => FactoryClient.DeleteRequestAsync(ApiRoutes.Users.RemoveRole(id, "Auditor")),
@@ -79,8 +79,8 @@ public class UserMalformedIdTests : TestBase
 
     private static async Task<User> AddUserAsync()
     {
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
-        var user = User.Create(new FakeUserForCreation().RuleFor(u => u.TenantId, tenant.Id).RuleFor(u => u.Roles, []).Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
+        var user = User.Create(FakeUserForCreation.New.WithTenantId(tenant.Id).WithRoles([]).Create());
         await InsertAsync(tenant);
         await InsertAsync(user);
         return user;

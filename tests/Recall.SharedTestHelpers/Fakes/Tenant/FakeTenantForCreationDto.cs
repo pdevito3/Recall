@@ -1,12 +1,7 @@
 namespace Recall.SharedTestHelpers.Fakes.Tenant;
 
-using AutoBogus;
 using Recall.Server.Domain.Tenants.Dtos;
+using LeanFake;
 
-public sealed class FakeTenantForCreationDto : AutoFaker<TenantForCreationDto>
-{
-    public FakeTenantForCreationDto()
-    {
-        RuleFor(x => x.Name, TenantRules.Name);
-    }
-}
+[Fake<TenantForCreationDto>(typeof(TenantRules))]
+public sealed partial class FakeTenantForCreationDto;

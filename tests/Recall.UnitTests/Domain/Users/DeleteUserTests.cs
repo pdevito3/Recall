@@ -11,7 +11,7 @@ public class DeleteUserTests
     public void a_delete_queues_user_deleted_with_the_user_id()
     {
         // Arrange
-        var user = User.Create(new FakeUserForCreation().Generate());
+        var user = User.Create(FakeUserForCreation.New.Create());
 
         // Act
         user.Delete();

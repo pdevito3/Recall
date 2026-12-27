@@ -6,11 +6,11 @@ internal static partial class Templates
         var (e, v, t) = (n.Entity, n.Var, s.Title.Name);
         var sameValues = s.Fields.Select(f => $"loaded.{f.Name}.ShouldBe(dto.{f.Name});");
         var step = s.ParentGraphStep;
-        var (addParent, fake, parentArrange, parentTests) = ("", $"new Fake{e}ForCreationDto()", "", "");
+        var (addParent, fake, parentArrange, parentTests) = ("", $"Fake{e}ForCreationDto.New", "", "");
         if (s.Parent is { } p && s.Ref is { } r)
         {
             addParent = $".Add{p.Entity}(out var {p.Var})";
-            fake = $"new Fake{e}ForCreationDto({p.Var}.Id)";
+            fake = $"Fake{e}ForCreationDto.New.With{r.Name}({p.Var}.Id)";
             parentArrange = $"\n        await testingServiceScope.StartGraph(out _){addParent}.BuildAsync();";
             parentTests = $$"""
 
@@ -23,7 +23,7 @@ internal static partial class Templates
                     await testingServiceScope.StartGraph(out _).AddTenant(out _){{addParent}}.BuildAsync();
 
                     // Act
-                    var act = () => testingServiceScope.SendAsync(new Add{{e}}.Command({{fake}}.Generate()));
+                    var act = () => testingServiceScope.SendAsync(new Add{{e}}.Command({{fake}}.Create()));
 
                     // Assert
                     var refusal = await act.ShouldThrowAsync<ValidationException>();
@@ -38,7 +38,7 @@ internal static partial class Templates
                     var testingServiceScope = new TestingServiceScope();
 
                     // Act
-                    var act = () => testingServiceScope.SendAsync(new Add{{e}}.Command(new Fake{{e}}ForCreationDto("a\0b").Generate()));
+                    var act = () => testingServiceScope.SendAsync(new Add{{e}}.Command(Fake{{e}}ForCreationDto.New.With{{s.Ref!.Name}}("a\0b").Create()));
 
                     // Assert
                     (await act.ShouldThrowAsync<ValidationException>()).Property.ShouldBe("{{r.Json}}");
@@ -61,7 +61,7 @@ internal static partial class Templates
                 {
                     // Arrange
                     var testingServiceScope = new TestingServiceScope();{{parentArrange}}
-                    var dto = {{fake}}.Generate();
+                    var dto = {{fake}}.Create();
 
                     // Act
                     var added = await testingServiceScope.SendAsync(new Add{{e}}.Command(dto));
@@ -78,7 +78,7 @@ internal static partial class Templates
                     var testingServiceScope = new TestingServiceScope();{{parentArrange}}
 
                     // Act
-                    var added = await testingServiceScope.SendAsync(new Add{{e}}.Command({{fake}}.Generate()));
+                    var added = await testingServiceScope.SendAsync(new Add{{e}}.Command({{fake}}.Create()));
                     var loaded = await testingServiceScope.SendAsync(new Get{{e}}.Query(added.Id));
                     var listed = await testingServiceScope.SendAsync(new Get{{e}}List.Query({{e}}ParametersDto.From(null, null, null, null)));
 
@@ -103,7 +103,7 @@ internal static partial class Templates
                     var loaded = await testingServiceScope.SendAsync(new Get{{e}}.Query({{v}}.Id));
 
                     // Act
-                    var add = () => testingServiceScope.SendAsync(new Add{{e}}.Command({{fake}}.Generate()));
+                    var add = () => testingServiceScope.SendAsync(new Add{{e}}.Command({{fake}}.Create()));
                     var update = () => testingServiceScope.SendAsync(new Update{{e}}.Command({{v}}.Id, ForUpdate(loaded)));
                     var delete = () => testingServiceScope.SendAsync(new Delete{{e}}.Command({{v}}.Id));
                     var listed = await testingServiceScope.SendAsync(new Get{{e}}List.Query({{e}}ParametersDto.From(null, null, null, null)));
@@ -289,8 +289,8 @@ internal static partial class Templates
         var n = s.Names;
         var e = n.Entity;
         var (parent, fake) = s.Parent is { } p
-            ? ($"\n            .Under(tenant).Add{p.Entity}(out var {p.Var})", $"new Fake{e}ForCreationDto({p.Var}.Id)")
-            : ("", $"new Fake{e}ForCreationDto()");
+            ? ($"\n            .Under(tenant).Add{p.Entity}(out var {p.Var})", $"Fake{e}ForCreationDto.New.With{s.Ref!.Name}({p.Var}.Id)")
+            : ("", $"Fake{e}ForCreationDto.New");
         var usings = Usings([$"{n.Server}.Databases", $"{n.Ns}.Features", $"{n.Server}.Domain.Tenants.Features", $"{n.Server}.Exceptions",
             $"{n.Server}.Resources", $"{n.App}.IntegrationTests.Databases", $"{n.App}.SharedTestHelpers.EntityGraphs",
             $"{n.App}.SharedTestHelpers.Fakes.{n.Plural}", $"{n.App}.SharedTestHelpers.Utilities", s.Parent?.BlueprintNamespace,
@@ -325,7 +325,7 @@ internal static partial class Templates
                     // Act
                     var delete = underTest.SendAsync(new DeleteTenant.Command(tenant.Id));
                     await pause.ReachedAsync();
-                    var add = rival.SendAsync(new Add{{e}}.Command({{fake}}.Generate()));
+                    var add = rival.SendAsync(new Add{{e}}.Command({{fake}}.Create()));
                     await pause.WaitUntilBlockedAsync(add, () => RootLock.Tenant.HasWaiter(tenant.Id));
                     pause.Release();
 
@@ -351,7 +351,7 @@ internal static partial class Templates
                     rival.SetUserWithDefaults(identifier: admin.Identifier);
 
                     // Act
-                    var add = underTest.SendAsync(new Add{{e}}.Command({{fake}}.Generate()));
+                    var add = underTest.SendAsync(new Add{{e}}.Command({{fake}}.Create()));
                     await pause.ReachedAsync();
                     var delete = rival.SendAsync(new DeleteTenant.Command(tenant.Id));
                     await pause.WaitUntilBlockedAsync(delete, () => RootLock.Tenant.HasWaiter(tenant.Id));

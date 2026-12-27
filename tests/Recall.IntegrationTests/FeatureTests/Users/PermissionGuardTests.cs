@@ -66,7 +66,7 @@ public class PermissionGuardTests : TestBase
         // Arrange
         var (scope, member, target) = await ArrangeCallerWithOnlyAsync("Member", Permission.ManageUsers(), Permission.ReadUsers());
         var updated = await scope.SendAsync(
-            new UpdateUser.Command(target.Id, new FakeUserForUpdateDto().Generate() with { Version = target.Version }));
+            new UpdateUser.Command(target.Id, FakeUserForUpdateDto.New.Create() with { Version = target.Version }));
         await new TestingServiceScope().SendAsync(new RemoveUserPermission.Command(member.Id, "manage_users"));
 
         var nextRequest = new TestingServiceScope();
@@ -74,7 +74,7 @@ public class PermissionGuardTests : TestBase
 
         // Act
         var act = () => nextRequest.SendAsync(
-            new UpdateUser.Command(target.Id, new FakeUserForUpdateDto().Generate() with { Version = updated.Version }));
+            new UpdateUser.Command(target.Id, FakeUserForUpdateDto.New.Create() with { Version = updated.Version }));
 
         // Assert
         await act.ShouldThrowAsync<ForbiddenAccessException>();
@@ -162,7 +162,7 @@ public class PermissionGuardTests : TestBase
     {
         // Arrange
         var (scope, member, _) = await ArrangeCallerWithOnlyAsync("Member");
-        var dto = new FakeUserForUpdateDto().Generate() with { Version = member.Version };
+        var dto = FakeUserForUpdateDto.New.Create() with { Version = member.Version };
 
         // Act
         var updated = await scope.SendAsync(new UpdateUser.Command(member.Id, dto));
@@ -178,7 +178,7 @@ public class PermissionGuardTests : TestBase
         var (scope, _, target) = await ArrangeCallerWithOnlyAsync("Member");
 
         // Act
-        var act = () => scope.SendAsync(new UpdateUser.Command(target.Id, new FakeUserForUpdateDto().Generate()));
+        var act = () => scope.SendAsync(new UpdateUser.Command(target.Id, FakeUserForUpdateDto.New.Create()));
 
         // Assert
         await act.ShouldThrowAsync<ForbiddenAccessException>();
@@ -189,7 +189,7 @@ public class PermissionGuardTests : TestBase
     {
         // Arrange
         var (scope, _, _) = await ArrangeCallerWithOnlyAsync("Member", Permission.ManageUsers());
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.Roles, _ => []).Generate();
+        var dto = FakeUserForCreationDto.New.WithRoles([]).Create();
 
         // Act
         var added = await scope.SendAsync(new AddUser.Command(dto));
@@ -203,7 +203,7 @@ public class PermissionGuardTests : TestBase
     {
         // Arrange
         var (scope, _, _) = await ArrangeCallerWithOnlyAsync("Member", Permission.ManageUsers());
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.Roles, _ => ["Admin"]).Generate();
+        var dto = FakeUserForCreationDto.New.WithRoles(["Admin"]).Create();
 
         // Act
         var act = () => scope.SendAsync(new AddUser.Command(dto));
@@ -220,7 +220,7 @@ public class PermissionGuardTests : TestBase
     {
         // Arrange
         var (scope, _, _) = await ArrangeCallerWithOnlyAsync("Member", Permission.ManageUsers());
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.Roles, _ => ["Auditor", "NotARole"]).Generate();
+        var dto = FakeUserForCreationDto.New.WithRoles(["Auditor", "NotARole"]).Create();
 
         // Act
         var act = () => scope.SendAsync(new AddUser.Command(dto));
@@ -235,8 +235,8 @@ public class PermissionGuardTests : TestBase
         // Arrange
         var (scope, _, _) = await ArrangeCallerWithOnlyAsync(
             "UserManager", Permission.ManageUsers(), Permission.ManageUserAccess(), Permission.ReadUsers());
-        var userManager = new FakeUserForCreationDto().RuleFor(x => x.Roles, _ => ["UserManager"]).Generate();
-        var auditor = new FakeUserForCreationDto().RuleFor(x => x.Roles, _ => ["UserManager", "Auditor"]).Generate();
+        var userManager = FakeUserForCreationDto.New.WithRoles(["UserManager"]).Create();
+        var auditor = FakeUserForCreationDto.New.WithRoles(["UserManager", "Auditor"]).Create();
 
         // Act
         var added = await scope.SendAsync(new AddUser.Command(userManager));
@@ -253,7 +253,7 @@ public class PermissionGuardTests : TestBase
     {
         // Arrange
         var (scope, _, _) = await ArrangeCallerWithOnlyAsync("Member");
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.Roles, _ => ["NotARole"]).Generate();
+        var dto = FakeUserForCreationDto.New.WithRoles(["NotARole"]).Create();
 
         // Act
         var act = () => scope.SendAsync(new AddUser.Command(dto));

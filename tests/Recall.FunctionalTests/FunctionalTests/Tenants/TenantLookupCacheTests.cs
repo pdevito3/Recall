@@ -70,7 +70,7 @@ public class TenantLookupCacheTests : TestBase
     {
         // Arrange
         FactoryClient.SignInAsTrustedMachineClient();
-        var initiated = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Initiate, new FakeInitiateUserAndTenantDto().Generate());
+        var initiated = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Initiate, FakeInitiateUserAndTenantDto.New.Create());
         initiated.StatusCode.ShouldBe(HttpStatusCode.Created);
         var started = (await initiated.Content.ReadFromJsonAsync<InitiateUserAndTenantResponseDto>()).ShouldNotBeNull();
 
@@ -126,7 +126,7 @@ public class TenantLookupCacheTests : TestBase
 
         // Act
         FactoryClient.SignInAsTrustedMachineClient();
-        var dto = new FakeInitiateUserAndTenantDto().Generate() with { Roles = ["Admin"] };
+        var dto = FakeInitiateUserAndTenantDto.New.Create() with { Roles = ["Admin"] };
         var initiated = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Initiate, dto);
 
         // Assert
