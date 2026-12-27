@@ -1,5 +1,6 @@
 namespace Recall.Server.Resources;
 
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
@@ -226,6 +227,9 @@ public static class QueryKitInputExtensions
     // list the caller gets a refusal.
     private sealed class ListNullChecks : ExpressionVisitor
     {
+        // Reflection kind: a per-type cache. It reads each list property one time.
+        private static readonly ConcurrentDictionary<PropertyInfo, bool> CanBeNull = new();
+
         public static Expression<Func<T, bool>> Remove<T>(Expression<Func<T, bool>> predicate) =>
             new ListNullChecks().VisitAndConvert(predicate, nameof(Remove));
 
@@ -234,7 +238,7 @@ public static class QueryKitInputExtensions
             if (node.NodeType is not (ExpressionType.Equal or ExpressionType.NotEqual) || !IsNull(node.Right) || !IsList(node.Left.Type))
                 return base.VisitBinary(node);
             return node.Left is MemberExpression { Member: PropertyInfo property }
-                && new NullabilityInfoContext().Create(property).ReadState == NullabilityState.NotNull
+                && !CanBeNull.GetOrAdd(property, p => new NullabilityInfoContext().Create(p).ReadState != NullabilityState.NotNull)
                     ? Expression.Constant(node.NodeType == ExpressionType.NotEqual)
                     : throw new QueryInputException(FiltersParameter, ListFieldNullMessage);
         }
