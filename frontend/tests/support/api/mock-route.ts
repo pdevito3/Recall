@@ -19,10 +19,10 @@ export interface MockRoute {
   once?: boolean
 }
 
-// The SPA sends these paths to the Server. The Vite dev server serves the source files of the app under /src,
-// so a source file such as /src/api/generated/... does not match.
+// The SPA sends these paths to the Server. The path starts at the origin, so a source file
+// of the dev server, such as /src/api/generated/..., does not match.
 // A glob, not a function. Playwright matches a glob in its own layer, but it sends each request of the page to a function in
-// the test, each module of the dev server too. On a busy machine a page then took about a quarter more time to show.
+// the test, each file of the app too. On a busy machine a page of the dev server then took about a quarter more time to show.
 export const mockedPaths = (origin: string) => `${origin}/{api,auth}/**`
 
 export const answers = (route: MockRoute, method: string, pathname: string) =>

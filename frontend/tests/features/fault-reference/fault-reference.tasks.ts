@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { sessionsPaths } from '@tests/support/api/sessions-api'
 import { faultReference } from './fault-reference.locators'
 
-// A page open loads about 350 modules from the Vite dev server. On a busy machine that took up to 20 s.
+// On a busy machine, a page open can take more than the 5 s of an assertion.
 const firstPaintMs = 30_000
 
 export function faultReferencePage(page: Page) {
