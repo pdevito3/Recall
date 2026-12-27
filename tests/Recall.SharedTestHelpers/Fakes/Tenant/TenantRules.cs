@@ -2,7 +2,6 @@ namespace Recall.SharedTestHelpers.Fakes.Tenant;
 
 using LeanFake;
 
-
 /// <summary>
 /// The one definition of a realistic tenant. Each method is named for the property that it fills.
 /// The shape fakes and the entity graph blueprint use these methods, so a change here reaches all of them.
